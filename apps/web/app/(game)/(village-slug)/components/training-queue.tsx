@@ -360,6 +360,11 @@ const TrainingQueueContent = ({
     return null;
   }
 
+  // Keep mobile clean when nothing is actively training.
+  if (!isWiderThanLg && batches.length === 0 && !isExtended) {
+    return null;
+  }
+
   const handleNavigate = () => {
     if (!isWiderThanLg) {
       onClose();
@@ -370,7 +375,7 @@ const TrainingQueueContent = ({
   return (
     <aside
       className={clsx(
-        areMobileDetailsVisible ? 'top-36' : 'top-32',
+        areMobileDetailsVisible ? 'top-44' : 'top-36',
         'fixed right-safe z-20 flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-end gap-1 [contain:paint] transition-[top,color,right] ease-out lg:top-40',
       )}
       ref={containerRef}

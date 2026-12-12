@@ -588,48 +588,63 @@ const ConstructionQueueContent = ({
           </ul>
         </>
       )}
-      <ul className="flex max-w-full items-center gap-1 overflow-x-auto rounded-r-md border border-l-0 border-border bg-card/90 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
-        {visibleSlots.map((slot) => renderSlot(slot, false))}
+      {!isWiderThanLg && !isExtended && orderedEvents.length === 0 ? (
+        <button
+          aria-expanded={false}
+          aria-label={t('Expand construction queue')}
+          className="inline-flex items-center gap-1.5 rounded-r-full border border-l-0 border-border bg-card/85 px-2.5 py-1.5 text-muted-foreground shadow-md backdrop-blur-md transition-colors active:scale-95"
+          onClick={onToggle}
+          type="button"
+        >
+          <ImHammer className="size-3.5" />
+          <span className="text-xs font-semibold tabular-nums leading-none">
+            0/{totalSlotsCount}
+          </span>
+        </button>
+      ) : (
+        <ul className="flex max-w-full items-center gap-1 overflow-x-auto rounded-r-md border border-l-0 border-border bg-card/90 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
+          {visibleSlots.map((slot) => renderSlot(slot, false))}
 
-        <li className="shrink-0">
-          <button
-            aria-expanded={isExtended}
-            aria-label={
-              isExtended
-                ? t('Close construction queue')
-                : t('Expand construction queue')
-            }
-            className={clsx(
-              'inline-flex flex-col items-center gap-0.5 rounded-xs border bg-muted px-0.5 py-1 text-muted-foreground transition-colors',
-              atRiskCount > 0 ? 'border-destructive/60' : 'border-border',
-            )}
-            data-tooltip-content={atRiskTooltip}
-            data-tooltip-id={atRiskTooltip ? 'general-tooltip' : undefined}
-            onClick={onToggle}
-            type="button"
-          >
-            {isExtended ? (
-              <LuChevronDown className="text-2xl" />
-            ) : (
-              <LuChevronUp className="text-2xl" />
-            )}
-            <span
+          <li className="shrink-0">
+            <button
+              aria-expanded={isExtended}
+              aria-label={
+                isExtended
+                  ? t('Close construction queue')
+                  : t('Expand construction queue')
+              }
               className={clsx(
-                'inline-flex min-w-7 items-center justify-center gap-0.5 text-center text-xs font-semibold tabular-nums leading-none',
-                atRiskCount > 0 && 'text-destructive',
+                'inline-flex flex-col items-center gap-0.5 rounded-xs border bg-muted px-0.5 py-1 text-muted-foreground transition-colors',
+                atRiskCount > 0 ? 'border-destructive/60' : 'border-border',
               )}
+              data-tooltip-content={atRiskTooltip}
+              data-tooltip-id={atRiskTooltip ? 'general-tooltip' : undefined}
+              onClick={onToggle}
+              type="button"
             >
-              {atRiskCount > 0 && (
-                <LuCircleAlert
-                  aria-hidden="true"
-                  className="size-3 shrink-0"
-                />
+              {isExtended ? (
+                <LuChevronDown className="text-2xl" />
+              ) : (
+                <LuChevronUp className="text-2xl" />
               )}
-              {orderedEvents.length}/{totalSlotsCount}
-            </span>
-          </button>
-        </li>
-      </ul>
+              <span
+                className={clsx(
+                  'inline-flex min-w-7 items-center justify-center gap-0.5 text-center text-xs font-semibold tabular-nums leading-none',
+                  atRiskCount > 0 && 'text-destructive',
+                )}
+              >
+                {atRiskCount > 0 && (
+                  <LuCircleAlert
+                    aria-hidden="true"
+                    className="size-3 shrink-0"
+                  />
+                )}
+                {orderedEvents.length}/{totalSlotsCount}
+              </span>
+            </button>
+          </li>
+        </ul>
+      )}
     </aside>
   );
 };

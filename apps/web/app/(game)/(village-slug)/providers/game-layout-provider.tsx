@@ -3,7 +3,7 @@ import { GameLayoutContext } from 'app/(game)/(village-slug)/providers/game-layo
 
 export const GameLayoutProvider = ({ children }: PropsWithChildren) => {
   const [areMobileDetailsVisible, setAreMobileDetailsVisible] =
-    useState<boolean>(true);
+    useState<boolean>(false);
 
   return (
     <GameLayoutContext

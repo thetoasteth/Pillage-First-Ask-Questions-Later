@@ -265,34 +265,19 @@ const VillageOverviewDesktopItem = () => {
   );
 };
 
-const MobileCulturePointsProgress = () => {
-  const { t } = useTranslation();
-  const { progress } = useCulturePointsProgress();
-  const percentage = Math.floor(progress);
+const MobileNewVillageSlotDot = () => {
+  const { availableVillageCount } = useCulturePointsProgress();
+  const { playerVillages } = usePlayerVillageListing();
+
+  if (availableVillageCount <= playerVillages.length) {
+    return null;
+  }
 
   return (
     <span
-      title={t('Culture points progress')}
-      className="inline-flex items-center justify-between gap-0.5 bg-card px-1 absolute bottom-0 left-8 h-4 min-w-9 rounded-full border border-border shadow-sm"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 bg-stone-700/80 dark:bg-slate-800 rounded-full overflow-hidden"
-      >
-        <span
-          className="absolute inset-0 bg-sky-600 origin-left transition-transform"
-          style={{ transform: `scaleX(${progress / 100})` }}
-        />
-      </span>
-      <Icon
-        type="culturePoints"
-        className="relative size-3 shrink-0"
-        shouldShowTooltip={false}
-      />
-      <span className="relative text-2xs font-medium text-white text-shadow-lg tabular-nums">
-        {percentage}%
-      </span>
-    </span>
+      aria-hidden="true"
+      className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
+    />
   );
 };
 
@@ -357,40 +342,25 @@ const DesktopCulturePointsProgress = () => {
 
 const VillageOverviewMobileItem = () => {
   const { t } = useTranslation();
-  const { computedWheatProductionEffect } = use(
-    CurrentVillageComputedEffectsContext,
-  );
-
-  const { population } = computedWheatProductionEffect;
 
   return (
     <NavLink
+      prefetch="intent"
       to="overview"
       tabIndex={0}
       className={({ isActive }) =>
         clsx(
-          'flex items-center justify-center shadow-sm hover:shadow-md rounded-full p-2.5 border relative transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+          'relative flex size-9 shrink-0 items-center justify-center rounded-lg border shadow-xs transition-[background-color,border-color,box-shadow,transform] active:scale-95',
           isActive
-            ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/30'
+            ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30'
             : 'border-border bg-card text-foreground hover:bg-accent',
         )
       }
       aria-label={t('Village overview')}
     >
-      <span className="flex items-center justify-center">
-        <PiListChecks className="text-2xl" />
-      </span>
-      <span className="inline-flex items-center justify-between bg-card px-1 absolute top-0 left-8 h-4 min-w-9 rounded-full border border-border shadow-sm">
-        <Icon
-          type="population"
-          className="size-3"
-        />
-        <span className="text-foreground text-2xs font-medium tabular-nums">
-          {formatNumber(population)}
-        </span>
-      </span>
+      <PiListChecks className="text-xl" />
       <Suspense fallback={null}>
-        <MobileCulturePointsProgress />
+        <MobileNewVillageSlotDot />
       </Suspense>
     </NavLink>
   );
@@ -527,63 +497,48 @@ const HeroNavigationItem = ({
 
   return (
     <Link
+      prefetch="intent"
       to="hero"
       tabIndex={0}
       className={clsx(
-        'flex items-center justify-center shadow-sm hover:shadow-md rounded-full p-2.5 border relative transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+        'flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2 shadow-xs transition-[background-color,border-color,box-shadow,transform] active:scale-95',
         isHeroTabActive
-          ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/30'
+          ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30'
           : 'border-border bg-card text-foreground hover:bg-accent',
       )}
       aria-label={tooltipContent}
     >
-      <span className="lg:size-10 flex items-center justify-center">
-        {isHeroAlive && <MdFace className="text-2xl" />}
-        {!isHeroAlive && <FaSkull className="text-2xl text-destructive" />}
+      <span className="relative flex size-6 shrink-0 items-center justify-center">
+        {isHeroAlive ? (
+          <MdFace className="text-xl" />
+        ) : (
+          <FaSkull className="text-lg text-destructive" />
+        )}
+        {isLevelUpAvailable && (
+          <span className="absolute -top-1 -right-1 inline-flex size-3 items-center justify-center rounded-full border border-border bg-card shadow-2xs">
+            <HiStar className="text-amber-400 text-[9px]" />
+          </span>
+        )}
       </span>
-      {isLevelUpAvailable && (
-        <span className="absolute inline-flex items-center justify-center size-4 bg-card top-0 -right-1.5 rounded-full border border-border shadow-sm">
-          <HiStar className="text-amber-400 text-sm" />
-        </span>
-      )}
-      <span className="absolute size-4 bg-card bottom-0 -right-1.5 rounded-full border border-border shadow-sm inline-flex justify-center items-center">
-        {statusIcon}
-      </span>
-      <span className="inline-flex items-center justify-center absolute top-0 right-8 h-4 w-9 rounded-full border border-border shadow-sm">
-        <span className="relative inline-flex size-full bg-stone-700/80 dark:bg-slate-800 rounded-full overflow-hidden">
+      <span className="flex flex-col gap-1">
+        <span className="relative block h-1.5 w-8 overflow-hidden rounded-full bg-stone-700/70 dark:bg-slate-800">
           <span
             className={clsx(
-              'absolute top-0 left-0 w-full h-full origin-left transition-transform',
-              health === 100 ? 'rounded-full' : 'rounded-l-full',
+              'block h-full origin-left rounded-full transition-transform',
               health > 50
-                ? 'bg-emerald-600'
+                ? 'bg-emerald-500'
                 : health > 20
                   ? 'bg-amber-500'
-                  : 'bg-red-600',
+                  : 'bg-red-500',
             )}
-            style={{
-              transform: `scaleX(${health / 100})`,
-            }}
+            style={{ transform: `scaleX(${health / 100})` }}
           />
         </span>
-        <span className="absolute absolute-centering text-2xs font-medium tabular-nums text-white text-shadow-lg">
-          {health}%
-        </span>
-      </span>
-      <span className="inline-flex items-center justify-center absolute bottom-0 right-8 h-4 w-9 rounded-full border border-border shadow-sm">
-        <span className="relative inline-flex size-full bg-stone-700/80 dark:bg-slate-800 rounded-full overflow-hidden">
+        <span className="relative block h-1.5 w-8 overflow-hidden rounded-full bg-stone-700/70 dark:bg-slate-800">
           <span
-            className={clsx(
-              'absolute top-0 left-0 w-full h-full bg-sky-600 origin-left transition-transform',
-              percentToNextLevel === 100 ? 'rounded-full' : 'rounded-l-full',
-            )}
-            style={{
-              transform: `scaleX(${percentToNextLevel / 100})`,
-            }}
+            className="block h-full origin-left rounded-full bg-sky-500 transition-transform"
+            style={{ transform: `scaleX(${percentToNextLevel / 100})` }}
           />
-        </span>
-        <span className="absolute absolute-centering text-2xs font-medium tabular-nums text-white text-shadow-lg">
-          {percentToNextLevel}%
         </span>
       </span>
     </Link>
@@ -1148,7 +1103,7 @@ const TopNavigation = ({
         </div>
       )}
       {!isWiderThanLg && (
-        <div className="flex justify-between items-center text-center lg:hidden h-14 w-full max-w-xl mx-auto gap-8">
+        <div className="flex justify-between items-center text-center lg:hidden h-12 w-full max-w-xl mx-auto gap-2 pt-0.5">
           <VillageOverviewMobileItem />
           <Suspense fallback={null}>
             <VillageSelect />

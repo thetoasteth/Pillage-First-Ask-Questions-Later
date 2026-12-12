@@ -201,3 +201,18 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/error-boundary.tsx`
   - `apps/web/app/(public)/(game-worlds)/(index)/page.tsx`
   - `apps/web/app/(public)/(game-worlds)/(index)/components/server-card.tsx`
+
+### Zoomed, Pan-able Mobile Village & Resources View + Cleaner Mobile HUD
+- **What changed:** Upgraded the mobile (`< lg`) Resources and Village view from a squeezed letterboxed 16:10 strip to a full-height zoomed-in canvas (`~2.2×`) centered on the village with native finger drag-to-pan, edge directional pan arrows that auto-hide at boundaries, container-proportional (`@container` / `cqw`) building & resource sprites, and a quick **Zoom / Fit** toggle; decluttered the mobile top bar, collapsed the mobile resource bar to a sleek 2-row default (tap to expand capacity & timers), hid empty mobile Training/Troop corner cards, and slimmed the idle Construction Queue to a single compact pill.
+- **Why it helps:** Removes the large dead space above/below the map on phones, makes every building and resource field generous and easy to tap without badge collisions, and eliminates overlapping header pills and overflowing countdown timers.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/(village)/page.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/village-backdrop.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/occupied-building-field.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/empty-building-field.tsx`
+  - `apps/web/app/(game)/(village-slug)/layout.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/resource-counter.tsx`
+  - `apps/web/app/(game)/(village-slug)/providers/game-layout-provider.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/construction-queue.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/training-queue.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/troop-list.tsx`

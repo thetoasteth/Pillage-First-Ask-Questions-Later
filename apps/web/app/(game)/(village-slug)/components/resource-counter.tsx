@@ -143,7 +143,10 @@ export const ResourceCounter = ({
         </span>
       </div>
       <div
-        className="relative flex box-content h-3 w-full rounded-full bg-muted/90 shadow-inner border border-border overflow-hidden"
+        className={clsx(
+          'relative flex box-content w-full rounded-full bg-muted/90 shadow-inner border border-border overflow-hidden transition-[height]',
+          showDetails ? 'h-3' : 'h-1.5 lg:h-3',
+        )}
         data-tooltip-content={storageTooltip}
         data-tooltip-id="general-tooltip"
         data-tooltip-place="bottom"
@@ -160,9 +163,11 @@ export const ResourceCounter = ({
             width: `${Math.min(100, Math.max(0, storagePercentage))}%`,
           }}
         />
-        {storageLimitAt !== null && (
-          <span className="absolute inset-0 flex items-center justify-center gap-1 whitespace-nowrap text-[9px] lg:text-2xs leading-none font-semibold tabular-nums text-foreground [text-shadow:0_0_2px_var(--background),0_0_2px_var(--background),0_0_1px_var(--background)]">
-            <Countdown endsAt={storageLimitAt} />
+        {storageLimitAt !== null && showDetails && (
+          <span className="absolute inset-0 flex items-center justify-center px-1 overflow-hidden whitespace-nowrap text-[9px] lg:text-2xs leading-none font-semibold tabular-nums text-foreground [text-shadow:0_0_2px_var(--background),0_0_2px_var(--background),0_0_1px_var(--background)]">
+            <span className="truncate">
+              <Countdown endsAt={storageLimitAt} />
+            </span>
           </span>
         )}
       </div>

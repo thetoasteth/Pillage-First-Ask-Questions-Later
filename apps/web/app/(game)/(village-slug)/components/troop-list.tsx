@@ -95,6 +95,11 @@ const TroopListContent = () => {
     totalStationedTroops += troop.amount;
   }
 
+  // Keep mobile uncluttered when no troops are stationed in the village.
+  if (!isWiderThanLg && totalStationedTroops === 0 && !isOpen) {
+    return null;
+  }
+
   return (
     <aside
       ref={containerRef}
