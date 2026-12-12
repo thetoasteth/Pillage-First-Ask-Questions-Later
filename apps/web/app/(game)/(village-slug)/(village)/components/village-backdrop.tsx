@@ -15,15 +15,18 @@ const wallBuildingIds = new Set<Building['id']>([
 export const isWallBuilding = (buildingId: Building['id']): boolean =>
   wallBuildingIds.has(buildingId);
 
-const backdropImageClassName =
+const framedBackdropClassName =
   'pointer-events-none absolute inset-0 size-full rounded-2xl border border-border/80 object-cover shadow-lg select-none';
+const fullBleedBackdropClassName =
+  'pointer-events-none absolute inset-0 size-full object-cover select-none';
 
 type BackdropWithWallProps = {
+  fullBleed?: boolean;
   wallLevel: number;
 };
 
 export const ResourcesBackdrop = memo(
-  ({ wallLevel }: BackdropWithWallProps) => {
+  ({ fullBleed = false, wallLevel }: BackdropWithWallProps) => {
     const src =
       wallLevel > 0
         ? '/illustrations/valley-backdrop.jpg'
@@ -35,25 +38,31 @@ export const ResourcesBackdrop = memo(
         alt=""
         aria-hidden="true"
         draggable={false}
-        className={backdropImageClassName}
+        className={
+          fullBleed ? fullBleedBackdropClassName : framedBackdropClassName
+        }
       />
     );
   },
 );
 
-export const VillageBackdrop = memo(({ wallLevel }: BackdropWithWallProps) => {
-  const src =
-    wallLevel > 0
-      ? '/illustrations/village-backdrop.jpg'
-      : '/illustrations/village-backdrop-unwalled.jpg';
+export const VillageBackdrop = memo(
+  ({ fullBleed = false, wallLevel }: BackdropWithWallProps) => {
+    const src =
+      wallLevel > 0
+        ? '/illustrations/village-backdrop.jpg'
+        : '/illustrations/village-backdrop-unwalled.jpg';
 
-  return (
-    <img
-      src={src}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-      className={backdropImageClassName}
-    />
-  );
-});
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className={
+          fullBleed ? fullBleedBackdropClassName : framedBackdropClassName
+        }
+      />
+    );
+  },
+);

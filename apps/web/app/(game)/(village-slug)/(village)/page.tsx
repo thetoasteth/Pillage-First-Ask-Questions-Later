@@ -1,6 +1,25 @@
-import { use, useCallback, useEffect, useMemo, useState } from 'react';
+import { clsx } from 'clsx';
+import {
+  type PointerEvent as ReactPointerEvent,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuEye, LuEyeOff } from 'react-icons/lu';
+import {
+  LuChevronDown,
+  LuChevronLeft,
+  LuChevronRight,
+  LuChevronUp,
+  LuEye,
+  LuEyeOff,
+  LuZoomIn,
+  LuZoomOut,
+} from 'react-icons/lu';
 import { Link } from 'react-router';
 import type { ITooltip as ReactTooltipProps } from 'react-tooltip';
 import type { BuildingField as BuildingFieldType } from '@pillage-first/types/models/building-field';
@@ -27,6 +46,8 @@ import { Tooltip } from 'app/components/tooltip';
 
 const TOTAL_VILLAGE_BUILDING_SLOTS = 22;
 const SHOW_LEVEL_BADGES_STORAGE_KEY = 'pillage-first:show-level-badges';
+const MOBILE_MAP_ZOOM_STORAGE_KEY = 'pillage-first:mobile-map-zoomed';
+const PAN_EDGE_THRESHOLD_PX = 8;
 
 const VillageCenterTooltip = () => {
   const { t } = useTranslation();
@@ -138,6 +159,29 @@ const VillagePage = (props: Route.ComponentProps) => {
   const { currentVillage } = useCurrentVillage();
   const { bookmarks } = useBookmarks();
   const [showLevelBadges, setShowLevelBadges] = useState(true);
+  const [isMobileZoomed, setIsMobileZoomed] = useState(true);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const mouseDragRef = useRef<{
+    active: boolean;
+    didDrag: boolean;
+    scrollLeft: number;
+    scrollTop: number;
+    startX: number;
+    startY: number;
+  }>({
+    active: false,
+    didDrag: false,
+    scrollLeft: 0,
+    scrollTop: 0,
+    startX: 0,
+    startY: 0,
+  });
+  const [canPan, setCanPan] = useState({
+    down: false,
+    left: false,
+    right: false,
+    up: false,
+  });
 
   useEffect(() => {
     try {
@@ -145,9 +189,27 @@ const VillagePage = (props: Route.ComponentProps) => {
       if (saved === 'false') {
         setShowLevelBadges(false);
       }
+      const savedZoom = window.localStorage.getItem(
+        MOBILE_MAP_ZOOM_STORAGE_KEY,
+      );
+      if (savedZoom === 'false') {
+        setIsMobileZoomed(false);
+      }
     } catch {
       // Ignore storage access errors in restricted environments
     }
+  }, []);
+
+  const toggleMobileZoom = useCallback(() => {
+    setIsMobileZoomed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(MOBILE_MAP_ZOOM_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage access errors in restricted environments
+      }
+      return next;
+    });
   }, []);
 
   const toggleLevelBadges = useCallback(() => {
@@ -244,6 +306,164 @@ const VillagePage = (props: Route.ComponentProps) => {
     [bookmarks, currentVillage, isWiderThanLg, showLevelBadges],
   );
 
+  const isZoomedMobileView = !isWiderThanLg && isMobileZoomed;
+
+  const updatePanState = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container || !isZoomedMobileView) {
+      setCanPan({ down: false, left: false, right: false, up: false });
+      return;
+    }
+
+    const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+    const next = {
+      down: container.scrollTop < maxTop - PAN_EDGE_THRESHOLD_PX,
+      left: container.scrollLeft > PAN_EDGE_THRESHOLD_PX,
+      right: container.scrollLeft < maxLeft - PAN_EDGE_THRESHOLD_PX,
+      up: container.scrollTop > PAN_EDGE_THRESHOLD_PX,
+    };
+
+    setCanPan((prev) =>
+      prev.left === next.left &&
+      prev.right === next.right &&
+      prev.up === next.up &&
+      prev.down === next.down
+        ? prev
+        : next,
+    );
+  }, [isZoomedMobileView]);
+
+  // Center the zoomed mobile scene on the Main Building / center village when
+  // opening or switching between Resources and Village.
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || !isZoomedMobileView) {
+      updatePanState();
+      return;
+    }
+
+    const center = () => {
+      const maxLeft = Math.max(
+        0,
+        container.scrollWidth - container.clientWidth,
+      );
+      const maxTop = Math.max(
+        0,
+        container.scrollHeight - container.clientHeight,
+      );
+      container.scrollLeft = Math.round(maxLeft / 2);
+      container.scrollTop = Math.round(maxTop / 2);
+      updatePanState();
+    };
+
+    center();
+    const raf = window.requestAnimationFrame(center);
+    return () => window.cancelAnimationFrame(raf);
+  }, [isResourcesPageOpen, isZoomedMobileView, updatePanState]);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || !isZoomedMobileView) {
+      return;
+    }
+
+    updatePanState();
+    const onScroll = () => updatePanState();
+    container.addEventListener('scroll', onScroll, { passive: true });
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => updatePanState())
+        : null;
+    observer?.observe(container);
+
+    return () => {
+      container.removeEventListener('scroll', onScroll);
+      observer?.disconnect();
+    };
+  }, [isZoomedMobileView, updatePanState]);
+
+  const panByDirection = useCallback(
+    (dx: -1 | 0 | 1, dy: -1 | 0 | 1) => {
+      const container = scrollContainerRef.current;
+      if (!container) {
+        return;
+      }
+      const stepX = Math.max(160, Math.round(container.clientWidth * 0.6));
+      const stepY = Math.max(140, Math.round(container.clientHeight * 0.5));
+      container.scrollBy({
+        behavior: 'smooth',
+        left: dx * stepX,
+        top: dy * stepY,
+      });
+    },
+    [],
+  );
+
+  // Allow click-and-drag panning with a mouse in narrow desktop windows
+  // (touch devices already use native inertial touch-pan-x / touch-pan-y).
+  const handleMousePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!isZoomedMobileView || event.pointerType !== 'mouse') {
+        return;
+      }
+      const container = scrollContainerRef.current;
+      if (!container) {
+        return;
+      }
+      mouseDragRef.current = {
+        active: true,
+        didDrag: false,
+        scrollLeft: container.scrollLeft,
+        scrollTop: container.scrollTop,
+        startX: event.clientX,
+        startY: event.clientY,
+      };
+    },
+    [isZoomedMobileView],
+  );
+
+  const handleMousePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const drag = mouseDragRef.current;
+      if (!drag.active || event.pointerType !== 'mouse') {
+        return;
+      }
+      const container = scrollContainerRef.current;
+      if (!container) {
+        return;
+      }
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (!drag.didDrag && Math.hypot(dx, dy) > 6) {
+        drag.didDrag = true;
+      }
+      if (drag.didDrag) {
+        container.scrollLeft = drag.scrollLeft - dx;
+        container.scrollTop = drag.scrollTop - dy;
+      }
+    },
+    [],
+  );
+
+  const handleMousePointerUp = useCallback(() => {
+    mouseDragRef.current.active = false;
+  }, []);
+
+  const handleClickCapture = useCallback((event: React.MouseEvent) => {
+    if (mouseDragRef.current.didDrag) {
+      mouseDragRef.current.didDrag = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, []);
+
+  const panArrowButtonClassName =
+    'pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/25 bg-stone-950/55 text-white shadow-md backdrop-blur-sm transition-[opacity,transform,background-color] hover:bg-stone-950/75 active:scale-90 cursor-pointer';
+
+  const floatingOverlayControlClassName =
+    'inline-flex size-7 lg:size-8 items-center justify-center rounded-full border border-white/25 bg-stone-950/50 text-white/90 shadow-sm backdrop-blur-[2px] transition-[background-color,border-color,color,opacity,transform] hover:border-white/30 hover:bg-stone-950/65 hover:text-white hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:scale-95 cursor-pointer';
+
   return (
     <PageContents>
       <title>{title}</title>
@@ -256,53 +476,200 @@ const VillagePage = (props: Route.ComponentProps) => {
         hidden={!isWiderThanLg}
         render={renderTooltip}
       />
-      <main className="flex flex-col items-center justify-center mx-auto px-safe lg:px-4 lg:mt-20 lg:mb-6 max-h-[calc(100dvh-12rem)] standalone:max-h-[calc(100dvh-15rem)] h-screen lg:h-auto lg:max-h-none overflow-x-hidden">
+      <main
+        className={clsx(
+          'relative mx-auto flex flex-col lg:items-center lg:justify-center lg:px-4 lg:mt-20 lg:mb-6 lg:h-auto lg:max-h-none',
+          isZoomedMobileView
+            ? 'h-[calc(100dvh-10.25rem)] standalone:h-[calc(100dvh-12rem)] w-full overflow-hidden'
+            : 'items-center justify-center px-safe h-[calc(100dvh-10.25rem)] standalone:h-[calc(100dvh-12rem)] overflow-x-hidden',
+        )}
+      >
         <VillageMapContext value={villageMapContextValue}>
-          <div className="relative isolate z-0 aspect-16/10 scrollbar-hidden max-w-5xl w-full">
-            {isResourcesPageOpen ? (
-              <ResourcesBackdrop wallLevel={wallLevel} />
-            ) : (
-              <VillageBackdrop wallLevel={wallLevel} />
+          <div
+            ref={scrollContainerRef}
+            onPointerDown={handleMousePointerDown}
+            onPointerMove={handleMousePointerMove}
+            onPointerUp={handleMousePointerUp}
+            onPointerCancel={handleMousePointerUp}
+            onClickCapture={handleClickCapture}
+            className={clsx(
+              isZoomedMobileView
+                ? 'flex size-full overflow-auto scrollbar-hidden touch-pan-x touch-pan-y select-none'
+                : 'flex w-full items-center justify-center',
             )}
-            {buildingFieldIds.map((buildingFieldId) => (
-              <BuildingField
-                buildingField={buildingFieldById.get(buildingFieldId) ?? null}
-                buildingFieldId={buildingFieldId}
-                key={buildingFieldId}
-              />
-            ))}
-            {isResourcesPageOpen && (
-              <Link
-                to="../village"
-                data-village-center="true"
-                className="absolute left-1/2 top-1/2 z-48 size-20 sm:size-26 lg:size-44 -translate-x-1/2 -translate-y-1/2 rounded-full cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={t('Enter village')}
-              />
-            )}
-            <button
-              type="button"
-              onClick={toggleLevelBadges}
-              aria-label={
-                showLevelBadges
-                  ? t('Hide level badges')
-                  : t('Show level badges')
-              }
-              aria-pressed={!showLevelBadges}
-              data-tooltip-id="general-tooltip"
-              data-tooltip-content={
-                showLevelBadges
-                  ? t('Hide level badges')
-                  : t('Show level badges')
-              }
-              className={`absolute top-2 right-2 lg:top-3 lg:right-3 z-49 inline-flex size-7 lg:size-8 items-center justify-center rounded-full border border-white/25 bg-stone-950/45 text-white/90 shadow-sm backdrop-blur-[2px] transition-[background-color,border-color,color,opacity,transform] hover:border-white/30 hover:bg-stone-950/50 hover:text-white hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:scale-95 cursor-pointer ${showLevelBadges ? 'opacity-55' : 'opacity-80'}`}
-            >
-              {showLevelBadges ? (
-                <LuEye className="size-3.5" />
-              ) : (
-                <LuEyeOff className="size-3.5" />
+          >
+            <div
+              className={clsx(
+                '@container relative isolate z-0 aspect-16/10 shrink-0',
+                isZoomedMobileView
+                  ? 'h-full min-h-[540px] w-auto'
+                  : 'max-w-5xl w-full',
               )}
-            </button>
+            >
+              {isResourcesPageOpen ? (
+                <ResourcesBackdrop
+                  wallLevel={wallLevel}
+                  fullBleed={isZoomedMobileView}
+                />
+              ) : (
+                <VillageBackdrop
+                  wallLevel={wallLevel}
+                  fullBleed={isZoomedMobileView}
+                />
+              )}
+              {buildingFieldIds.map((buildingFieldId) => (
+                <BuildingField
+                  buildingField={buildingFieldById.get(buildingFieldId) ?? null}
+                  buildingFieldId={buildingFieldId}
+                  key={buildingFieldId}
+                />
+              ))}
+              {isResourcesPageOpen && (
+                <Link
+                  to="../village"
+                  data-village-center="true"
+                  className="absolute left-1/2 top-1/2 z-48 size-[17.5cqw] -translate-x-1/2 -translate-y-1/2 rounded-full cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={t('Enter village')}
+                />
+              )}
+              {isWiderThanLg && (
+                <button
+                  type="button"
+                  onClick={toggleLevelBadges}
+                  aria-label={
+                    showLevelBadges
+                      ? t('Hide level badges')
+                      : t('Show level badges')
+                  }
+                  aria-pressed={!showLevelBadges}
+                  data-tooltip-id="general-tooltip"
+                  data-tooltip-content={
+                    showLevelBadges
+                      ? t('Hide level badges')
+                      : t('Show level badges')
+                  }
+                  className={clsx(
+                    'absolute top-3 right-3 z-49',
+                    floatingOverlayControlClassName,
+                    showLevelBadges ? 'opacity-55' : 'opacity-80',
+                  )}
+                >
+                  {showLevelBadges ? (
+                    <LuEye className="size-3.5" />
+                  ) : (
+                    <LuEyeOff className="size-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
           </div>
+
+          {!isWiderThanLg && (
+            <>
+              {/* Pinned top-right mobile view controls (zoom toggle + level badges) */}
+              <div className="pointer-events-none absolute top-2.5 right-2.5 z-49 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleMobileZoom}
+                  aria-label={
+                    isMobileZoomed
+                      ? t('Fit whole scene')
+                      : t('Zoom into scene')
+                  }
+                  aria-pressed={isMobileZoomed}
+                  className={clsx(
+                    'pointer-events-auto opacity-85',
+                    floatingOverlayControlClassName,
+                  )}
+                >
+                  {isMobileZoomed ? (
+                    <LuZoomOut className="size-3.5" />
+                  ) : (
+                    <LuZoomIn className="size-3.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleLevelBadges}
+                  aria-label={
+                    showLevelBadges
+                      ? t('Hide level badges')
+                      : t('Show level badges')
+                  }
+                  aria-pressed={!showLevelBadges}
+                  className={clsx(
+                    'pointer-events-auto',
+                    floatingOverlayControlClassName,
+                    showLevelBadges ? 'opacity-65' : 'opacity-90',
+                  )}
+                >
+                  {showLevelBadges ? (
+                    <LuEye className="size-3.5" />
+                  ) : (
+                    <LuEyeOff className="size-3.5" />
+                  )}
+                </button>
+              </div>
+
+              {/* Directional edge pan arrows when zoomed in */}
+              {isZoomedMobileView && (
+                <div className="pointer-events-none absolute inset-0 z-40">
+                  {canPan.left && (
+                    <button
+                      type="button"
+                      aria-label={t('Pan left')}
+                      onClick={() => panByDirection(-1, 0)}
+                      className={clsx(
+                        'absolute left-2 top-1/2 -translate-y-1/2',
+                        panArrowButtonClassName,
+                      )}
+                    >
+                      <LuChevronLeft className="size-5" />
+                    </button>
+                  )}
+                  {canPan.right && (
+                    <button
+                      type="button"
+                      aria-label={t('Pan right')}
+                      onClick={() => panByDirection(1, 0)}
+                      className={clsx(
+                        'absolute right-2 top-1/2 -translate-y-1/2',
+                        panArrowButtonClassName,
+                      )}
+                    >
+                      <LuChevronRight className="size-5" />
+                    </button>
+                  )}
+                  {canPan.up && (
+                    <button
+                      type="button"
+                      aria-label={t('Pan up')}
+                      onClick={() => panByDirection(0, -1)}
+                      className={clsx(
+                        'absolute top-2.5 left-1/2 -translate-x-1/2',
+                        panArrowButtonClassName,
+                      )}
+                    >
+                      <LuChevronUp className="size-5" />
+                    </button>
+                  )}
+                  {canPan.down && (
+                    <button
+                      type="button"
+                      aria-label={t('Pan down')}
+                      onClick={() => panByDirection(0, 1)}
+                      className={clsx(
+                        'absolute bottom-2.5 left-1/2 -translate-x-1/2',
+                        panArrowButtonClassName,
+                      )}
+                    >
+                      <LuChevronDown className="size-5" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </VillageMapContext>
       </main>
     </PageContents>
