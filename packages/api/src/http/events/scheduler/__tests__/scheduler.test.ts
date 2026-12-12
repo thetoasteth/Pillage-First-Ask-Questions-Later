@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import {
   cancelScheduling,
+  flushDueEvents,
   initScheduler,
   kickSchedulerNow,
   resetSchedulerForTesting,
@@ -339,5 +340,78 @@ describe('scheduler', () => {
     vi.advanceTimersByTime(2000);
 
     expect(context.source.resolveEvent.mock.calls).toStrictEqual([[1], [2]]);
+  });
+
+  test('slices long waits and resolves at the exact deadline', () => {
+    using context = setupSchedulerTest();
+
+    context.source.getNextEvent.mockReturnValueOnce({
+      id: 1,
+      resolvesAt: 1000 + 60_000,
+    });
+
+    scheduleNextEvent(context.source);
+
+    vi.advanceTimersByTime(59_999);
+    expect(context.source.resolveEvent).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(context.source.resolveEvent.mock.calls).toStrictEqual([[1]]);
+  });
+
+  test('recovers promptly when wall-clock time jumps forward during sleep', () => {
+    using context = setupSchedulerTest();
+
+    // Scheduled 1 hour into the future
+    context.source.getNextEvent.mockReturnValueOnce({
+      id: 1,
+      resolvesAt: 1000 + 3_600_000,
+    });
+
+    scheduleNextEvent(context.source);
+
+    // Simulate host/VM sleep: wall clock jumps 2 hours forward without monotonic timers advancing
+    vi.setSystemTime(1000 + 7_200_000);
+
+    // Only one timer slice (<= 15s) of monotonic time needs to elapse after wake
+    vi.advanceTimersByTime(15_000);
+
+    expect(context.source.resolveEvent.mock.calls).toStrictEqual([[1]]);
+  });
+
+  test('does not skip events whose deadline falls while past events are committing', () => {
+    using context = setupSchedulerTest();
+
+    context.source.getPastEventIds
+      .mockReturnValueOnce([1])
+      .mockReturnValueOnce([]);
+
+    context.source.resolveEvents.mockImplementationOnce((ids) => {
+      for (const id of ids) {
+        context.processed(id);
+      }
+      // Simulate wall clock advancing 5ms during transaction commit after final empty check
+      vi.setSystemTime(1005);
+    });
+
+    scheduleNextEvent(context.source);
+
+    // getNextEvent must be queried with the timestamp of the last empty past-event check (1000), not 1005
+    expect(context.source.getNextEvent).toHaveBeenCalledWith(1000);
+  });
+
+  test('flushDueEvents immediately resolves overdue events and is a no-op when none are due', () => {
+    using context = setupSchedulerTest();
+
+    flushDueEvents(context.source);
+    expect(context.source.resolveEvents).not.toHaveBeenCalled();
+
+    context.source.getPastEventIds
+      .mockReturnValueOnce([42])
+      .mockReturnValueOnce([42])
+      .mockReturnValueOnce([]);
+
+    flushDueEvents(context.source);
+    expect(context.processed.mock.calls).toStrictEqual([[42]]);
   });
 });

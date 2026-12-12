@@ -8,7 +8,9 @@ import { serializeError } from '@pillage-first/utils/errors';
 import type { DbFacade } from '@pillage-first/utils/facades/database';
 import {
   cancelScheduling,
+  flushDueEvents,
   initScheduler,
+  type SchedulerDataSource,
   scheduleNextEvent,
 } from '../http/events/scheduler/scheduler';
 import { createSchedulerDataSource } from '../http/events/scheduler/scheduler-data-source';
@@ -21,6 +23,7 @@ import {
 } from './notification-port';
 
 let dbFacade: DbFacade | null = null;
+let schedulerDataSource: SchedulerDataSource | null = null;
 
 const getInitializedDatabase = (): DbFacade => {
   if (dbFacade === null) {
@@ -50,6 +53,7 @@ globalThis.addEventListener('message', async (event: MessageEvent) => {
         dbFacade = await openWorkerDatabase(serverSlug);
 
         const dataSource = createSchedulerDataSource(dbFacade);
+        schedulerDataSource = dataSource;
 
         initScheduler(dataSource);
         scheduleNextEvent(dataSource);
@@ -80,12 +84,29 @@ globalThis.addEventListener('message', async (event: MessageEvent) => {
       setShouldPostNotifications(false);
       break;
     }
+    case 'WORKER_WAKE': {
+      if (schedulerDataSource !== null) {
+        try {
+          scheduleNextEvent(schedulerDataSource);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      break;
+    }
     case 'WORKER_MESSAGE': {
       const [port] = event.ports;
       const { url, method, body } = data;
 
       try {
         const database = getInitializedDatabase();
+        if (schedulerDataSource !== null) {
+          try {
+            flushDueEvents(schedulerDataSource);
+          } catch (error) {
+            console.error(error);
+          }
+        }
         const {
           controller,
           context,
@@ -139,6 +160,7 @@ globalThis.addEventListener('message', async (event: MessageEvent) => {
       }
 
       dbFacade = null;
+      schedulerDataSource = null;
 
       postWorkerMessage({ type: 'WORKER_CLOSE_SUCCESS' }, { force: true });
       break;
