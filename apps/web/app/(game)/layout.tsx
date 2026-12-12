@@ -154,7 +154,10 @@ const LayoutContent = memo<Route.ComponentProps>(
         <QueryClientProvider client={queryClient}>
           <GameStartupSplash key={serverSlug}>
             <Suspense fallback={null}>
-              <ApiProvider serverSlug={serverSlug}>
+              <ApiProvider
+                serverSlug={serverSlug}
+                sessionId={sessionId}
+              >
                 <Outlet />
                 <Notifier serverSlug={serverSlug} />
               </ApiProvider>

@@ -6,7 +6,7 @@ export const isGameWorldLocked = async (
   context: Readonly<RouterContextProvider>,
   serverSlug: string,
 ): Promise<boolean> => {
-  if (env.SERVER_WORLD_STORAGE) {
+  if (typeof window === 'undefined' || !window.navigator.locks?.query) {
     return false;
   }
 
@@ -16,8 +16,8 @@ export const isGameWorldLocked = async (
 
   const lockManager = await window.navigator.locks.query();
 
-  const lock = lockManager.held!.find((lock) =>
-    lock?.name?.startsWith(serverSlug),
+  const lock = lockManager.held?.find((lock) =>
+    lock?.name?.startsWith(`${serverSlug}:`),
   );
 
   if (!lock) {

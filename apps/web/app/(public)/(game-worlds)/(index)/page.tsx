@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaSortAlphaDown } from 'react-icons/fa';
+import { LuLaptop } from 'react-icons/lu';
 import { Link, useLocation } from 'react-router';
 import { env } from '@pillage-first/utils/env';
 import { BrowserWorldMigrationBanner } from 'app/(public)/(game-worlds)/(index)/components/browser-world-migration-banner';
@@ -23,6 +24,7 @@ import {
   BreadcrumbSeparator,
 } from 'app/components/ui/breadcrumb';
 import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
   Select,
   SelectContent,
@@ -30,6 +32,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from 'app/components/ui/select';
+import { Skeleton } from 'app/components/ui/skeleton';
+import {
+  getPocketPlayModePreference,
+  isBrowserLocalPlaySupported,
+  type PocketPlayModePreference,
+  setPocketPlayModePreference,
+  subscribePocketPlayModePreference,
+} from 'app/utils/pocket-sync';
 
 type SortOrder =
   | 'lastOpenedDesc'
@@ -76,6 +86,12 @@ const MyGameWorldsPage = () => {
   const { pathname } = useLocation();
   const { gameWorldListing, isGameWorldListingLoading } = useGameWorldListing();
   const [sortOrder, setSortOrder] = useState<SortOrder>('lastOpenedDesc');
+  const playModePreference = useSyncExternalStore(
+    subscribePocketPlayModePreference,
+    getPocketPlayModePreference,
+    () => 'auto' as PocketPlayModePreference,
+  );
+  const isLocalPlaySupported = isBrowserLocalPlaySupported();
   const [filters, setFilters] = useState<GameWorldFilterSelection>({
     mapSize: [],
     speed: [],
@@ -119,7 +135,7 @@ const MyGameWorldsPage = () => {
           </Text>
           <Text>
             {env.SERVER_WORLD_STORAGE
-              ? 'Your game worlds are persisted in your Pocket server volume (/data) and can be opened across browsers, tabs, and devices.'
+              ? 'Your game worlds are stored in your Pocket server volume (/data). On high-latency connections, Auto mode runs the engine locally in your browser for instant clicks and syncs snapshots back to your Pocket every 2 minutes.'
               : 'Your current game worlds are listed below. To prevent data corruptions, each game world may only be opened in a single browser window or tab simultaneously.'}
           </Text>
 
@@ -130,6 +146,39 @@ const MyGameWorldsPage = () => {
 
           {gameWorldListing.length > 0 && (
             <div className="flex flex-wrap items-center justify-end gap-2">
+              {env.SERVER_WORLD_STORAGE && (
+                <Select<PocketPlayModePreference>
+                  value={playModePreference}
+                  onValueChange={(value) => {
+                    if (value === 'local' && !isLocalPlaySupported) {
+                      return;
+                    }
+                    setPocketPlayModePreference(value);
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="Play mode"
+                    size="sm"
+                  >
+                    <LuLaptop aria-hidden="true" />
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">
+                      Play: Auto (local if remote)
+                    </SelectItem>
+                    <SelectItem
+                      value="local"
+                      disabled={!isLocalPlaySupported}
+                    >
+                      Play: This device (sync every 2m)
+                    </SelectItem>
+                    <SelectItem value="server">
+                      Play: Pocket server (live)
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
               <Select<SortOrder>
                 value={sortOrder}
                 onValueChange={setSortOrder}
@@ -156,7 +205,31 @@ const MyGameWorldsPage = () => {
             </div>
           )}
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
+            {isGameWorldListingLoading && (
+              <>
+                <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
+                  <Skeleton className="h-6 w-48" />
+                  <div className="flex gap-2">
+                    <Skeleton className="h-5 w-12" />
+                    <Skeleton className="h-5 w-16" />
+                    <Skeleton className="h-5 w-20" />
+                  </div>
+                  <Skeleton className="h-4 w-64" />
+                  <Skeleton className="h-9 w-20" />
+                </div>
+                <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
+                  <Skeleton className="h-6 w-40" />
+                  <div className="flex gap-2">
+                    <Skeleton className="h-5 w-12" />
+                    <Skeleton className="h-5 w-16" />
+                    <Skeleton className="h-5 w-20" />
+                  </div>
+                  <Skeleton className="h-4 w-56" />
+                  <Skeleton className="h-9 w-20" />
+                </div>
+              </>
+            )}
             {visibleWorlds.map((server) => (
               <ServerCard
                 key={server.id}
@@ -164,24 +237,47 @@ const MyGameWorldsPage = () => {
               />
             ))}
             {gameWorldListing.length > 0 && visibleWorlds.length === 0 && (
-              <Alert variant="info">No game worlds match your filters.</Alert>
+              <Alert variant="info">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>No game worlds match your filters.</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setFilters({
+                        mapSize: [],
+                        speed: [],
+                        tribe: [],
+                      })
+                    }
+                  >
+                    Reset filters
+                  </Button>
+                </div>
+              </Alert>
             )}
             {!isGameWorldListingLoading && gameWorldListing.length === 0 && (
               <Alert variant="info">
                 You don't have any existing game worlds. You may create your
-                first one by clicking on the link above.
+                first one by clicking on the button below.
               </Alert>
             )}
           </div>
 
           <div className="flex flex-col gap-2">
             <Text>Want to create or import an existing game state?</Text>
-            <div className="flex gap-2 overflow-x-scroll scrollbar-hidden">
-              <Link to="/game-worlds/create">
-                <Button>Create a new game world</Button>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/game-worlds/create"
+                className={buttonVariants()}
+              >
+                Create a new game world
               </Link>
-              <Link to="/game-worlds/import">
-                <Button variant="outline">Import existing game state</Button>
+              <Link
+                to="/game-worlds/import"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                Import existing game state
               </Link>
             </div>
           </div>

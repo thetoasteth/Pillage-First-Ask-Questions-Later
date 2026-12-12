@@ -17,20 +17,25 @@ import { reportError } from 'app/instrumentation/report-error';
 
 type ApiProviderProps = {
   serverSlug: Server['slug'];
+  sessionId?: string | null;
 };
 
 export const ApiProvider = ({
   children,
   serverSlug,
+  sessionId = null,
 }: PropsWithChildren<ApiProviderProps>) => {
   const queryClient = useQueryClient();
   const {
     apiWorker,
     createFetcher,
+    exportLocalBackup,
+    playMode,
     subscribeToApiWorkerNotifications,
     subscribeToResync,
+    syncNow,
     wakeWorld,
-  } = useApiWorker(serverSlug);
+  } = useApiWorker(serverSlug, sessionId);
 
   useUpdateGameWorldListing(serverSlug);
 
@@ -174,8 +179,12 @@ export const ApiProvider = ({
     return {
       apiWorker,
       apiClient: createTypedApiClient(fetcher),
+      exportLocalBackup,
+      playMode,
+      serverSlug,
+      syncNow,
     };
-  }, [apiWorker, createFetcher]);
+  }, [apiWorker, createFetcher, exportLocalBackup, playMode, serverSlug, syncNow]);
 
   return <ApiContext value={value}>{children}</ApiContext>;
 };

@@ -1,4 +1,5 @@
 import ApiWorker from '@pillage-first/api?worker&url';
+import { PLAYER_ID } from '@pillage-first/game-assets/player';
 import type { RequestContext } from '@pillage-first/types/api-request';
 import type { Server } from '@pillage-first/types/models/server';
 import { env } from '@pillage-first/utils/env';
@@ -6,31 +7,76 @@ import { deserializeError } from '@pillage-first/utils/errors';
 import {
   isDatabaseInitializationErrorNotificationMessageEvent,
   isDatabaseInitializationSuccessNotificationMessageEvent,
+  isEventResolvedSuccessfullyNotificationMessageEvent,
 } from 'app/(game)/providers/guards/api-notification-event-guards';
 import {
   createWorkerFetcher,
   type Fetcher,
 } from 'app/(game)/providers/utils/worker-fetch';
 import {
+  consumePendingWorldOpenAction,
+  type EffectivePlayMode,
+  getLocalWorldSyncMeta,
+  getPocketDeviceIdentity,
+  hasOpfsWorldDatabase,
+  LocalDirtyConflictError,
+  POCKET_LOCAL_SYNC_INTERVAL_MS,
+  resolveEffectivePlayMode,
+  setLocalWorldSyncMeta,
+  sha256Hex,
+  stageSnapshotInOpfs,
+  updatePocketSyncState,
+} from 'app/utils/pocket-sync';
+import {
+  checkinServerWorld,
+  checkoutServerWorld,
   createServerWorldEventsSource,
+  downloadServerWorldSnapshot,
+  heartbeatServerWorld,
   openServerWorld,
   rpcServerWorld,
+  uploadServerWorldSnapshot,
+  WorldSyncConflictError,
 } from 'app/utils/server-worlds-api';
 
 type WorkerNotificationListener = (event: MessageEvent) => void;
 
 export type ApiWorkerHandle = {
   apiWorker: Worker | null;
-  closeApiWorker: () => Promise<void>;
+  closeApiWorker: (options?: { skipFinalSync?: boolean }) => Promise<void>;
   createFetcher: (context: RequestContext) => Fetcher;
+  exportLocalBackup?: () => Promise<Uint8Array>;
+  playMode: EffectivePlayMode;
   subscribeToApiWorkerNotifications: (
     listener: WorkerNotificationListener,
   ) => () => void;
   subscribeToResync: (listener: () => void) => () => void;
+  syncNow?: (options?: { force?: boolean; timeoutMs?: number }) => Promise<boolean>;
   wakeWorld: () => Promise<void>;
 };
 
 const apiWorkerHandles = new Map<Server['slug'], Promise<ApiWorkerHandle>>();
+
+const acquireTabWorldLock = (
+  serverSlug: string,
+  sessionId: string | null,
+): Promise<() => void> => {
+  if (
+    typeof window === 'undefined' ||
+    !window.navigator.locks?.request ||
+    !sessionId
+  ) {
+    return Promise.resolve(() => {});
+  }
+
+  return new Promise<() => void>((resolveAcquired) => {
+    void window.navigator.locks.request(`${serverSlug}:${sessionId}`, () => {
+      return new Promise<void>((releaseLock) => {
+        resolveAcquired(releaseLock);
+      });
+    });
+  });
+};
 
 const createApiWorkerHandle = (
   serverSlug: Server['slug'],
@@ -95,6 +141,7 @@ const createApiWorkerHandle = (
     apiWorker: worker,
     closeApiWorker,
     createFetcher: (context) => createWorkerFetcher(worker, context),
+    playMode: 'local',
     subscribeToApiWorkerNotifications,
     subscribeToResync: () => () => {},
     wakeWorld: async () => {
@@ -107,8 +154,20 @@ const createApiWorkerHandle = (
 
 const createServerApiHandle = async (
   serverSlug: Server['slug'],
+  options: { force?: boolean; latencyMs: number | null },
 ): Promise<ApiWorkerHandle> => {
-  await openServerWorld(serverSlug);
+  const server = await openServerWorld(serverSlug, { force: options.force });
+
+  updatePocketSyncState(serverSlug, {
+    conflictLease: undefined,
+    conflictServerVersion: undefined,
+    lastError: null,
+    lastSyncedAt: Date.now(),
+    latencyMs: options.latencyMs,
+    mode: 'server',
+    status: 'server',
+    version: server.syncVersion ?? null,
+  });
 
   const listeners = new Set<WorkerNotificationListener>();
   const resyncListeners = new Set<() => void>();
@@ -210,6 +269,7 @@ const createServerApiHandle = async (
     apiWorker: null,
     closeApiWorker,
     createFetcher,
+    playMode: 'server',
     subscribeToApiWorkerNotifications,
     subscribeToResync,
     wakeWorld,
@@ -254,8 +314,483 @@ const createWorkerWithReadySignal = (
   });
 };
 
+const createBorrowedWorldHandle = async (
+  serverSlug: Server['slug'],
+  options: {
+    forceCheckout?: boolean;
+    latencyMs: number | null;
+    resolution?: 'keep-local' | 'use-server';
+    sessionId: string | null;
+  },
+): Promise<ApiWorkerHandle> => {
+  const { deviceId, deviceName } = getPocketDeviceIdentity();
+
+  updatePocketSyncState(serverSlug, {
+    conflictLease: undefined,
+    conflictServerVersion: undefined,
+    lastError: null,
+    latencyMs: options.latencyMs,
+    mode: 'local',
+    status: 'initializing',
+  });
+
+  const releaseTabLock = await acquireTabWorldLock(serverSlug, options.sessionId);
+
+  let leaseId: string | null = null;
+  let baseVersion = 1;
+  let lastSyncedHash = '';
+  let lastSyncedAt = Date.now();
+  let isDirty = false;
+  let hasConflict = false;
+  let forceImmediateUpload = false;
+
+  try {
+    const checkout = await checkoutServerWorld(serverSlug, {
+      deviceId,
+      deviceName,
+      force: options.forceCheckout === true,
+    });
+
+    leaseId = checkout.leaseId;
+    baseVersion = checkout.version;
+
+    const existingMeta = getLocalWorldSyncMeta(serverSlug);
+    const hasLocalDb = await hasOpfsWorldDatabase(serverSlug);
+
+    if (
+      existingMeta?.dirty &&
+      hasLocalDb &&
+      existingMeta.baseVersion !== checkout.version
+    ) {
+      if (options.resolution === 'keep-local') {
+        // Keep local OPFS database and force-upload it immediately after opening.
+        lastSyncedHash = existingMeta.lastSyncedHash;
+        lastSyncedAt = existingMeta.lastSyncedAt || Date.now();
+        isDirty = true;
+        forceImmediateUpload = true;
+      } else if (options.resolution === 'use-server') {
+        const snapshot = await downloadServerWorldSnapshot(serverSlug);
+        baseVersion = snapshot.version;
+        lastSyncedHash = await sha256Hex(new Uint8Array(snapshot.buffer));
+        lastSyncedAt = Date.now();
+        isDirty = false;
+        await stageSnapshotInOpfs(serverSlug, snapshot.buffer);
+      } else {
+        // Release lease & lock cleanly so user can export local backup or choose.
+        await checkinServerWorld(serverSlug, leaseId).catch(() => {});
+        leaseId = null;
+        throw new LocalDirtyConflictError(
+          serverSlug,
+          existingMeta,
+          checkout.version,
+        );
+      }
+    } else if (
+      hasLocalDb &&
+      existingMeta &&
+      existingMeta.baseVersion === checkout.version
+    ) {
+      // Local OPFS copy already matches server version — skip downloading!
+      lastSyncedHash = existingMeta.lastSyncedHash;
+      lastSyncedAt = existingMeta.lastSyncedAt || Date.now();
+      isDirty = existingMeta.dirty;
+      if (isDirty) {
+        forceImmediateUpload = true;
+      }
+    } else {
+      // Fresh download (Brotli/gzip compressed from Pocket server).
+      const snapshot = await downloadServerWorldSnapshot(serverSlug);
+      baseVersion = snapshot.version;
+      lastSyncedHash = await sha256Hex(new Uint8Array(snapshot.buffer));
+      lastSyncedAt = Date.now();
+      isDirty = false;
+      await stageSnapshotInOpfs(serverSlug, snapshot.buffer);
+    }
+
+    setLocalWorldSyncMeta({
+      baseVersion,
+      deviceId,
+      dirty: isDirty,
+      lastSyncedAt,
+      lastSyncedHash,
+      leaseId,
+      slug: serverSlug,
+      updatedAt: Date.now(),
+    });
+
+    const localHandle = await createWorkerWithReadySignal(serverSlug);
+    const systemFetcher = localHandle.createFetcher({ playerId: PLAYER_ID });
+
+    let isClosed = false;
+    let closePromise: Promise<void> | null = null;
+    let inFlightSync: Promise<boolean> | null = null;
+    let lastSyncAttemptAt = 0;
+
+    const persistMeta = () => {
+      setLocalWorldSyncMeta({
+        baseVersion,
+        deviceId,
+        dirty: isDirty,
+        lastSyncedAt,
+        lastSyncedHash,
+        leaseId,
+        slug: serverSlug,
+        updatedAt: Date.now(),
+      });
+    };
+
+    const markDirty = () => {
+      if (isClosed) {
+        return;
+      }
+      if (!isDirty) {
+        isDirty = true;
+        persistMeta();
+      }
+      if (!hasConflict && !inFlightSync) {
+        updatePocketSyncState(serverSlug, {
+          lastError: null,
+          lastSyncedAt,
+          mode: 'local',
+          status: 'dirty',
+          version: baseVersion,
+        });
+      }
+    };
+
+    const serializeLocalDatabase = async (): Promise<Uint8Array> => {
+      const { data } = await systemFetcher('/server/database', {
+        method: 'GET',
+      });
+      if (data instanceof Uint8Array) {
+        return data;
+      }
+      if (data instanceof ArrayBuffer) {
+        return new Uint8Array(data);
+      }
+      throw new Error('Failed to serialize local game world database.');
+    };
+
+    const runSync = async (syncOptions?: {
+      force?: boolean;
+      heartbeatOnlyIfClean?: boolean;
+      timeoutMs?: number;
+    }): Promise<boolean> => {
+      if (isClosed || !leaseId) {
+        return false;
+      }
+      if (hasConflict && !syncOptions?.force) {
+        return false;
+      }
+
+      if (inFlightSync) {
+        return inFlightSync;
+      }
+
+      const task = (async (): Promise<boolean> => {
+        lastSyncAttemptAt = Date.now();
+        const shouldUpload = isDirty || syncOptions?.force === true;
+
+        if (!shouldUpload) {
+          if (!syncOptions?.heartbeatOnlyIfClean) {
+            return true;
+          }
+          try {
+            const hb = await heartbeatServerWorld(serverSlug, leaseId!);
+            baseVersion = hb.version;
+            updatePocketSyncState(serverSlug, {
+              lastError: null,
+              lastSyncedAt,
+              mode: 'local',
+              status: isDirty ? 'dirty' : 'synced',
+              version: baseVersion,
+            });
+            return true;
+          } catch (error) {
+            if (error instanceof WorldSyncConflictError) {
+              hasConflict = true;
+              updatePocketSyncState(serverSlug, {
+                conflictLease: error.lease,
+                conflictServerVersion: error.version,
+                lastError: error.message,
+                mode: 'local',
+                status: 'conflict',
+                version: baseVersion,
+              });
+              return false;
+            }
+            updatePocketSyncState(serverSlug, {
+              lastError:
+                error instanceof Error
+                  ? error.message
+                  : 'Unable to reach Pocket server.',
+              mode: 'local',
+              status: 'offline',
+              version: baseVersion,
+            });
+            return false;
+          }
+        }
+
+        updatePocketSyncState(serverSlug, {
+          lastError: null,
+          mode: 'local',
+          status: 'syncing',
+          version: baseVersion,
+        });
+
+        let controller: AbortController | undefined;
+        let abortTimer: ReturnType<typeof setTimeout> | undefined;
+        if (syncOptions?.timeoutMs) {
+          controller = new AbortController();
+          abortTimer = setTimeout(
+            () => controller?.abort(),
+            syncOptions.timeoutMs,
+          );
+        }
+
+        try {
+          const bytes = await serializeLocalDatabase();
+          const hash = await sha256Hex(bytes);
+
+          if (!syncOptions?.force && hash === lastSyncedHash) {
+            // No actual database changes — renew lease instead of uploading.
+            const hb = await heartbeatServerWorld(serverSlug, leaseId!);
+            baseVersion = hb.version;
+            isDirty = false;
+            lastSyncedAt = Date.now();
+            persistMeta();
+            updatePocketSyncState(serverSlug, {
+              conflictLease: undefined,
+              conflictServerVersion: undefined,
+              lastError: null,
+              lastSyncedAt,
+              mode: 'local',
+              status: 'synced',
+              version: baseVersion,
+            });
+            return true;
+          }
+
+          // Clear dirty flag before awaiting upload; if new mutations happen
+          // while the upload is in flight, markDirty() sets it back to true.
+          const dirtyBeforeUpload = isDirty;
+          isDirty = false;
+
+          try {
+            const uploaded = await uploadServerWorldSnapshot(
+              serverSlug,
+              bytes,
+              {
+                baseVersion: syncOptions?.force ? undefined : baseVersion,
+                deviceId,
+                deviceName,
+                force: syncOptions?.force === true,
+                leaseId: leaseId!,
+                signal: controller?.signal,
+              },
+            );
+
+            baseVersion = uploaded.version;
+            lastSyncedHash = hash;
+            lastSyncedAt = uploaded.syncedAt;
+            hasConflict = false;
+            persistMeta();
+
+            updatePocketSyncState(serverSlug, {
+              conflictLease: undefined,
+              conflictServerVersion: undefined,
+              lastError: null,
+              lastSyncedAt,
+              mode: 'local',
+              status: isDirty ? 'dirty' : 'synced',
+              version: baseVersion,
+            });
+            return true;
+          } catch (error) {
+            if (dirtyBeforeUpload) {
+              isDirty = true;
+              persistMeta();
+            }
+            throw error;
+          }
+        } catch (error) {
+          if (error instanceof WorldSyncConflictError) {
+            hasConflict = true;
+            updatePocketSyncState(serverSlug, {
+              conflictLease: error.lease,
+              conflictServerVersion: error.version,
+              lastError: error.message,
+              mode: 'local',
+              status: 'conflict',
+              version: baseVersion,
+            });
+            return false;
+          }
+
+          updatePocketSyncState(serverSlug, {
+            lastError:
+              error instanceof Error
+                ? error.message
+                : 'Unable to sync with Pocket server.',
+            mode: 'local',
+            status: 'offline',
+            version: baseVersion,
+          });
+          return false;
+        } finally {
+          if (abortTimer) {
+            clearTimeout(abortTimer);
+          }
+        }
+      })();
+
+      inFlightSync = task.finally(() => {
+        if (inFlightSync === task) {
+          inFlightSync = null;
+        }
+      });
+
+      return inFlightSync;
+    };
+
+    const syncTimer = window.setInterval(() => {
+      void runSync({ heartbeatOnlyIfClean: true });
+    }, POCKET_LOCAL_SYNC_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        if (isDirty && Date.now() - lastSyncAttemptAt >= 15_000) {
+          void runSync({ timeoutMs: 25_000 });
+        }
+      }
+    };
+
+    const handleOnline = () => {
+      if (isDirty && !hasConflict) {
+        void runSync();
+      }
+    };
+
+    const handlePageHide = () => {
+      // If clean and no unsynced local changes, release the lease right away
+      // via keepalive so another device can pick up without waiting for TTL.
+      if (!isDirty && !hasConflict && leaseId) {
+        void checkinServerWorld(serverSlug, leaseId, { keepalive: true }).catch(
+          () => {},
+        );
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('pagehide', handlePageHide);
+
+    // Track resolved background events (buildings finishing, troops arriving)
+    // as dirty so passive progress syncs on the next 2-minute cycle.
+    const unsubscribeDirtyWatcher =
+      localHandle.subscribeToApiWorkerNotifications((event) => {
+        if (isEventResolvedSuccessfullyNotificationMessageEvent(event)) {
+          markDirty();
+        }
+      });
+
+    updatePocketSyncState(serverSlug, {
+      conflictLease: undefined,
+      conflictServerVersion: undefined,
+      lastError: null,
+      lastSyncedAt,
+      latencyMs: options.latencyMs,
+      mode: 'local',
+      status: isDirty ? 'dirty' : 'synced',
+      version: baseVersion,
+    });
+
+    if (forceImmediateUpload) {
+      void runSync({ force: options.resolution === 'keep-local' });
+    }
+
+    const closeApiWorker = (closeOptions?: { skipFinalSync?: boolean }) => {
+      if (isClosed) {
+        return closePromise ?? Promise.resolve();
+      }
+
+      closePromise ??= (async () => {
+        window.clearInterval(syncTimer);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('pagehide', handlePageHide);
+        unsubscribeDirtyWatcher();
+
+        if (!closeOptions?.skipFinalSync && isDirty && !hasConflict) {
+          await runSync({ timeoutMs: 12_000 });
+        }
+
+        isClosed = true;
+        await localHandle.closeApiWorker();
+        releaseTabLock();
+
+        if (!isDirty && !hasConflict && leaseId) {
+          await checkinServerWorld(serverSlug, leaseId).catch(() => {});
+          setLocalWorldSyncMeta({
+            baseVersion,
+            deviceId,
+            dirty: false,
+            lastSyncedAt,
+            lastSyncedHash,
+            leaseId: null,
+            slug: serverSlug,
+            updatedAt: Date.now(),
+          });
+        }
+
+        apiWorkerHandles.delete(serverSlug);
+      })();
+
+      return closePromise;
+    };
+
+    const createFetcher = (context: RequestContext): Fetcher => {
+      const inner = localHandle.createFetcher(context);
+      return async (url, init) => {
+        const result = await inner(url, init);
+        const method = (init?.method ?? 'GET').toUpperCase();
+        if (method !== 'GET' && method !== 'HEAD') {
+          markDirty();
+        }
+        return result;
+      };
+    };
+
+    return {
+      apiWorker: localHandle.apiWorker,
+      closeApiWorker,
+      createFetcher,
+      exportLocalBackup: serializeLocalDatabase,
+      playMode: 'local',
+      subscribeToApiWorkerNotifications:
+        localHandle.subscribeToApiWorkerNotifications,
+      subscribeToResync: () => () => {},
+      syncNow: (syncOptions) =>
+        runSync({
+          force: syncOptions?.force,
+          heartbeatOnlyIfClean: true,
+          timeoutMs: syncOptions?.timeoutMs,
+        }),
+      wakeWorld: localHandle.wakeWorld,
+    };
+  } catch (error) {
+    if (leaseId) {
+      await checkinServerWorld(serverSlug, leaseId).catch(() => {});
+    }
+    releaseTabLock();
+    throw error;
+  }
+};
+
 export const getApiWorkerHandle = async (
   serverSlug: Server['slug'],
+  sessionId: string | null = null,
 ): Promise<ApiWorkerHandle> => {
   const existingHandle = apiWorkerHandles.get(serverSlug);
 
@@ -264,11 +799,33 @@ export const getApiWorkerHandle = async (
     return existingHandle;
   }
 
-  const createHandle = env.SERVER_WORLD_STORAGE
-    ? createServerApiHandle
-    : createWorkerWithReadySignal;
+  const createHandle = async (): Promise<ApiWorkerHandle> => {
+    if (!env.SERVER_WORLD_STORAGE) {
+      return createWorkerWithReadySignal(serverSlug);
+    }
 
-  const handle = createHandle(serverSlug).catch((error) => {
+    const pendingAction = consumePendingWorldOpenAction(serverSlug);
+    const { latencyMs, mode } = await resolveEffectivePlayMode(
+      serverSlug,
+      pendingAction,
+    );
+
+    if (mode === 'local') {
+      return createBorrowedWorldHandle(serverSlug, {
+        forceCheckout: pendingAction?.forceCheckout,
+        latencyMs,
+        resolution: pendingAction?.resolution,
+        sessionId,
+      });
+    }
+
+    return createServerApiHandle(serverSlug, {
+      force: pendingAction?.forceCheckout,
+      latencyMs,
+    });
+  };
+
+  const handle = createHandle().catch((error) => {
     apiWorkerHandles.delete(serverSlug);
     throw error;
   });
@@ -278,13 +835,30 @@ export const getApiWorkerHandle = async (
   return handle;
 };
 
+export const closeApiWorker = async (
+  serverSlug: Server['slug'],
+  options?: { skipFinalSync?: boolean },
+): Promise<void> => {
+  const existing = apiWorkerHandles.get(serverSlug);
+  if (!existing) {
+    return;
+  }
+
+  try {
+    const handle = await existing;
+    await handle.closeApiWorker(options);
+  } catch {
+    apiWorkerHandles.delete(serverSlug);
+  }
+};
+
 export const closeAllApiWorkers = async (): Promise<void> => {
   const handles = [...apiWorkerHandles.values()];
 
   await Promise.allSettled(
     handles.map(async (handle) => {
-      const { closeApiWorker } = await handle;
-      await closeApiWorker();
+      const { closeApiWorker: close } = await handle;
+      await close();
     }),
   );
 };

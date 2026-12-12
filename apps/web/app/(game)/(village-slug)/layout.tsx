@@ -1,3 +1,4 @@
+import { useHotkeys } from '@mantine/hooks';
 import { clsx } from 'clsx';
 import {
   type ComponentProps,
@@ -7,16 +8,26 @@ import {
   type ReactNode,
   Suspense,
   use,
+  useCallback,
+  useMemo,
   useRef,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CiCircleList } from 'react-icons/ci';
 import { FaHome } from 'react-icons/fa';
-import { FaBug, FaDiscord, FaGithub, FaSkull } from 'react-icons/fa6';
+import { FaGithub, FaSkull } from 'react-icons/fa6';
 import { GiWheat } from 'react-icons/gi';
 import { GoGraph } from 'react-icons/go';
 import { HiStar } from 'react-icons/hi2';
-import { LuBookMarked, LuScrollText } from 'react-icons/lu';
+import {
+  LuBookMarked,
+  LuChevronLeft,
+  LuChevronRight,
+  LuKeyboard,
+  LuMoon,
+  LuScrollText,
+  LuSun,
+} from 'react-icons/lu';
 import { MdFace, MdOutlineHolidayVillage, MdSettings } from 'react-icons/md';
 import { PiListChecks, PiPathBold } from 'react-icons/pi';
 import { RiAuctionLine } from 'react-icons/ri';
@@ -34,6 +45,8 @@ import {
   type NavLinkProps,
   Outlet,
   type ShouldRevalidateFunction,
+  useLocation,
+  useNavigate,
 } from 'react-router';
 import {
   calculateHeroAttributePoints,
@@ -43,9 +56,9 @@ import type { Resource } from '@pillage-first/types/models/resource';
 import { formatNumber } from '@pillage-first/utils/format';
 import { parseResourcesFromRFC } from '@pillage-first/utils/map';
 import type { Route } from '@react-router/types/app/(game)/(village-slug)/+types/layout';
-import { BugReportModal } from 'app/(game)/(village-slug)/components/bug-report-modal';
 import { ConstructionQueue } from 'app/(game)/(village-slug)/components/construction-queue';
 import { DeveloperToolsButton } from 'app/(game)/(village-slug)/components/developer-tools-button';
+import { PocketSyncIndicator } from 'app/(game)/(village-slug)/components/pocket-sync-indicator';
 import { PreferencesUpdater } from 'app/(game)/(village-slug)/components/preferences-updater';
 import { ResourceCounter } from 'app/(game)/(village-slug)/components/resource-counter';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
@@ -57,6 +70,7 @@ import { useCenterHorizontally } from 'app/(game)/(village-slug)/hooks/dom/use-c
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useVillageSwitchNavigation } from 'app/(game)/(village-slug)/hooks/routes/use-village-switch-navigation';
 import { useCollectableQuestCount } from 'app/(game)/(village-slug)/hooks/use-collectable-quest-count';
+import { useCountdown } from 'app/(game)/(village-slug)/hooks/use-countdown';
 import { useCulturePointsProgress } from 'app/(game)/(village-slug)/hooks/use-culture-points-progress';
 import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
 import { useHeroAdventures } from 'app/(game)/(village-slug)/hooks/use-hero-adventures';
@@ -72,8 +86,22 @@ import { GameLayoutProvider } from 'app/(game)/(village-slug)/providers/game-lay
 import { VillageSlugProvider } from 'app/(game)/(village-slug)/providers/village-slug-provider';
 import { GameStartupContentReady } from 'app/(game)/components/game-startup-splash';
 import { Icon } from 'app/components/icon';
+import {
+  POCKETS_URL,
+  PocketsIcon,
+  PocketsVersionBadge,
+  UPSTREAM_REPO_URL,
+  UpstreamAttributionLink,
+} from 'app/components/pockets-brand';
 import { Text } from 'app/components/text';
 import { Tooltip } from 'app/components/tooltip';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from 'app/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,7 +118,11 @@ import {
 import { Separator } from 'app/components/ui/separator';
 import { Spinner } from 'app/components/ui/spinner';
 import { useDialog } from 'app/hooks/use-dialog';
+import { useIntl } from 'app/hooks/use-intl';
+import { CookieContext } from 'app/providers/cookie-context';
+import { setCookie, UI_COLOR_SCHEME_COOKIE_NAME } from 'app/utils/device';
 import { lazyWithRetry } from 'app/utils/imports';
+import { formatDuration } from 'app/utils/time';
 
 const DeveloperToolsConsole = lazyWithRetry(async () => ({
   default: (
@@ -133,12 +165,14 @@ const QuestsCounter = () => {
 
 type NavigationSideItemProps = ComponentProps<'span'> & {
   counter?: ReactNode;
+  isActive?: boolean;
 };
 
 const NavigationSideItem = ({
   children,
   className,
   counter,
+  isActive = false,
   ...rest
 }: PropsWithChildren<NavigationSideItemProps>) => {
   return (
@@ -149,16 +183,24 @@ const NavigationSideItem = ({
         data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
         data-tooltip-class-name="hidden lg:flex"
         className={clsx(
-          'bg-card hover:bg-accent text-foreground',
-          'flex items-center justify-center shadow-sm hover:shadow-md rounded-lg px-3 py-2 border border-border relative',
+          isActive
+            ? 'bg-primary/10 text-primary border-primary ring-2 ring-primary/30 lg:from-primary/20 lg:to-primary/5 lg:border-primary'
+            : 'bg-card hover:bg-accent text-foreground border-border lg:border-border/90 lg:bg-linear-to-b lg:from-card lg:to-muted/60 lg:hover:from-card lg:hover:to-accent',
+          'flex items-center justify-center shadow-sm hover:shadow-md rounded-lg px-3 py-2 border relative',
           'transition-[background-color,border-color,box-shadow,transform] active:scale-95',
-          'lg:size-11 lg:p-0 lg:rounded-full lg:border-border/90 lg:bg-linear-to-b lg:from-card lg:to-muted/60',
-          'lg:hover:from-card lg:hover:to-accent',
+          'lg:size-11 lg:p-0 lg:rounded-full',
           className,
         )}
         {...rest}
       >
-        <span className="lg:size-9 lg:bg-card lg:rounded-full lg:border lg:border-border/50 flex items-center justify-center">
+        <span
+          className={clsx(
+            'lg:size-9 lg:rounded-full lg:border flex items-center justify-center',
+            isActive
+              ? 'lg:bg-card lg:border-primary/40'
+              : 'lg:bg-card lg:border-border/50',
+          )}
+        >
           {children}
         </span>
       </span>
@@ -167,6 +209,7 @@ const NavigationSideItem = ({
 };
 
 const DesktopPopulation = () => {
+  const { t } = useTranslation();
   const { computedWheatProductionEffect } = use(
     CurrentVillageComputedEffectsContext,
   );
@@ -174,15 +217,23 @@ const DesktopPopulation = () => {
   const { population } = computedWheatProductionEffect;
 
   return (
-    <div className="flex gap-2 justify-center items-center rounded-md border border-border bg-muted/50 px-2.5 py-1 my-1">
+    <Link
+      to="statistics"
+      aria-label={`${t('Population')}: ${formatNumber(population)}`}
+      data-tooltip-id="general-tooltip"
+      data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+      data-tooltip-content={`${t('Population')}: ${formatNumber(population)}`}
+      className="flex gap-1.5 justify-center items-center rounded-md border border-border bg-muted/50 px-2 py-1 my-1 shrink-0 transition-colors hover:bg-accent"
+    >
       <Icon
         type="population"
+        shouldShowTooltip={false}
         className="min-w-4"
       />
       <span className="text-foreground text-sm font-medium tabular-nums">
         {formatNumber(population)}
       </span>
-    </div>
+    </Link>
   );
 };
 
@@ -197,10 +248,15 @@ const VillageOverviewDesktopItem = () => {
       data-tooltip-id="general-tooltip"
       data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
       tabIndex={0}
-      className={clsx(
-        'flex items-center justify-center shadow-xs hover:shadow-sm rounded-md p-1.5 border border-border bg-card hover:bg-accent relative',
-        'transition-[background-color,border-color,box-shadow,transform] active:scale-95',
-      )}
+      className={({ isActive }) =>
+        clsx(
+          'flex shrink-0 items-center justify-center shadow-xs hover:shadow-sm rounded-md p-1.5 border relative',
+          'transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+          isActive
+            ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30'
+            : 'border-border bg-card text-foreground hover:bg-accent',
+        )
+      }
     >
       <span className="rounded-md flex items-center justify-center">
         <CiCircleList className="text-xl" />
@@ -221,7 +277,7 @@ const MobileCulturePointsProgress = () => {
     >
       <span
         aria-hidden="true"
-        className="absolute inset-0 bg-muted rounded-full overflow-hidden"
+        className="absolute inset-0 bg-stone-700/80 dark:bg-slate-800 rounded-full overflow-hidden"
       >
         <span
           className="absolute inset-0 bg-sky-600 origin-left transition-transform"
@@ -242,22 +298,60 @@ const MobileCulturePointsProgress = () => {
 
 const DesktopCulturePointsProgress = () => {
   const { t } = useTranslation();
-  const { progress } = useCulturePointsProgress();
+  const intl = useIntl();
+  const now = useCountdown();
+  const {
+    availableCulturePoints,
+    availableVillageCount,
+    dailyProduction,
+    nextRequirement,
+    nextRequirementAt,
+    progress,
+  } = useCulturePointsProgress();
+  const { playerVillages } = usePlayerVillageListing();
+
+  const hasNewVillageSlotReady = availableVillageCount > playerVillages.length;
+  const timeUntilNextSlot =
+    nextRequirementAt !== null && nextRequirementAt > now
+      ? formatDuration(nextRequirementAt - now, intl, {
+          omitZeroSeconds: true,
+        })
+      : null;
+
+  const tooltipLines = [
+    `${formatNumber(Math.floor(availableCulturePoints))} / ${formatNumber(nextRequirement)} ${t('Culture points')}`,
+    `+${formatNumber(dailyProduction)} / ${t('day')}`,
+    hasNewVillageSlotReady
+      ? `${t('Village slots')}: ${playerVillages.length}/${availableVillageCount} (${t('New village slot ready!')})`
+      : `${t('Village slots')}: ${playerVillages.length}/${availableVillageCount}`,
+    ...(timeUntilNextSlot
+      ? [`${t('Next slot in')}: ${timeUntilNextSlot}`]
+      : []),
+  ];
 
   return (
-    <span
-      title={t('Culture points progress')}
-      className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-muted/50 px-2.5 py-1 my-1"
+    <Link
+      to="overview"
+      aria-label={t('Culture points progress')}
+      data-tooltip-id="general-tooltip"
+      data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+      data-tooltip-content={tooltipLines.join(' · ')}
+      className={clsx(
+        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border px-2 py-1 my-1 transition-colors',
+        hasNewVillageSlotReady
+          ? 'border-emerald-500/70 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+          : 'border-border bg-muted/50 text-foreground hover:bg-accent',
+      )}
     >
       <Icon
         type="culturePoints"
         className="size-4 shrink-0"
         shouldShowTooltip={false}
       />
-      <span className="text-foreground text-sm font-medium tabular-nums">
+      <span className="text-sm font-medium tabular-nums">
         {Math.floor(progress)}%
       </span>
-    </span>
+    </Link>
   );
 };
 
@@ -270,10 +364,17 @@ const VillageOverviewMobileItem = () => {
   const { population } = computedWheatProductionEffect;
 
   return (
-    <Link
+    <NavLink
       to="overview"
       tabIndex={0}
-      className="flex items-center justify-center shadow-sm hover:shadow-md rounded-full p-2.5 border border-border relative bg-card hover:bg-accent transition-[background-color,border-color,box-shadow,transform] active:scale-95"
+      className={({ isActive }) =>
+        clsx(
+          'flex items-center justify-center shadow-sm hover:shadow-md rounded-full p-2.5 border relative transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+          isActive
+            ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/30'
+            : 'border-border bg-card text-foreground hover:bg-accent',
+        )
+      }
       aria-label={t('Village overview')}
     >
       <span className="flex items-center justify-center">
@@ -291,12 +392,19 @@ const VillageOverviewMobileItem = () => {
       <Suspense fallback={null}>
         <MobileCulturePointsProgress />
       </Suspense>
-    </Link>
+    </NavLink>
   );
 };
 
-const HeroNavigationItem = () => {
+type HeroNavigationItemProps = {
+  variant?: 'mobile' | 'desktop';
+};
+
+const HeroNavigationItem = ({
+  variant = 'mobile',
+}: HeroNavigationItemProps) => {
   const { t } = useTranslation();
+  const { pathname, search } = useLocation();
   const { hero, isHeroAlive, health, experience } = useHero();
 
   const { level, percentToNextLevel } = calculateHeroLevel(experience);
@@ -311,41 +419,138 @@ const HeroNavigationItem = () => {
   const isLevelUpAvailable =
     calculateHeroAttributePoints(level) > selectedAttributeCount;
 
+  const searchTab = new URLSearchParams(search).get('tab');
+  const isHeroTabActive =
+    pathname.endsWith('/hero') &&
+    searchTab !== 'adventures' &&
+    searchTab !== 'auctions';
+
+  const statusLabel = !isHeroAlive
+    ? t('Dead')
+    : hero.status.type === 'stationed'
+      ? t('Stationed')
+      : hero.status.type === 'reinforcing'
+        ? t('Reinforcing')
+        : hero.status.type === 'adventure'
+          ? t('On adventure')
+          : t('Traveling');
+
+  const tooltipContent = [
+    `${t('Hero')} (${t('Lv.')} ${level})`,
+    `${t('HP')} ${health}%`,
+    `${t('XP')} ${percentToNextLevel}%`,
+    statusLabel,
+    ...(isLevelUpAvailable ? [t('Attribute points available')] : []),
+  ].join(' · ');
+
+  const statusIcon = (
+    <>
+      {isHeroAlive && (
+        <>
+          {hero.status.type === 'stationed' && (
+            <FaHome className="text-muted-foreground text-2xs" />
+          )}
+          {hero.status.type === 'reinforcing' && (
+            <TbShield className="text-muted-foreground text-2xs" />
+          )}
+          {(hero.status.type === 'travel' ||
+            hero.status.type === 'adventure') && (
+            <TbShoe className="text-muted-foreground text-2xs" />
+          )}
+        </>
+      )}
+      {!isHeroAlive && <TbGrave2 className="text-destructive text-2xs" />}
+    </>
+  );
+
+  if (variant === 'desktop') {
+    return (
+      <Link
+        to="hero"
+        tabIndex={0}
+        aria-label={tooltipContent}
+        data-tooltip-id="general-tooltip"
+        data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+        data-tooltip-content={tooltipContent}
+        className={clsx(
+          'flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 my-1 shadow-xs transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+          isHeroTabActive
+            ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
+            : 'border-border bg-card hover:bg-accent',
+        )}
+      >
+        <span className="relative flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted/60">
+          {isHeroAlive ? (
+            <MdFace className="text-lg text-foreground" />
+          ) : (
+            <FaSkull className="text-base text-destructive" />
+          )}
+          {isLevelUpAvailable && (
+            <span className="absolute -top-1 -right-1 inline-flex size-3.5 items-center justify-center rounded-full border border-border bg-card shadow-xs">
+              <HiStar className="text-amber-400 text-2xs" />
+            </span>
+          )}
+          <span className="absolute -bottom-1 -right-1 inline-flex size-3.5 items-center justify-center rounded-full border border-border bg-card shadow-xs">
+            {statusIcon}
+          </span>
+        </span>
+        <span className="flex flex-col gap-0.5">
+          <span className="relative inline-flex h-3.5 w-11 items-center justify-center rounded-full border border-border/80 overflow-hidden bg-stone-700/80 dark:bg-slate-800">
+            <span
+              className={clsx(
+                'absolute inset-0 origin-left transition-transform',
+                health > 50
+                  ? 'bg-emerald-600'
+                  : health > 20
+                    ? 'bg-amber-500'
+                    : 'bg-red-600',
+              )}
+              style={{ transform: `scaleX(${health / 100})` }}
+            />
+            <span className="relative text-2xs leading-none font-medium tabular-nums text-white text-shadow-lg">
+              {health}%
+            </span>
+          </span>
+          <span className="relative inline-flex h-3.5 w-11 items-center justify-center rounded-full border border-border/80 overflow-hidden bg-stone-700/80 dark:bg-slate-800">
+            <span
+              className="absolute inset-0 bg-sky-600 origin-left transition-transform"
+              style={{ transform: `scaleX(${percentToNextLevel / 100})` }}
+            />
+            <span className="relative text-2xs leading-none font-medium tabular-nums text-white text-shadow-lg">
+              {percentToNextLevel}%
+            </span>
+          </span>
+        </span>
+      </Link>
+    );
+  }
+
   return (
     <Link
       to="hero"
       tabIndex={0}
-      className="flex items-center justify-center shadow-sm hover:shadow-md rounded-full p-2.5 border border-border relative bg-card hover:bg-accent transition-[background-color,border-color,box-shadow,transform] active:scale-95"
-      aria-label={t('Hero')}
+      className={clsx(
+        'flex items-center justify-center shadow-sm hover:shadow-md rounded-full p-2.5 border relative transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+        isHeroTabActive
+          ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/30'
+          : 'border-border bg-card text-foreground hover:bg-accent',
+      )}
+      aria-label={tooltipContent}
     >
       <span className="lg:size-10 flex items-center justify-center">
         {isHeroAlive && <MdFace className="text-2xl" />}
-        {!isHeroAlive && <FaSkull className="text-2xl" />}
+        {!isHeroAlive && <FaSkull className="text-2xl text-destructive" />}
       </span>
       {isLevelUpAvailable && (
-        <span className="absolute text-center size-4 bg-card top-0 -right-1.5 rounded-full border border-border shadow-sm">
+        <span className="absolute inline-flex items-center justify-center size-4 bg-card top-0 -right-1.5 rounded-full border border-border shadow-sm">
           <HiStar className="text-amber-400 text-sm" />
         </span>
       )}
       <span className="absolute size-4 bg-card bottom-0 -right-1.5 rounded-full border border-border shadow-sm inline-flex justify-center items-center">
-        {isHeroAlive && (
-          <>
-            {hero.status.type === 'stationed' && (
-              <FaHome className="text-muted-foreground text-xs" />
-            )}
-            {hero.status.type === 'reinforcing' && (
-              <TbShield className="text-muted-foreground text-xs" />
-            )}
-            {(hero.status.type === 'travel' ||
-              hero.status.type === 'adventure') && (
-              <TbShoe className="text-muted-foreground text-xs" />
-            )}
-          </>
-        )}
-        {!isHeroAlive && <TbGrave2 className="text-muted-foreground text-xs" />}
+        {statusIcon}
       </span>
       <span className="inline-flex items-center justify-center absolute top-0 right-8 h-4 w-9 rounded-full border border-border shadow-sm">
-        <span className="relative inline-flex size-full bg-muted rounded-full overflow-hidden">
+        <span className="relative inline-flex size-full bg-stone-700/80 dark:bg-slate-800 rounded-full overflow-hidden">
           <span
             className={clsx(
               'absolute top-0 left-0 w-full h-full origin-left transition-transform',
@@ -366,7 +571,7 @@ const HeroNavigationItem = () => {
         </span>
       </span>
       <span className="inline-flex items-center justify-center absolute bottom-0 right-8 h-4 w-9 rounded-full border border-border shadow-sm">
-        <span className="relative inline-flex size-full bg-muted rounded-full overflow-hidden">
+        <span className="relative inline-flex size-full bg-stone-700/80 dark:bg-slate-800 rounded-full overflow-hidden">
           <span
             className={clsx(
               'absolute top-0 left-0 w-full h-full bg-sky-600 origin-left transition-transform',
@@ -385,8 +590,17 @@ const HeroNavigationItem = () => {
   );
 };
 
+const getDesktopTopRowItemClassName = (isActive = false) =>
+  clsx(
+    'px-2.5 py-1 border rounded-md shadow-2xs flex items-center justify-center transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+    isActive
+      ? 'border-primary bg-primary/10 text-primary'
+      : 'border-border/80 bg-card/90 text-foreground lg:hover:bg-accent lg:hover:border-border',
+  );
+
 const DesktopTopRowItem = ({
   children,
+  className,
   ...rest
 }: PropsWithChildren<ComponentProps<'button'>>) => {
   return (
@@ -395,12 +609,7 @@ const DesktopTopRowItem = ({
       data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
       data-tooltip-class-name="hidden lg:flex"
       type="button"
-      className="
-        px-2.5 py-1 border border-border/80 rounded-md bg-card/90 text-foreground shadow-2xs
-        flex items-center justify-center
-        transition-[background-color,border-color,box-shadow,transform] active:scale-95
-        lg:hover:bg-accent lg:hover:border-border
-      "
+      className={clsx(getDesktopTopRowItemClassName(), className)}
       {...rest}
     >
       {children}
@@ -443,33 +652,42 @@ const QuestsNavigationItem = () => {
   const { t } = useTranslation();
 
   return (
-    <Link
+    <NavLink
       to="quests"
       aria-label={t('Quests')}
     >
-      <NavigationSideItem
-        data-tooltip-content={t('Quests')}
-        counter={
-          <Suspense fallback={null}>
-            <QuestsCounter />
-          </Suspense>
-        }
-      >
-        <LuBookMarked className="text-2xl" />
-      </NavigationSideItem>
-    </Link>
+      {({ isActive }) => (
+        <NavigationSideItem
+          isActive={isActive}
+          data-tooltip-content={t('Quests')}
+          counter={
+            <Suspense fallback={null}>
+              <QuestsCounter />
+            </Suspense>
+          }
+        >
+          <LuBookMarked className="text-2xl" />
+        </NavigationSideItem>
+      )}
+    </NavLink>
   );
 };
 
 const AdventuresNavigationItem = () => {
   const { t } = useTranslation();
+  const { pathname, search } = useLocation();
+  const isActive =
+    pathname.endsWith('/hero') &&
+    new URLSearchParams(search).get('tab') === 'adventures';
 
   return (
     <Link
       to="hero?tab=adventures"
       aria-label={t('Adventures')}
+      aria-current={isActive ? 'page' : undefined}
     >
       <NavigationSideItem
+        isActive={isActive}
         data-tooltip-content={t('Adventures')}
         counter={
           <Suspense fallback={null}>
@@ -483,25 +701,51 @@ const AdventuresNavigationItem = () => {
   );
 };
 
+const AuctionsNavigationItem = () => {
+  const { t } = useTranslation();
+  const { pathname, search } = useLocation();
+  const isActive =
+    pathname.endsWith('/hero') &&
+    new URLSearchParams(search).get('tab') === 'auctions';
+
+  return (
+    <Link
+      to="hero?tab=auctions"
+      aria-label={t('Auctions')}
+      aria-current={isActive ? 'page' : undefined}
+    >
+      <NavigationSideItem
+        isActive={isActive}
+        data-tooltip-content={t('Auctions')}
+      >
+        <RiAuctionLine className="text-xl" />
+      </NavigationSideItem>
+    </Link>
+  );
+};
+
 const ReportsNavigationItem = () => {
   const { t } = useTranslation();
 
   return (
-    <Link
+    <NavLink
       to="reports"
       aria-label={t('Reports')}
     >
-      <NavigationSideItem
-        data-tooltip-content={t('Reports')}
-        counter={
-          <Suspense fallback={null}>
-            <ReportsCounter />
-          </Suspense>
-        }
-      >
-        <LuScrollText className="text-2xl" />
-      </NavigationSideItem>
-    </Link>
+      {({ isActive }) => (
+        <NavigationSideItem
+          isActive={isActive}
+          data-tooltip-content={t('Reports')}
+          counter={
+            <Suspense fallback={null}>
+              <ReportsCounter />
+            </Suspense>
+          }
+        >
+          <LuScrollText className="text-2xl" />
+        </NavigationSideItem>
+      )}
+    </NavLink>
   );
 };
 
@@ -603,124 +847,168 @@ const VillageSelect = () => {
   const { x: currentVillageX, y: currentVillageY } = currentVillage.coordinates;
   const currentVillageLabel = `${currentVillage.name} (${currentVillageX}|${currentVillageY})`;
 
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        title={t('Village select')}
-        aria-label={t('Village select')}
-        className="flex flex-1"
-      >
-        <span className="truncate">{currentVillageLabel}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuRadioGroup value={currentVillage.slug}>
-          {playerVillages.map(
-            ({ slug, name, id, coordinates, resourceFieldComposition }) => {
-              const { x, y } = coordinates;
-              const formattedId = `${x}|${y}`;
-              const resources = parseResourcesFromRFC(resourceFieldComposition);
-              const textValue = `${name} (${formattedId}) | ${resources.join('-')}`;
+  const currentIndex = playerVillages.findIndex(
+    (village) => village.slug === currentVillage.slug,
+  );
+  const hasMultipleVillages = playerVillages.length > 1;
 
-              return (
-                <DropdownMenuRadioItem
-                  key={id}
-                  closeOnClick
-                  label={textValue}
-                  value={slug}
-                  onClick={() => {
-                    void navigateToVillage(slug);
-                  }}
-                >
-                  <Text
-                    as="span"
-                    className="flex min-w-0 flex-col gap-0.5 text-xs sm:text-sm"
+  const navigateAdjacentVillage = (offset: -1 | 1) => {
+    if (!hasMultipleVillages || currentIndex < 0) {
+      return;
+    }
+
+    const nextIndex =
+      (currentIndex + offset + playerVillages.length) % playerVillages.length;
+    const targetVillage = playerVillages[nextIndex];
+    if (targetVillage) {
+      void navigateToVillage(targetVillage.slug);
+    }
+  };
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1 lg:max-w-xs">
+      {hasMultipleVillages && (
+        <button
+          type="button"
+          aria-label={t('Previous village')}
+          data-tooltip-id="general-tooltip"
+          data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+          data-tooltip-content={`${t('Previous village')} ([)`}
+          onClick={() => navigateAdjacentVillage(-1)}
+          className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-xs transition-[background-color,border-color,transform] hover:bg-accent active:scale-95"
+        >
+          <LuChevronLeft className="size-4" />
+        </button>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          title={t('Village select')}
+          aria-label={t('Village select')}
+          className="flex min-w-0 flex-1"
+        >
+          <span className="truncate">{currentVillageLabel}</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuRadioGroup value={currentVillage.slug}>
+            {playerVillages.map(
+              ({
+                slug,
+                name,
+                id,
+                coordinates,
+                population,
+                resourceFieldComposition,
+              }) => {
+                const { x, y } = coordinates;
+                const formattedId = `${x}|${y}`;
+                const resources = parseResourcesFromRFC(
+                  resourceFieldComposition,
+                );
+                const textValue = `${name} (${formattedId}) | ${resources.join('-')}`;
+
+                return (
+                  <DropdownMenuRadioItem
+                    key={id}
+                    closeOnClick
+                    label={textValue}
+                    value={slug}
+                    onClick={() => {
+                      void navigateToVillage(slug);
+                    }}
                   >
-                    <span className="truncate font-medium">
-                      {name} ({formattedId})
-                    </span>
-                    <span className="inline-flex gap-2 text-muted-foreground">
-                      <Resources
-                        iconClassName="size-3.5"
-                        resources={resources}
-                      />
-                    </span>
-                  </Text>
-                </DropdownMenuRadioItem>
-              );
-            },
-          )}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+                    <Text
+                      as="span"
+                      className="flex min-w-0 flex-1 flex-col gap-0.5 text-xs sm:text-sm"
+                    >
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="truncate font-medium">
+                          {name} ({formattedId})
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                          <Icon
+                            type="population"
+                            shouldShowTooltip={false}
+                            className="size-3.5"
+                          />
+                          {formatNumber(population)}
+                        </span>
+                      </span>
+                      <span
+                        className="inline-flex items-center gap-2 text-muted-foreground"
+                        data-tooltip-id="general-tooltip"
+                        data-tooltip-content={t(
+                          'Resource field layout (woodcutters, clay pits, iron mines, croplands)',
+                        )}
+                      >
+                        <span className="text-2xs">{t('Fields')}</span>
+                        <Resources
+                          iconClassName="size-3.5"
+                          resources={resources}
+                        />
+                      </span>
+                    </Text>
+                  </DropdownMenuRadioItem>
+                );
+              },
+            )}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {hasMultipleVillages && (
+        <button
+          type="button"
+          aria-label={t('Next village')}
+          data-tooltip-id="general-tooltip"
+          data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+          data-tooltip-content={`${t('Next village')} (])`}
+          onClick={() => navigateAdjacentVillage(1)}
+          className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-xs transition-[background-color,border-color,transform] hover:bg-accent active:scale-95"
+        >
+          <LuChevronRight className="size-4" />
+        </button>
+      )}
+    </div>
   );
 };
 
 type TopNavigationProps = {
-  onBugReportOpen: () => void;
   onDeveloperToolsToggle: () => void;
+  onKeyboardShortcutsToggle: () => void;
 };
 
 const TopNavigation = ({
-  onBugReportOpen,
   onDeveloperToolsToggle,
+  onKeyboardShortcutsToggle,
 }: TopNavigationProps) => {
   const { t } = useTranslation();
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
   const { preferences } = usePreferences();
+  const { uiColorScheme } = use(CookieContext);
+  const nextColorScheme = uiColorScheme === 'dark' ? 'light' : 'dark';
+  const themeToggleLabel =
+    uiColorScheme === 'dark'
+      ? t('Switch to light mode')
+      : t('Switch to dark mode');
 
   return (
     <header className="flex flex-col w-full px-safe-or-2 pb-1.5 lg:px-safe lg:py-0 relative bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
       {isWiderThanLg && (
         <div className="flex-col hidden lg:flex bg-card">
           <div className="hidden lg:flex w-full bg-muted/65 border-b border-border/70 py-1.5">
-            <nav className="hidden lg:flex justify-between container mx-auto px-2">
-              <ul className="flex gap-1">
-                <li>
-                  <DesktopTopRowItem
-                    aria-label={t('Report a bug')}
-                    data-tooltip-content={t('Report a bug')}
-                    onClick={onBugReportOpen}
-                  >
-                    <span className="inline-flex gap-2 items-center">
-                      <FaBug className="text-xl text-red-600" />
-                      <span className="text-sm font-semibold hidden xl:inline-flex text-red-600">
-                        {t('Report a bug')}
-                      </span>
-                    </span>
-                  </DesktopTopRowItem>
-                </li>
-                <li>
-                  <Link
-                    target="_blank"
-                    to="https://github.com/jurerotar/Pillage-First-Ask-Questions-Later"
-                  >
-                    <DesktopTopRowItem>
-                      <span className="inline-flex gap-2 items-center">
-                        <FaGithub className="text-xl text-[#24292e] dark:text-white" />
-                        <span className="text-sm font-semibold hidden xl:inline-flex text-[#24292e] dark:text-white">
-                          GitHub
-                        </span>
-                      </span>
-                    </DesktopTopRowItem>
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    target="_blank"
-                    to="https://discord.com/invite/Ep7NKVXUZA"
-                  >
-                    <DesktopTopRowItem>
-                      <span className="inline-flex gap-2 items-center">
-                        <FaDiscord className="text-xl text-[#5865F2]" />
-                        <span className="text-sm font-semibold hidden xl:inline-flex text-[#5865F2]">
-                          Discord
-                        </span>
-                      </span>
-                    </DesktopTopRowItem>
-                  </Link>
-                </li>
-              </ul>
-              <ul className="flex gap-1">
+            <nav className="hidden lg:flex justify-between items-center container mx-auto px-2">
+              <div className="flex items-center gap-2.5">
+                <PocketsVersionBadge
+                  size="sm"
+                  showTooltip
+                />
+                <span
+                  aria-hidden="true"
+                  className="hidden xl:inline-block h-3.5 w-px bg-border"
+                />
+                <UpstreamAttributionLink className="hidden xl:inline-flex" />
+                <PocketSyncIndicator />
+              </div>
+              <ul className="flex items-center gap-1">
                 {preferences.isDeveloperToolsConsoleEnabled && (
                   <li>
                     <DesktopTopRowItem
@@ -732,49 +1020,88 @@ const TopNavigation = ({
                     </DesktopTopRowItem>
                   </li>
                 )}
-
                 <li>
-                  <Link to="statistics">
-                    <DesktopTopRowItem
-                      aria-label={t('Statistics')}
-                      data-tooltip-content={t('Statistics')}
-                    >
-                      <GoGraph className="text-xl" />
-                    </DesktopTopRowItem>
-                  </Link>
+                  <DesktopTopRowItem
+                    aria-label={themeToggleLabel}
+                    data-tooltip-content={themeToggleLabel}
+                    onClick={() => {
+                      void setCookie(
+                        UI_COLOR_SCHEME_COOKIE_NAME,
+                        nextColorScheme,
+                      );
+                    }}
+                  >
+                    {uiColorScheme === 'dark' ? (
+                      <LuSun className="size-5" />
+                    ) : (
+                      <LuMoon className="size-5" />
+                    )}
+                  </DesktopTopRowItem>
                 </li>
                 <li>
-                  <Link to="preferences">
-                    <DesktopTopRowItem
-                      aria-label={t('Preferences')}
-                      data-tooltip-content={t('Preferences')}
-                    >
-                      <MdSettings className="text-xl" />
-                    </DesktopTopRowItem>
-                  </Link>
+                  <DesktopTopRowItem
+                    aria-label={t('Keyboard shortcuts')}
+                    data-tooltip-content={`${t('Keyboard shortcuts')} (?)`}
+                    onClick={onKeyboardShortcutsToggle}
+                  >
+                    <LuKeyboard className="size-5" />
+                  </DesktopTopRowItem>
                 </li>
                 <li>
-                  <Link to="/game-worlds">
-                    <DesktopTopRowItem
-                      aria-label={t('Logout')}
-                      data-tooltip-content={t('Logout')}
-                    >
-                      <RxExit className="text-xl text-red-500" />
-                    </DesktopTopRowItem>
+                  <NavLink
+                    to="statistics"
+                    aria-label={t('Statistics')}
+                    data-tooltip-id="general-tooltip"
+                    data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+                    data-tooltip-class-name="hidden lg:flex"
+                    data-tooltip-content={t('Statistics')}
+                    className={({ isActive }) =>
+                      getDesktopTopRowItemClassName(isActive)
+                    }
+                  >
+                    <GoGraph className="text-xl" />
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink
+                    to="preferences"
+                    aria-label={t('Preferences')}
+                    data-tooltip-id="general-tooltip"
+                    data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+                    data-tooltip-class-name="hidden lg:flex"
+                    data-tooltip-content={t('Preferences')}
+                    className={({ isActive }) =>
+                      getDesktopTopRowItemClassName(isActive)
+                    }
+                  >
+                    <MdSettings className="text-xl" />
+                  </NavLink>
+                </li>
+                <li>
+                  <Link
+                    to="/game-worlds"
+                    aria-label={t('Logout')}
+                    data-tooltip-id="general-tooltip"
+                    data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+                    data-tooltip-class-name="hidden lg:flex"
+                    data-tooltip-content={t('Logout')}
+                    className={getDesktopTopRowItemClassName()}
+                  >
+                    <RxExit className="text-xl text-red-500" />
                   </Link>
                 </li>
               </ul>
             </nav>
           </div>
-          <div className="flex justify-between container mx-auto px-2">
-            <div className="flex flex-1 items-center gap-2">
+          <div className="flex justify-between items-center gap-2 container mx-auto px-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <Suspense fallback={null}>
                 <VillageSelect />
               </Suspense>
               <VillageOverviewDesktopItem />
             </div>
-            <nav className="pointer-events-none flex flex-4 justify-center w-fit lg:-translate-y-5 max-h-11 pt-1 [&_a]:pointer-events-auto">
-              <ul className="hidden lg:flex gap-3 justify-center items-center">
+            <nav className="pointer-events-none flex flex-none justify-center lg:-translate-y-5 max-h-11 pt-1 [&_a]:pointer-events-auto">
+              <ul className="hidden lg:flex gap-2.5 justify-center items-center">
                 <li>
                   <ReportsNavigationItem />
                 </li>
@@ -798,21 +1125,17 @@ const TopNavigation = ({
                   <AdventuresNavigationItem />
                 </li>
                 <li>
-                  <Link
-                    to="hero?tab=auctions"
-                    aria-label={t('Auctions')}
-                  >
-                    <NavigationSideItem data-tooltip-content={t('Auctions')}>
-                      <RiAuctionLine className="text-xl" />
-                    </NavigationSideItem>
-                  </Link>
+                  <AuctionsNavigationItem />
                 </li>
               </ul>
             </nav>
-            <div className="flex flex-1 justify-end gap-2">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
               <DesktopPopulation />
               <Suspense fallback={null}>
                 <DesktopCulturePointsProgress />
+              </Suspense>
+              <Suspense fallback={null}>
+                <HeroNavigationItem variant="desktop" />
               </Suspense>
             </div>
           </div>
@@ -821,11 +1144,15 @@ const TopNavigation = ({
       {!isWiderThanLg && (
         <div className="flex justify-between items-center text-center lg:hidden h-14 w-full max-w-xl mx-auto gap-8">
           <VillageOverviewMobileItem />
-          <VillageSelect />
-          <HeroNavigationItem />
+          <Suspense fallback={null}>
+            <VillageSelect />
+          </Suspense>
+          <Suspense fallback={null}>
+            <HeroNavigationItem variant="mobile" />
+          </Suspense>
         </div>
       )}
-      <div className="flex relative rounded-lg lg:rounded-t-none lg:rounded-b-xl px-3 py-1 lg:absolute top-full lg:-bottom-17 left-1/2 -translate-x-1/2 bg-card/95 backdrop-blur-md border border-border lg:border-t-0 max-w-xl w-full lg:z-5 shadow-md">
+      <div className="flex relative rounded-lg lg:rounded-t-none lg:rounded-b-xl px-3 py-1 lg:absolute top-full lg:-bottom-17 left-1/2 -translate-x-1/2 bg-card/95 backdrop-blur-md border border-border lg:border-t-0 max-w-xl xl:max-w-3xl w-full lg:z-5 shadow-md">
         <ResourceCounters />
       </div>
     </header>
@@ -833,12 +1160,13 @@ const TopNavigation = ({
 };
 
 type MobileBottomNavigationProps = {
-  onBugReportOpen: () => void;
   onDeveloperToolsToggle: () => void;
 };
 
 const MobileMoreNavigation = () => {
   const { t } = useTranslation();
+  const { uiColorScheme } = use(CookieContext);
+  const nextColorScheme = uiColorScheme === 'dark' ? 'light' : 'dark';
   const itemClassName =
     'flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors';
 
@@ -859,6 +1187,18 @@ const MobileMoreNavigation = () => {
         className="w-52 p-1"
       >
         <nav aria-label={t('More')}>
+          <PopoverClose
+            nativeButton={false}
+            render={
+              <Link
+                to="hero?tab=auctions"
+                className={itemClassName}
+              >
+                <RiAuctionLine className="text-xl" />
+                <span>{t('Auctions')}</span>
+              </Link>
+            }
+          />
           <PopoverClose
             nativeButton={false}
             render={
@@ -884,6 +1224,28 @@ const MobileMoreNavigation = () => {
             }
           />
           <PopoverClose
+            render={
+              <button
+                type="button"
+                className={itemClassName}
+                onClick={() => {
+                  void setCookie(UI_COLOR_SCHEME_COOKIE_NAME, nextColorScheme);
+                }}
+              >
+                {uiColorScheme === 'dark' ? (
+                  <LuSun className="size-5" />
+                ) : (
+                  <LuMoon className="size-5" />
+                )}
+                <span>
+                  {uiColorScheme === 'dark'
+                    ? t('Light mode')
+                    : t('Dark mode')}
+                </span>
+              </button>
+            }
+          />
+          <PopoverClose
             nativeButton={false}
             render={
               <Link
@@ -897,19 +1259,48 @@ const MobileMoreNavigation = () => {
           />
           <Separator
             orientation="horizontal"
-            className=""
+            className="my-1"
+          />
+          <div className="flex justify-center px-1 py-1">
+            <PocketSyncIndicator />
+          </div>
+          <PopoverClose
+            nativeButton={false}
+            render={
+              <a
+                href={POCKETS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mx-1 my-1 flex items-center justify-center gap-1.5 rounded-md border border-[#ECECEC]/15 bg-[#181816] px-2.5 py-1.5 text-xs text-[#ECECEC] transition-colors hover:border-[#6BCB8B]/55 hover:bg-[#222220] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BCB8B]/60"
+              >
+                <PocketsIcon
+                  tone="dark"
+                  className="size-3.5 shrink-0"
+                />
+                <span className="font-mono font-semibold tracking-[-0.02em]">
+                  Pockets
+                </span>
+                <span className="font-medium text-[#6BCB8B]">
+                  {t('Version')}
+                </span>
+              </a>
+            }
           />
           <PopoverClose
             nativeButton={false}
             render={
-              <Link
+              <a
+                href={UPSTREAM_REPO_URL}
                 target="_blank"
-                to="https://github.com/jurerotar/Pillage-First-Ask-Questions-Later"
-                className={itemClassName}
+                rel="noopener noreferrer"
+                className={clsx(
+                  itemClassName,
+                  'text-xs text-muted-foreground hover:text-foreground',
+                )}
               >
-                <FaGithub className="text-xl text-[#24292e] dark:text-white" />
-                <span>GitHub</span>
-              </Link>
+                <FaGithub className="size-4 shrink-0" />
+                <span>{t('Based on Pillage First!')}</span>
+              </a>
             }
           />
         </nav>
@@ -919,7 +1310,6 @@ const MobileMoreNavigation = () => {
 };
 
 const MobileBottomNavigation = ({
-  onBugReportOpen,
   onDeveloperToolsToggle,
 }: MobileBottomNavigationProps) => {
   const { t } = useTranslation();
@@ -941,21 +1331,6 @@ const MobileBottomNavigation = ({
         className="relative z-10 flex flex-col w-full overflow-x-scroll scrollbar-hidden"
       >
         <ul className="flex w-fit gap-2 justify-between items-center px-2 pt-5 pb-2 mx-auto">
-          <li>
-            <Link
-              target="_blank"
-              to="https://discord.com/invite/Ep7NKVXUZA"
-              aria-label="Discord"
-              title="Discord"
-            >
-              <NavigationSideItem>
-                <FaDiscord className="text-2xl text-[#7289da]" />
-              </NavigationSideItem>
-            </Link>
-          </li>
-          <li>
-            <Separator orientation="vertical" />
-          </li>
           <li>
             <AdventuresNavigationItem />
           </li>
@@ -995,18 +1370,6 @@ const MobileBottomNavigation = ({
             </li>
           )}
           <li>
-            <button
-              type="button"
-              aria-label={t('Report a bug')}
-              title={t('Report a bug')}
-              onClick={onBugReportOpen}
-            >
-              <NavigationSideItem>
-                <FaBug className="text-2xl text-red-600" />
-              </NavigationSideItem>
-            </button>
-          </li>
-          <li>
             <MobileMoreNavigation />
           </li>
         </ul>
@@ -1038,6 +1401,142 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
   return currentParams.villageSlug !== nextParams.villageSlug;
 };
 
+const isAnyDialogOpen = () => {
+  if (typeof document === 'undefined') {
+    return false;
+  }
+
+  return Boolean(
+    document.querySelector('[role="dialog"], [data-slot="dialog-content"]'),
+  );
+};
+
+type GameKeyboardShortcutsProps = {
+  isShortcutsDialogOpen: boolean;
+  onOpenShortcutsDialog: () => void;
+};
+
+const GameKeyboardShortcuts = ({
+  isShortcutsDialogOpen,
+  onOpenShortcutsDialog,
+}: GameKeyboardShortcutsProps) => {
+  const navigate = useNavigate();
+  const { navigateToVillage } = useVillageSwitchNavigation();
+  const { playerVillages } = usePlayerVillageListing();
+  const { currentVillage } = useCurrentVillage();
+
+  const runIfAllowed = useCallback(
+    (action: () => void) => {
+      if (isShortcutsDialogOpen || isAnyDialogOpen()) {
+        return;
+      }
+
+      action();
+    },
+    [isShortcutsDialogOpen],
+  );
+
+  const switchVillageByOffset = useCallback(
+    (offset: -1 | 1) => {
+      if (playerVillages.length <= 1) {
+        return;
+      }
+
+      const currentIndex = playerVillages.findIndex(
+        (village) => village.slug === currentVillage.slug,
+      );
+      if (currentIndex < 0) {
+        return;
+      }
+
+      const nextIndex =
+        (currentIndex + offset + playerVillages.length) % playerVillages.length;
+      const target = playerVillages[nextIndex];
+      if (target) {
+        void navigateToVillage(target.slug);
+      }
+    },
+    [currentVillage.slug, navigateToVillage, playerVillages],
+  );
+
+  const hotkeys = useMemo<Parameters<typeof useHotkeys>[0]>(
+    () => [
+      ['1', () => runIfAllowed(() => void navigate('resources'))],
+      ['2', () => runIfAllowed(() => void navigate('village'))],
+      ['3', () => runIfAllowed(() => void navigate('map'))],
+      ['h', () => runIfAllowed(() => void navigate('hero'))],
+      ['r', () => runIfAllowed(() => void navigate('reports'))],
+      ['q', () => runIfAllowed(() => void navigate('quests'))],
+      ['o', () => runIfAllowed(() => void navigate('overview'))],
+      ['[', () => runIfAllowed(() => switchVillageByOffset(-1))],
+      [']', () => runIfAllowed(() => switchVillageByOffset(1))],
+      ['shift+?', () => runIfAllowed(onOpenShortcutsDialog)],
+      ['?', () => runIfAllowed(onOpenShortcutsDialog)],
+    ],
+    [navigate, onOpenShortcutsDialog, runIfAllowed, switchVillageByOffset],
+  );
+
+  useHotkeys(hotkeys, ['INPUT', 'TEXTAREA', 'SELECT'], false);
+
+  return null;
+};
+
+type KeyboardShortcutsDialogProps = {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+const KeyboardShortcutsDialog = ({
+  isOpen,
+  onOpenChange,
+}: KeyboardShortcutsDialogProps) => {
+  const { t } = useTranslation();
+
+  const shortcuts = [
+    { key: '1', label: t('Resources') },
+    { key: '2', label: t('Village') },
+    { key: '3', label: t('Map') },
+    { key: 'H', label: t('Hero') },
+    { key: 'R', label: t('Reports') },
+    { key: 'Q', label: t('Quests') },
+    { key: 'O', label: t('Overview') },
+    { key: '[', label: t('Previous village') },
+    { key: ']', label: t('Next village') },
+    { key: '?', label: t('Keyboard shortcuts') },
+  ];
+
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={onOpenChange}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
+          <DialogDescription>
+            {t('Quickly navigate views and switch between your villages.')}
+          </DialogDescription>
+        </DialogHeader>
+        <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {shortcuts.map(({ key, label }) => (
+            <div
+              key={key}
+              className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-sm"
+            >
+              <dt className="text-foreground">{label}</dt>
+              <dd>
+                <kbd className="inline-flex min-w-6 items-center justify-center rounded border border-border bg-card px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground shadow-2xs">
+                  {key}
+                </kbd>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const GameLayout = memo<Route.ComponentProps>(
   ({ params }) => {
     const { villageSlug } = params;
@@ -1048,9 +1547,10 @@ const GameLayout = memo<Route.ComponentProps>(
       toggleModal: toggleDeveloperTools,
     } = useDialog();
     const {
-      isOpen: isBugReportOpen,
-      openModal: openBugReport,
-      closeModal: closeBugReport,
+      isOpen: isShortcutsDialogOpen,
+      openModal: openShortcutsDialog,
+      closeModal: closeShortcutsDialog,
+      toggleModal: toggleShortcutsDialog,
     } = useDialog();
 
     return (
@@ -1064,9 +1564,15 @@ const GameLayout = memo<Route.ComponentProps>(
                     id="general-tooltip"
                     className="text-xs!"
                   />
+                  <Suspense fallback={null}>
+                    <GameKeyboardShortcuts
+                      isShortcutsDialogOpen={isShortcutsDialogOpen}
+                      onOpenShortcutsDialog={openShortcutsDialog}
+                    />
+                  </Suspense>
                   <TopNavigation
-                    onBugReportOpen={openBugReport}
                     onDeveloperToolsToggle={toggleDeveloperTools}
+                    onKeyboardShortcutsToggle={toggleShortcutsDialog}
                   />
                   <TroopMovements />
                   <TrainingQueue />
@@ -1078,11 +1584,20 @@ const GameLayout = memo<Route.ComponentProps>(
                   <TroopList />
                   {!isWiderThanLg && (
                     <MobileBottomNavigation
-                      onBugReportOpen={openBugReport}
                       onDeveloperToolsToggle={toggleDeveloperTools}
                     />
                   )}
                   <PreferencesUpdater />
+                  <KeyboardShortcutsDialog
+                    isOpen={isShortcutsDialogOpen}
+                    onOpenChange={(open) => {
+                      if (open) {
+                        openShortcutsDialog();
+                      } else {
+                        closeShortcutsDialog();
+                      }
+                    }}
+                  />
                   {hasDeveloperToolsOpened && (
                     <Suspense fallback={null}>
                       <DeveloperToolsConsole
@@ -1091,10 +1606,6 @@ const GameLayout = memo<Route.ComponentProps>(
                       />
                     </Suspense>
                   )}
-                  <BugReportModal
-                    isOpen={isBugReportOpen}
-                    onClose={closeBugReport}
-                  />
                 </GameLayoutProvider>
               </CurrentVillageBuildingQueueContextProvider>
             </CurrentVillageLiveResourcesProvider>

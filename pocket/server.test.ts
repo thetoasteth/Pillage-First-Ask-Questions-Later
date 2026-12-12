@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { Store } from '../apps/remote-api/src/store.ts';
 import { loadPocketConfig, sameOriginPlaceholderBaseUrl } from './config.ts';
-import { createDiscordMembersHandler } from './discord.ts';
 import { createPocketHandler } from './handler.ts';
 import { parseHeaders, parseRedirects } from './static.ts';
 import { WorldManager } from './worlds.ts';
@@ -372,79 +371,6 @@ test('API handler enforces same-origin CSRF protection, body size bounds, and re
       body.completeUrl,
       'https://my-pocket.example/api/uploads/u1/complete?expires=999&signature=sig',
     );
-  } finally {
-    await cleanup();
-  }
-});
-
-test('Discord members handler uses POCKETS_HTTPS_GATEWAY, caches under DATA_DIR, and falls back to stale cache', async () => {
-  const { cleanup, dataDir } = await createTempFixture();
-
-  try {
-    let nowValue = 1_000_000;
-    const seenUrls: string[] = [];
-    let shouldFail = false;
-
-    const handleDiscord = createDiscordMembersHandler({
-      dataDir,
-      fetchImpl: async (input) => {
-        seenUrls.push(String(input));
-        if (shouldFail) {
-          throw new Error('offline');
-        }
-        return new Response(JSON.stringify({ approximate_member_count: 512 }), {
-          headers: { 'Content-Type': 'application/json' },
-          status: 200,
-        });
-      },
-      gatewayUrl: 'http://127.0.0.1:9999',
-      now: () => nowValue,
-    });
-
-    // Invalid invite code rejected
-    const bad = await handleDiscord(
-      new Request('http://localhost:8080/api/discord-members?code=../bad'),
-      new URL('http://localhost:8080/api/discord-members?code=../bad'),
-    );
-    assert.equal(bad.status, 400);
-
-    // First call hits gateway and persists cache
-    const first = await handleDiscord(
-      new Request('http://localhost:8080/api/discord-members?code=Ep7NKVXUZA'),
-      new URL('http://localhost:8080/api/discord-members?code=Ep7NKVXUZA'),
-    );
-    assert.equal(first.status, 200);
-    assert.deepEqual(await first.json(), { memberCount: 512 });
-    assert.equal(seenUrls.length, 1);
-    assert.equal(
-      seenUrls[0],
-      'http://127.0.0.1:9999/fetch?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FEp7NKVXUZA%3Fwith_counts%3Dtrue',
-    );
-
-    // Second call within TTL uses cache without calling upstream
-    const second = await handleDiscord(
-      new Request('http://localhost:8080/api/discord-members?code=Ep7NKVXUZA'),
-      new URL('http://localhost:8080/api/discord-members?code=Ep7NKVXUZA'),
-    );
-    assert.deepEqual(await second.json(), { memberCount: 512 });
-    assert.equal(seenUrls.length, 1);
-
-    // After TTL expires, upstream error falls back to stale persisted cache
-    nowValue += 20 * 60 * 1000;
-    shouldFail = true;
-    const stale = await handleDiscord(
-      new Request('http://localhost:8080/api/discord-members?code=Ep7NKVXUZA'),
-      new URL('http://localhost:8080/api/discord-members?code=Ep7NKVXUZA'),
-    );
-    assert.equal(stale.status, 200);
-    assert.deepEqual(await stale.json(), { memberCount: 512 });
-    assert.equal(seenUrls.length, 2);
-
-    // Verify cache was persisted on disk under DATA_DIR
-    const diskCache = JSON.parse(
-      await readFile(join(dataDir, 'cache', 'discord-members.json'), 'utf8'),
-    ) as Record<string, { memberCount: number }>;
-    assert.equal(diskCache.Ep7NKVXUZA.memberCount, 512);
   } finally {
     await cleanup();
   }
@@ -953,6 +879,469 @@ test('WorldManager persists worlds under DATA_DIR/worlds across restarts, suppor
     assert.equal(restoredBody.alreadyExisted, false);
     assert.equal(restoredBody.server.slug, 's-1111');
     await restartedManager.closeAll();
+  } finally {
+    await manager.closeAll();
+    await cleanup();
+  }
+});
+
+test('compression negotiates Accept-Encoding and skips SSE, downloads and tiny bodies', async () => {
+  const { negotiateEncoding, isCompressibleContentType } = await import(
+    './compression.ts'
+  );
+
+  assert.equal(negotiateEncoding(null), null);
+  assert.equal(negotiateEncoding('gzip, deflate, br, zstd'), 'br');
+  assert.equal(negotiateEncoding('gzip'), 'gzip');
+  assert.equal(negotiateEncoding('br;q=0, gzip'), 'gzip');
+  assert.equal(negotiateEncoding('br;q=0.5, gzip;q=0.9'), 'gzip');
+  assert.equal(negotiateEncoding('identity'), null);
+  assert.equal(negotiateEncoding('*'), 'br');
+
+  assert.equal(isCompressibleContentType('text/javascript; charset=utf-8'), true);
+  assert.equal(isCompressibleContentType('application/json'), true);
+  assert.equal(isCompressibleContentType('application/wasm'), true);
+  assert.equal(isCompressibleContentType('image/svg+xml'), true);
+  assert.equal(isCompressibleContentType('text/event-stream'), false);
+  assert.equal(isCompressibleContentType('image/png'), false);
+  assert.equal(isCompressibleContentType('font/woff2'), false);
+  assert.equal(isCompressibleContentType('application/vnd.sqlite3'), false);
+});
+
+test('pocket handler compresses static assets (cached) and API JSON with br/gzip', async () => {
+  const { brotliDecompressSync, gunzipSync } = await import('node:zlib');
+  const { cleanup, clientDir, dataDir } = await createTempFixture();
+  const bigScript = `export const data = ${JSON.stringify(
+    Array.from({ length: 2000 }, (_, index) => ({ id: index, name: 'village' })),
+  )};\n`;
+  await writeFile(join(clientDir, 'assets', 'big.js'), bigScript, 'utf8');
+  await writeFile(
+    join(clientDir, 'assets', 'big.png'),
+    Buffer.alloc(4096, 1),
+  );
+  const bigJson = JSON.stringify({
+    items: Array.from({ length: 1000 }, (_, index) => ({ id: index })),
+  });
+
+  try {
+    const handler = createPocketHandler({
+      clientDir,
+      dataDir,
+      remoteApiFetch: (request) => {
+        const { pathname } = new URL(request.url);
+        if (pathname === '/api/tiny') {
+          return new Response('{"ok":true}', {
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(bigJson, {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      },
+      rewriteSameOriginUrls: false,
+      worldsHandler: (request) => {
+        const { pathname } = new URL(request.url);
+        if (pathname.endsWith('/events')) {
+          return new Response(`data: ${'x'.repeat(4096)}\n\n`, {
+            headers: {
+              'Cache-Control': 'no-cache, no-transform',
+              'Content-Type': 'text/event-stream; charset=utf-8',
+            },
+          });
+        }
+        return new Response(bigJson, {
+          headers: {
+            'Content-Disposition': 'attachment; filename="s-1.sqlite3"',
+            'Content-Type': 'application/json',
+          },
+        });
+      },
+    });
+
+    const get = (path: string, acceptEncoding?: string) =>
+      handler(
+        new Request(`http://127.0.0.1:8080${path}`, {
+          headers: acceptEncoding ? { 'Accept-Encoding': acceptEncoding } : {},
+        }),
+      );
+
+    // Static JS: brotli, cached, correct headers and identical payload.
+    const brJs = await get('/assets/big.js', 'gzip, deflate, br');
+    assert.equal(brJs.status, 200);
+    assert.equal(brJs.headers.get('content-encoding'), 'br');
+    assert.match(brJs.headers.get('vary') ?? '', /Accept-Encoding/u);
+    assert.match(brJs.headers.get('cache-control') ?? '', /immutable/u);
+    const brBytes = Buffer.from(await brJs.arrayBuffer());
+    assert.equal(Number(brJs.headers.get('content-length')), brBytes.length);
+    assert.ok(brBytes.length < bigScript.length / 4);
+    assert.equal(brotliDecompressSync(brBytes).toString('utf8'), bigScript);
+
+    const brJsAgain = await get('/assets/big.js', 'br');
+    assert.deepEqual(Buffer.from(await brJsAgain.arrayBuffer()), brBytes);
+
+    // Gzip fallback.
+    const gzJs = await get('/assets/big.js', 'gzip');
+    assert.equal(gzJs.headers.get('content-encoding'), 'gzip');
+    assert.equal(
+      gunzipSync(Buffer.from(await gzJs.arrayBuffer())).toString('utf8'),
+      bigScript,
+    );
+
+    // No Accept-Encoding: identity, but still Vary.
+    const plainJs = await get('/assets/big.js');
+    assert.equal(plainJs.headers.get('content-encoding'), null);
+    assert.match(plainJs.headers.get('vary') ?? '', /Accept-Encoding/u);
+    assert.equal(await plainJs.text(), bigScript);
+
+    // Images and tiny files are never compressed.
+    const png = await get('/assets/big.png', 'br');
+    assert.equal(png.headers.get('content-encoding'), null);
+    const tinyJs = await get('/assets/app.js', 'br');
+    assert.equal(tinyJs.headers.get('content-encoding'), null);
+    assert.equal(await tinyJs.text(), 'console.log("ok");');
+
+    // API JSON is stream-compressed.
+    const api = await get('/api/game-worlds', 'br');
+    assert.equal(api.headers.get('content-encoding'), 'br');
+    assert.equal(api.headers.get('content-length'), null);
+    assert.equal(
+      brotliDecompressSync(Buffer.from(await api.arrayBuffer())).toString(
+        'utf8',
+      ),
+      bigJson,
+    );
+
+    const tinyApi = await get('/api/tiny', 'br');
+    assert.equal(await tinyApi.text(), '{"ok":true}');
+
+    // SSE and attachments pass through untouched.
+    const events = await get('/api/worlds/s-1/events', 'br');
+    assert.equal(events.headers.get('content-encoding'), null);
+    assert.match(await events.text(), /^data: x+/u);
+
+    const download = await get('/api/worlds/s-1/export', 'br');
+    assert.equal(download.headers.get('content-encoding'), null);
+    assert.equal(await download.text(), bigJson);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('WorldManager supports checkout leases, compressed snapshot download, gzipped snapshot upload, backups, conflicts, and checkin', async () => {
+  const { brotliDecompressSync, gzipSync } = await import('node:zlib');
+  const { readdir } = await import('node:fs/promises');
+  const { cleanup, clientDir, dataDir, root } = await createTempFixture();
+  const workerScriptPath = join(root, 'mock-worker-sync.mjs');
+
+  await writeFile(
+    workerScriptPath,
+    `
+import { parentPort, workerData } from 'node:worker_threads';
+import { DatabaseSync } from 'node:sqlite';
+
+const db = new DatabaseSync(workerData.filePath);
+db.exec(\`
+  CREATE TABLE IF NOT EXISTS servers (
+    id TEXT PRIMARY KEY,
+    version TEXT NOT NULL,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    seed TEXT NOT NULL,
+    map_size INTEGER NOT NULL,
+    speed INTEGER NOT NULL,
+    culture_points_requirement_speed INTEGER NOT NULL,
+    player_name TEXT NOT NULL,
+    player_tribe TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS notes (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+\`);
+
+if (workerData.mode === 'create') {
+  const s = workerData.server;
+  db.prepare(\`
+    INSERT INTO servers (id, version, name, slug, created_at, seed, map_size, speed, culture_points_requirement_speed, player_name, player_tribe)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  \`).run(
+    s.id, s.version, s.name, s.slug, s.createdAt, s.seed,
+    s.configuration.mapSize, s.configuration.speed, s.configuration.culturePointsRequirementSpeed,
+    s.playerConfiguration.name, s.playerConfiguration.tribe,
+  );
+  db.close();
+  parentPort.postMessage({ type: 'result', server: s });
+} else {
+
+const row = db.prepare('SELECT * FROM servers LIMIT 1;').get();
+const server = {
+  id: row.id,
+  version: row.version,
+  name: row.name,
+  slug: row.slug,
+  createdAt: row.created_at,
+  seed: row.seed,
+  configuration: {
+    mapSize: row.map_size,
+    speed: row.speed,
+    culturePointsRequirementSpeed: row.culture_points_requirement_speed,
+  },
+  playerConfiguration: { name: row.player_name, tribe: row.player_tribe },
+};
+parentPort.postMessage({ type: 'ready', server });
+
+parentPort.on('message', (msg) => {
+  if (msg.type === 'rpc') {
+    if (msg.method === 'POST') {
+      db.prepare('INSERT OR REPLACE INTO notes (k, v) VALUES (?, ?)').run('last', String(msg.body?.val ?? 'ok'));
+    }
+    parentPort.postMessage({ type: 'rpc-result', id: msg.id, binary: false, data: { ok: true } });
+  } else if (msg.type === 'export') {
+    db.prepare('VACUUM INTO $dest').run({ $dest: msg.destPath });
+    parentPort.postMessage({ type: 'export-done', id: msg.id });
+  } else if (msg.type === 'close') {
+    db.close();
+    parentPort.postMessage({ type: 'closed' });
+    process.exit(0);
+  }
+});
+}
+`,
+    'utf8',
+  );
+
+  const manager = new WorldManager({
+    dataDir,
+    idleTimeoutMs: 60_000,
+    leaseTimeoutMs: 120,
+    maxSnapshotBackups: 2,
+    workerScriptPath,
+  });
+
+  const handler = createPocketHandler({
+    clientDir,
+    dataDir,
+    remoteApiFetch: () => new Response('ok'),
+    rewriteSameOriginUrls: false,
+    worldsHandler: (req, url) => manager.handleRequest(req, url),
+  });
+
+  try {
+    const server = await manager.createWorld(
+      {
+        configuration: {
+          culturePointsRequirementSpeed: 1,
+          mapSize: 100,
+          speed: 3,
+        },
+        createdAt: 1700000000000,
+        id: 'sync-world-1',
+        name: 'Sync World',
+        playerConfiguration: { name: 'Tester', tribe: 'romans' },
+        seed: 'sync-seed',
+        slug: 's-sync',
+        version: '0.1.0',
+      },
+      () => {},
+    );
+    assert.equal(server.slug, 's-sync');
+
+    // Device A checks out the world.
+    const checkoutA = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/checkout', {
+        body: JSON.stringify({ deviceId: 'dev-a', deviceName: 'Laptop A' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(checkoutA.status, 200);
+    const bodyA = (await checkoutA.json()) as {
+      lease: { deviceId: string; deviceName: string };
+      leaseId: string;
+      version: number;
+    };
+    assert.equal(bodyA.lease.deviceName, 'Laptop A');
+    assert.equal(bodyA.version, 1);
+
+    // Device B trying to check out without force gets 409 WORLD_CHECKED_OUT.
+    const checkoutBConflict = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/checkout', {
+        body: JSON.stringify({ deviceId: 'dev-b', deviceName: 'Desktop B' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(checkoutBConflict.status, 409);
+    const conflictPayload = (await checkoutBConflict.json()) as {
+      code: string;
+      lease: { deviceName: string };
+    };
+    assert.equal(conflictPayload.code, 'WORLD_CHECKED_OUT');
+    assert.equal(conflictPayload.lease.deviceName, 'Laptop A');
+
+    // Server mode open & RPC are blocked with 423 while checked out.
+    const openBlocked = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/open', {
+        method: 'POST',
+      }),
+    );
+    assert.equal(openBlocked.status, 423);
+
+    // Download Brotli-compressed snapshot.
+    const snapRes = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/snapshot', {
+        headers: { 'Accept-Encoding': 'gzip, br' },
+        method: 'GET',
+      }),
+    );
+    assert.equal(snapRes.status, 200);
+    assert.equal(snapRes.headers.get('content-encoding'), 'br');
+    assert.equal(snapRes.headers.get('x-world-version'), '1');
+    const compressedSnap = Buffer.from(await snapRes.arrayBuffer());
+    const rawSnap = brotliDecompressSync(compressedSnap);
+    assert.equal(
+      rawSnap.subarray(0, 16).toString('ascii'),
+      'SQLite format 3\u0000',
+    );
+
+    // Upload gzipped snapshot back twice to verify versioning & rolling backups.
+    const gzSnap = gzipSync(rawSnap, { level: 6 });
+    const upload1 = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/snapshot', {
+        body: gzSnap,
+        headers: {
+          'Content-Encoding': 'gzip',
+          'Content-Type': 'application/vnd.sqlite3',
+          'X-Base-Version': '1',
+          'X-Lease-Id': bodyA.leaseId,
+        },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(upload1.status, 200);
+    const uploaded1 = (await upload1.json()) as { version: number };
+    assert.equal(uploaded1.version, 2);
+
+    // Stale base version returns 409 VERSION_CONFLICT.
+    const staleUpload = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/snapshot', {
+        body: gzSnap,
+        headers: {
+          'Content-Encoding': 'gzip',
+          'Content-Type': 'application/vnd.sqlite3',
+          'X-Base-Version': '1',
+          'X-Lease-Id': bodyA.leaseId,
+        },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(staleUpload.status, 409);
+    assert.equal(
+      ((await staleUpload.json()) as { code: string }).code,
+      'VERSION_CONFLICT',
+    );
+
+    // Invalid payload is rejected with 415 without touching version.
+    const badUpload = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/snapshot', {
+        body: gzipSync(Buffer.from('not a sqlite database')),
+        headers: {
+          'Content-Encoding': 'gzip',
+          'Content-Type': 'application/vnd.sqlite3',
+          'X-Base-Version': '2',
+          'X-Lease-Id': bodyA.leaseId,
+        },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(badUpload.status, 415);
+
+    // Upload v3 and v4, verify backup directory pruned to maxSnapshotBackups (2).
+    for (const base of [2, 3]) {
+      const res = await handler(
+        new Request('http://127.0.0.1:8080/api/worlds/s-sync/snapshot', {
+          body: gzSnap,
+          headers: {
+            'Content-Encoding': 'gzip',
+            'Content-Type': 'application/vnd.sqlite3',
+            'X-Base-Version': String(base),
+            'X-Lease-Id': bodyA.leaseId,
+          },
+          method: 'PUT',
+        }),
+      );
+      assert.equal(res.status, 200);
+    }
+    const backupFiles = await readdir(join(dataDir, 'worlds', '.backups', 's-sync'));
+    assert.equal(backupFiles.length, 2);
+
+    // Heartbeat succeeds for Device A.
+    const hbOk = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/heartbeat', {
+        body: JSON.stringify({ leaseId: bodyA.leaseId }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(hbOk.status, 200);
+
+    // Device B forces take-over; Device A heartbeat & upload then get 409 LEASE_LOST.
+    const takeoverB = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/checkout', {
+        body: JSON.stringify({
+          deviceId: 'dev-b',
+          deviceName: 'Desktop B',
+          force: true,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(takeoverB.status, 200);
+    const bodyB = (await takeoverB.json()) as { leaseId: string; version: number };
+    assert.equal(bodyB.version, 4);
+
+    const hbLost = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/heartbeat', {
+        body: JSON.stringify({ leaseId: bodyA.leaseId }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(hbLost.status, 409);
+
+    // Device B checks in -> server mode open & mutating RPC succeed and bump version.
+    const checkinB = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/checkin', {
+        body: JSON.stringify({ leaseId: bodyB.leaseId }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(checkinB.status, 200);
+
+    const openNow = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/open', {
+        method: 'POST',
+      }),
+    );
+    assert.equal(openNow.status, 200);
+
+    const rpcMutate = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/rpc', {
+        body: JSON.stringify({
+          body: { val: 'server-edit' },
+          context: { playerId: 1 },
+          method: 'POST',
+          url: '/note',
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(rpcMutate.status, 200);
+
+    const worldMeta = await manager.getWorld('s-sync');
+    assert.equal(worldMeta?.syncVersion, 5);
+    assert.equal(worldMeta?.lease, undefined);
   } finally {
     await manager.closeAll();
     await cleanup();

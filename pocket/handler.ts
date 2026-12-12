@@ -1,8 +1,5 @@
+import { compressResponse } from './compression.ts';
 import { sameOriginPlaceholderBaseUrl } from './config.ts';
-import {
-  createDiscordMembersHandler,
-  type DiscordMembersOptions,
-} from './discord.ts';
 import { createStaticHandler } from './static.ts';
 
 const mutatingMethods = new Set(['DELETE', 'PATCH', 'POST', 'PUT']);
@@ -11,14 +8,15 @@ const maxRpcRequestBytes = 1024 * 1024;
 const hostHeaderPattern = /^[A-Za-z0-9.\-:\[\]]+$/u;
 const chunkUploadPathPattern = /^\/api\/uploads\/[^/]+\/chunks\/\d+$/u;
 const worldImportPath = '/api/worlds/import';
+const worldSnapshotPathPattern = /^\/api\/worlds\/[^/]+\/snapshot$/u;
 const worldRpcPathPattern = /^\/api\/worlds\/[^/]+\/rpc$/u;
 
 export type PocketHandlerOptions = {
   allowedOrigins?: string[];
   clientDir: string;
-  dataDir: string;
-  discordFetchImpl?: DiscordMembersOptions['fetchImpl'];
-  discordGatewayUrl?: string;
+  /** Brotli/gzip-compress text responses for clients that accept it (default: true). */
+  compression?: boolean;
+  dataDir?: string;
   remoteApiFetch: (request: Request) => Response | Promise<Response>;
   rewriteSameOriginUrls: boolean;
   worldsHandler?: (request: Request, url: URL) => Response | Promise<Response>;
@@ -144,31 +142,20 @@ const rewriteSignedUrlsIfNeeded = async (
 export const createPocketHandler = ({
   allowedOrigins = [],
   clientDir,
-  dataDir,
-  discordFetchImpl,
-  discordGatewayUrl,
+  compression = true,
   remoteApiFetch,
   rewriteSameOriginUrls,
   worldsHandler,
 }: PocketHandlerOptions) => {
   const allowedOriginSet = new Set(allowedOrigins);
-  const handleStatic = createStaticHandler(clientDir);
-  const handleDiscordMembers = createDiscordMembersHandler({
-    dataDir,
-    fetchImpl: discordFetchImpl,
-    gatewayUrl: discordGatewayUrl,
-  });
+  const handleStatic = createStaticHandler(clientDir, { compression });
 
-  return async (request: Request): Promise<Response> => {
+  const handleRequest = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     const { pathname } = url;
 
     if (pathname === '/health') {
       return remoteApiFetch(request);
-    }
-
-    if (pathname === '/api/discord-members') {
-      return handleDiscordMembers(request, url);
     }
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {
@@ -193,7 +180,9 @@ export const createPocketHandler = ({
       let apiRequest = request;
 
       const isStreamingBinaryUpload =
-        chunkUploadPathPattern.test(pathname) || pathname === worldImportPath;
+        chunkUploadPathPattern.test(pathname) ||
+        pathname === worldImportPath ||
+        worldSnapshotPathPattern.test(pathname);
 
       if (mutatingMethods.has(request.method) && !isStreamingBinaryUpload) {
         const bodyLimit = worldRpcPathPattern.test(pathname)
@@ -259,5 +248,13 @@ export const createPocketHandler = ({
     }
 
     return handleStatic(request, pathname);
+  };
+
+  return async (request: Request): Promise<Response> => {
+    const response = await handleRequest(request);
+    // Static assets are compressed (and cached) inside the static handler;
+    // this streams compression for API responses. Already-encoded bodies,
+    // SSE streams and downloads are left untouched.
+    return compression ? await compressResponse(request, response) : response;
   };
 };

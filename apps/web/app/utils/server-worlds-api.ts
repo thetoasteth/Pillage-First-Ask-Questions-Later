@@ -4,6 +4,63 @@ import type { Server } from '@pillage-first/types/models/server';
 import { deserializeError } from '@pillage-first/utils/errors';
 import type { GameWorldListingEntry } from 'app/(public)/(game-worlds)/utils/game-world-listing';
 
+export type PublicWorldLease = {
+  acquiredAt: number;
+  deviceId: string;
+  deviceName: string;
+  expiresAt: number;
+  lastSyncedAt?: number;
+};
+
+export class WorldCheckedOutError extends Error {
+  public readonly lease: PublicWorldLease;
+  public readonly slug: string;
+  public readonly version: number;
+
+  public constructor(
+    slug: string,
+    lease: PublicWorldLease,
+    version: number,
+    message?: string,
+  ) {
+    super(
+      message ??
+        `This game world is currently open on ${lease.deviceName}.`,
+    );
+    this.name = 'WorldCheckedOutError';
+    this.slug = slug;
+    this.lease = lease;
+    this.version = version;
+  }
+}
+
+export class WorldSyncConflictError extends Error {
+  public readonly code: 'LEASE_LOST' | 'VERSION_CONFLICT';
+  public readonly lease?: PublicWorldLease;
+  public readonly slug: string;
+  public readonly version: number;
+
+  public constructor(
+    slug: string,
+    code: 'LEASE_LOST' | 'VERSION_CONFLICT',
+    version: number,
+    lease?: PublicWorldLease,
+    message?: string,
+  ) {
+    super(
+      message ??
+        (code === 'VERSION_CONFLICT'
+          ? 'A newer version of this world exists on the Pocket server.'
+          : 'This device no longer holds the active lease for this world.'),
+    );
+    this.name = 'WorldSyncConflictError';
+    this.slug = slug;
+    this.code = code;
+    this.version = version;
+    this.lease = lease;
+  }
+}
+
 const parseJsonSafe = async <T>(response: Response): Promise<T | null> => {
   try {
     return (await response.json()) as T;
@@ -79,11 +136,37 @@ export const fetchServerWorldExists = async (
 
 export const openServerWorld = async (
   slug: string,
+  options?: { force?: boolean },
 ): Promise<GameWorldListingEntry> => {
-  const response = await fetch(`/api/worlds/${encodeURIComponent(slug)}/open`, {
-    cache: 'no-store',
-    method: 'POST',
-  });
+  const query = options?.force ? '?force=1' : '';
+  const response = await fetch(
+    `/api/worlds/${encodeURIComponent(slug)}/open${query}`,
+    {
+      cache: 'no-store',
+      method: 'POST',
+    },
+  );
+
+  if (response.status === 423) {
+    const payload = await parseJsonSafe<{
+      code?: string;
+      error?: string | SerializedError;
+      lease?: PublicWorldLease;
+      version?: number;
+    }>(response);
+    if (payload?.lease) {
+      const message =
+        typeof payload.error === 'string'
+          ? payload.error
+          : payload.error?.message;
+      throw new WorldCheckedOutError(
+        slug,
+        payload.lease,
+        payload.version ?? 1,
+        message,
+      );
+    }
+  }
 
   if (!response.ok) {
     await throwResponseError(response);
@@ -93,6 +176,287 @@ export const openServerWorld = async (
     server: GameWorldListingEntry;
   };
   return payload.server;
+};
+
+export const checkoutServerWorld = async (
+  slug: string,
+  options: { deviceId: string; deviceName: string; force?: boolean },
+): Promise<{
+  lease: PublicWorldLease;
+  leaseId: string;
+  server: GameWorldListingEntry;
+  version: number;
+}> => {
+  const response = await fetch(
+    `/api/worlds/${encodeURIComponent(slug)}/checkout`,
+    {
+      body: JSON.stringify(options),
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      method: 'POST',
+    },
+  );
+
+  if (response.status === 409) {
+    const payload = await parseJsonSafe<{
+      code?: string;
+      error?: string;
+      lease?: PublicWorldLease;
+      version?: number;
+    }>(response);
+    if (payload?.lease) {
+      throw new WorldCheckedOutError(
+        slug,
+        payload.lease,
+        payload.version ?? 1,
+        payload.error,
+      );
+    }
+  }
+
+  if (!response.ok) {
+    await throwResponseError(response);
+  }
+
+  return (await response.json()) as {
+    lease: PublicWorldLease;
+    leaseId: string;
+    server: GameWorldListingEntry;
+    version: number;
+  };
+};
+
+export const heartbeatServerWorld = async (
+  slug: string,
+  leaseId: string,
+): Promise<{ expiresAt: number; version: number }> => {
+  const response = await fetch(
+    `/api/worlds/${encodeURIComponent(slug)}/heartbeat`,
+    {
+      body: JSON.stringify({ leaseId }),
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      method: 'POST',
+    },
+  );
+
+  if (response.status === 409) {
+    const payload = await parseJsonSafe<{
+      error?: string;
+      lease?: PublicWorldLease;
+      version?: number;
+    }>(response);
+    throw new WorldSyncConflictError(
+      slug,
+      'LEASE_LOST',
+      payload?.version ?? 1,
+      payload?.lease,
+      payload?.error,
+    );
+  }
+
+  if (!response.ok) {
+    await throwResponseError(response);
+  }
+
+  return (await response.json()) as { expiresAt: number; version: number };
+};
+
+export const checkinServerWorld = async (
+  slug: string,
+  leaseId: string,
+  options?: { keepalive?: boolean },
+): Promise<void> => {
+  const response = await fetch(
+    `/api/worlds/${encodeURIComponent(slug)}/checkin`,
+    {
+      body: JSON.stringify({ leaseId }),
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      keepalive: options?.keepalive,
+      method: 'POST',
+    },
+  );
+
+  if (!response.ok) {
+    await throwResponseError(response);
+  }
+};
+
+export const downloadServerWorldSnapshot = async (
+  slug: string,
+): Promise<{
+  buffer: ArrayBuffer;
+  uncompressedSize: number;
+  version: number;
+}> => {
+  const response = await fetch(
+    `/api/worlds/${encodeURIComponent(slug)}/snapshot`,
+    {
+      cache: 'no-store',
+      method: 'GET',
+    },
+  );
+
+  if (!response.ok) {
+    await throwResponseError(response);
+  }
+
+  const versionHeader = Number(response.headers.get('x-world-version'));
+  const sizeHeader = Number(response.headers.get('x-world-uncompressed-size'));
+  const buffer = await response.arrayBuffer();
+
+  return {
+    buffer,
+    uncompressedSize:
+      Number.isFinite(sizeHeader) && sizeHeader > 0
+        ? sizeHeader
+        : buffer.byteLength,
+    version:
+      Number.isSafeInteger(versionHeader) && versionHeader > 0
+        ? versionHeader
+        : 1,
+  };
+};
+
+const gzipCompressBytes = async (
+  bytes: Uint8Array,
+): Promise<Uint8Array | null> => {
+  if (typeof CompressionStream === 'undefined') {
+    return null;
+  }
+
+  try {
+    const stream = new Blob([
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+    ])
+      .stream()
+      .pipeThrough(new CompressionStream('gzip'));
+    const compressed = await new Response(stream).arrayBuffer();
+    return new Uint8Array(compressed);
+  } catch {
+    return null;
+  }
+};
+
+export const uploadServerWorldSnapshot = async (
+  slug: string,
+  databaseBytes: Uint8Array,
+  options: {
+    baseVersion?: number;
+    deviceId?: string;
+    deviceName?: string;
+    force?: boolean;
+    leaseId: string;
+    signal?: AbortSignal;
+  },
+): Promise<{
+  expiresAt: number;
+  server: GameWorldListingEntry;
+  syncedAt: number;
+  version: number;
+}> => {
+  const compressed = await gzipCompressBytes(databaseBytes);
+  const bodyBytes = compressed ?? databaseBytes;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/vnd.sqlite3',
+    'X-Lease-Id': options.leaseId,
+  };
+
+  if (compressed) {
+    headers['Content-Encoding'] = 'gzip';
+  }
+  if (options.baseVersion !== undefined) {
+    headers['X-Base-Version'] = String(options.baseVersion);
+  }
+  if (options.deviceId) {
+    headers['X-Device-Id'] = options.deviceId;
+  }
+  if (options.deviceName) {
+    headers['X-Device-Name'] = options.deviceName;
+  }
+
+  const query = options.force ? '?force=1' : '';
+  const response = await fetch(
+    `/api/worlds/${encodeURIComponent(slug)}/snapshot${query}`,
+    {
+      body: bodyBytes.buffer.slice(
+        bodyBytes.byteOffset,
+        bodyBytes.byteOffset + bodyBytes.byteLength,
+      ) as ArrayBuffer,
+      cache: 'no-store',
+      headers,
+      method: 'PUT',
+      signal: options.signal,
+    },
+  );
+
+  if (response.status === 409) {
+    const payload = await parseJsonSafe<{
+      code?: 'LEASE_LOST' | 'VERSION_CONFLICT';
+      error?: string;
+      lease?: PublicWorldLease;
+      version?: number;
+    }>(response);
+    throw new WorldSyncConflictError(
+      slug,
+      payload?.code === 'VERSION_CONFLICT' ? 'VERSION_CONFLICT' : 'LEASE_LOST',
+      payload?.version ?? 1,
+      payload?.lease,
+      payload?.error,
+    );
+  }
+
+  if (!response.ok) {
+    await throwResponseError(response);
+  }
+
+  return (await response.json()) as {
+    expiresAt: number;
+    server: GameWorldListingEntry;
+    syncedAt: number;
+    version: number;
+  };
+};
+
+let cachedLatencySample: { measuredAt: number; rttMs: number } | null = null;
+const latencyCacheTtlMs = 5 * 60 * 1000;
+
+export const getCachedServerLatencyMs = (): number | null => {
+  if (!cachedLatencySample) {
+    return null;
+  }
+  return cachedLatencySample.rttMs;
+};
+
+export const measureServerLatencyMs = async (
+  options?: { force?: boolean },
+): Promise<number> => {
+  const now = Date.now();
+  if (
+    !options?.force &&
+    cachedLatencySample &&
+    now - cachedLatencySample.measuredAt < latencyCacheTtlMs
+  ) {
+    return cachedLatencySample.rttMs;
+  }
+
+  const startedAt = performance.now();
+  try {
+    await fetch('/health', { cache: 'no-store', method: 'GET' });
+  } catch {
+    return cachedLatencySample?.rttMs ?? 0;
+  }
+
+  const rttMs = Math.round(performance.now() - startedAt);
+  cachedLatencySample = { measuredAt: Date.now(), rttMs };
+  return rttMs;
 };
 
 export const rpcServerWorld = async (

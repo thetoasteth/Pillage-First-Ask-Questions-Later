@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useState } from 'react';
 import {
   FaDownload,
@@ -8,6 +9,7 @@ import {
 } from 'react-icons/fa6';
 import { IoCopyOutline } from 'react-icons/io5';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
 import { env } from '@pillage-first/utils/env';
 import {
   encodeAppVersionToDatabaseUserVersion,
@@ -20,12 +22,22 @@ import { Text } from 'app/components/text';
 import { Alert } from 'app/components/ui/alert';
 import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from 'app/components/ui/dialog';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from 'app/components/ui/popover';
 import { useIntl } from 'app/hooks/use-intl';
+import { getPocketDeviceIdentity } from 'app/utils/pocket-sync';
 import { daysSince } from 'app/utils/time';
 
 type ServerCardProps = {
@@ -37,6 +49,7 @@ export const ServerCard = ({ server }: ServerCardProps) => {
   const lastOpened = server.lastOpenedAt ? new Date(server.lastOpenedAt) : null;
   const [isActionsOpen, setIsActionsOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const {
     exportGameWorld,
     isExportGameWorldPending,
@@ -62,10 +75,18 @@ export const ServerCard = ({ server }: ServerCardProps) => {
     appVersion,
   );
 
+  const myDeviceId = env.SERVER_WORLD_STORAGE
+    ? getPocketDeviceIdentity().deviceId
+    : null;
+  const activeLease =
+    server.lease && server.lease.expiresAt > Date.now() ? server.lease : null;
+  const isLeasedByThisDevice =
+    activeLease !== null && activeLease.deviceId === myDeviceId;
+
   return (
     <div
       key={server.id}
-      className="relative flex flex-col w-full md:w-auto md:min-w-100 gap-2 rounded-xs border border-border bg-transparent p-2 px-4 shadow-lg"
+      className="relative flex flex-col w-full gap-2.5 rounded-xl border border-border bg-card p-4 shadow-sm"
     >
       <Popover
         open={isActionsOpen}
@@ -76,7 +97,7 @@ export const ServerCard = ({ server }: ServerCardProps) => {
             <Button
               aria-label="Game world actions"
               aria-busy={isActionPending}
-              className="absolute right-2 top-2 rounded-full border-border/70 bg-background/80 shadow-sm backdrop-blur-sm"
+              className="absolute right-3 top-3 rounded-full border-border/70 bg-background/80 shadow-sm backdrop-blur-sm"
               disabled={isActionPending}
               size="icon"
               variant="outline"
@@ -104,7 +125,7 @@ export const ServerCard = ({ server }: ServerCardProps) => {
                 setIsShareOpen(true);
               }}
             >
-              <FaShareNodes className="text-gray-400 size-3.5" />
+              <FaShareNodes className="text-muted-foreground size-3.5" />
               Share game world
             </Button>
             <Button
@@ -117,9 +138,9 @@ export const ServerCard = ({ server }: ServerCardProps) => {
               }}
             >
               {isExportGameWorldPending ? (
-                <FaSpinner className="text-gray-400 animate-spin size-3.5" />
+                <FaSpinner className="text-muted-foreground animate-spin size-3.5" />
               ) : (
-                <FaDownload className="text-gray-400 size-3.5" />
+                <FaDownload className="text-muted-foreground size-3.5" />
               )}
               {isExportGameWorldPending
                 ? 'Exporting game world...'
@@ -135,21 +156,21 @@ export const ServerCard = ({ server }: ServerCardProps) => {
               }}
             >
               {isDuplicateGameWorldPending ? (
-                <FaSpinner className="text-gray-400 animate-spin size-3.5" />
+                <FaSpinner className="text-muted-foreground animate-spin size-3.5" />
               ) : (
-                <IoCopyOutline className="text-gray-400 size-3.5" />
+                <IoCopyOutline className="text-muted-foreground size-3.5" />
               )}
               {isDuplicateGameWorldPending
                 ? 'Duplicating game world...'
                 : 'Duplicate game world'}
             </Button>
             <Button
-              className="h-8 justify-start gap-2 px-2 text-xs text-red-500 hover:text-red-500"
+              className="h-8 justify-start gap-2 px-2 text-xs text-destructive hover:text-destructive"
               disabled={isActionPending}
               variant="ghost"
               onClick={() => {
                 setIsActionsOpen(false);
-                deleteGameWorld({ server });
+                setIsDeleteConfirmOpen(true);
               }}
             >
               {isDeleteGameWorldPending ? (
@@ -169,11 +190,84 @@ export const ServerCard = ({ server }: ServerCardProps) => {
         isOpen={isShareOpen}
         onClose={() => setIsShareOpen(false)}
       />
-      <Text as="h2">{server.name}</Text>
+      <Dialog
+        open={isDeleteConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open && isDeleteGameWorldPending) {
+            return;
+          }
+          setIsDeleteConfirmOpen(open);
+        }}
+      >
+        <DialogContent closeDisabled={isDeleteGameWorldPending}>
+          <DialogHeader>
+            <DialogTitle>Delete game world?</DialogTitle>
+            <DialogDescription>
+              This will permanently delete <strong>{server.name}</strong> and
+              all of its progress. This action cannot be undone. Consider
+              exporting a backup first if you may want to restore it later.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-wrap">
+            <Button
+              variant="outline"
+              disabled={isActionPending}
+              onClick={() => {
+                exportGameWorld({ server });
+              }}
+            >
+              <FaDownload className="size-3.5" />
+              Export backup
+            </Button>
+            <Button
+              variant="outline"
+              disabled={isDeleteGameWorldPending}
+              onClick={() => setIsDeleteConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isDeleteGameWorldPending}
+              onClick={() => {
+                deleteGameWorld(
+                  { server },
+                  {
+                    onSuccess: (updatedServers) => {
+                      setIsDeleteConfirmOpen(false);
+                      if (updatedServers) {
+                        toast.success(`Deleted "${server.name}"`);
+                      }
+                    },
+                  },
+                );
+              }}
+            >
+              {isDeleteGameWorldPending ? (
+                <FaSpinner className="animate-spin size-3.5" />
+              ) : (
+                <FaTrash className="size-3.5" />
+              )}
+              {isDeleteGameWorldPending ? 'Deleting...' : 'Delete world'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Text
+        as="h2"
+        className="pr-10 wrap-break-word"
+      >
+        {server.name}
+      </Text>
       <div className="flex gap-2 flex-wrap">
-        <Badge variant="successive">{server.configuration.speed}x</Badge>
-        <Badge variant="successive">{server.playerConfiguration.tribe}</Badge>
-        <Badge variant="successive">
+        <Badge variant="secondary">{server.configuration.speed}x</Badge>
+        <Badge
+          variant="secondary"
+          className="capitalize"
+        >
+          {server.playerConfiguration.tribe}
+        </Badge>
+        <Badge variant="secondary">
           {server.configuration.mapSize}x{server.configuration.mapSize}
         </Badge>
         <Badge
@@ -183,27 +277,37 @@ export const ServerCard = ({ server }: ServerCardProps) => {
         >
           v{gameWorldVersion}
         </Badge>
+        {activeLease && (
+          <Badge variant={isLeasedByThisDevice ? 'secondary' : 'outline'}>
+            {isLeasedByThisDevice
+              ? 'Checked out on this device'
+              : `In use on ${activeLease.deviceName}`}
+          </Badge>
+        )}
       </div>
-      <div className="flex gap-2 flex-wrap">
-        <span className="flex gap-2">
+      <div className="flex gap-x-4 gap-y-1 flex-wrap text-sm">
+        <span className="flex gap-1.5">
           <Text className="font-medium">Seed:</Text>
-          <Text>
+          <Text variant="muted">
             <code>{server.seed}</code>
           </Text>
         </span>
-        <span className="flex gap-2">
+        <span className="flex gap-1.5">
           <Text className="font-medium">Created:</Text>
-          <Text>{timeSinceCreation}</Text>
+          <Text variant="muted">{timeSinceCreation}</Text>
         </span>
         {lastOpened && (
-          <span className="flex gap-2">
+          <span className="flex gap-1.5">
             <Text
               as="span"
               className="font-medium"
             >
               Last opened:
             </Text>
-            <Text as="span">
+            <Text
+              as="span"
+              variant="muted"
+            >
               <time dateTime={lastOpened.toISOString()}>
                 {daysSince(lastOpened.getTime(), intl)}
               </time>
@@ -225,8 +329,11 @@ export const ServerCard = ({ server }: ServerCardProps) => {
         </Alert>
       )}
       {!shouldDisplayGameWorldOutdatedAlert && (
-        <Link to={`/game/${server.slug}/v-1/resources`}>
-          <Button variant="default">Enter</Button>
+        <Link
+          to={`/game/${server.slug}/v-1/resources`}
+          className={clsx(buttonVariants({ variant: 'default' }), 'w-fit')}
+        >
+          Enter
         </Link>
       )}
     </div>
