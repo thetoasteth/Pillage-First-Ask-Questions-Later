@@ -19,6 +19,14 @@ import {
 import { useTabParam } from 'app/(game)/(village-slug)/hooks/routes/use-tab-param';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Text } from 'app/components/text';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from 'app/components/ui/dialog';
 import { Skeleton } from 'app/components/ui/skeleton';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
 import { lazyWithRetry } from 'app/utils/imports';
@@ -329,6 +337,60 @@ const buildingDetailsTabMap = new Map<
 // t('production-overview')
 // t('storage')
 
+type BuildingIllustrationPreviewProps = {
+  buildingId: Building['id'];
+  level: number;
+};
+
+const BuildingIllustrationPreview = ({
+  buildingId,
+  level,
+}: BuildingIllustrationPreviewProps) => {
+  const { t } = useTranslation();
+  const buildingName = t(`BUILDINGS.${buildingId}.NAME`);
+  const enlargeLabel = t('Enlarge {{building}} illustration', {
+    building: buildingName,
+  });
+
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={
+          <button
+            type="button"
+            aria-label={enlargeLabel}
+            title={enlargeLabel}
+            className="flex cursor-zoom-in! items-center justify-center rounded-lg p-1 transition-transform duration-200 hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BuildingIllustration
+              buildingId={buildingId}
+              level={level}
+              className="size-36 sm:size-40 drop-shadow-[0_6px_14px_rgba(45,35,20,0.14)] dark:drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)] select-none pointer-events-none"
+            />
+          </button>
+        }
+      />
+      <DialogContent>
+        <DialogHeader className="pr-8">
+          <DialogTitle>
+            {buildingName} - {t('level {{level}}', { level })}
+          </DialogTitle>
+          <DialogDescription>
+            {t(`BUILDINGS.${buildingId}.DESCRIPTION`)}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center justify-center py-2">
+          <BuildingIllustration
+            buildingId={buildingId}
+            level={level}
+            className="size-72 sm:size-96 max-w-full drop-shadow-[0_12px_28px_rgba(45,35,20,0.18)] dark:drop-shadow-[0_12px_30px_rgba(0,0,0,0.55)] select-none pointer-events-none"
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 export const BuildingDetails = () => {
   const { t } = useTranslation();
   const { buildingField, actualLevel } = use(BuildingFieldContext);
@@ -401,10 +463,9 @@ export const BuildingDetails = () => {
                       <BuildingActions />
                     </div>
                     <div className="flex shrink-0 items-center justify-center sm:pt-11 sm:pr-1">
-                      <BuildingIllustration
+                      <BuildingIllustrationPreview
                         buildingId={buildingId}
                         level={actualLevel}
-                        className="size-36 sm:size-40 drop-shadow-[0_6px_14px_rgba(45,35,20,0.14)] dark:drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)] select-none pointer-events-none"
                       />
                     </div>
                   </div>

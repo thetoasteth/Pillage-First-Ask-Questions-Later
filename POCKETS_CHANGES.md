@@ -34,5 +34,6 @@
 - Show projected resource readiness warnings on scheduled upgrades in the construction queue and village overview table
 - Add Open in simulator button on unoccupied oasis popups that pre-fills oasis animals into the Rally Point simulator
 - Display resource and building illustrations on the right side of the building Overview card
+- Open enlarged modal preview when clicking the building or resource illustration in the Overview tab
 - Document UI and gameplay improvements in docs/UI_GAMEPLAY_IMPROVEMENTS.md
 - Instruct future sessions in AGENTS.md to keep docs/UI_GAMEPLAY_IMPROVEMENTS.md updated with meaningful UX and gameplay improvements
