@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   getUnitsByTribe,
   getUnitsByTribeWithHero,
@@ -17,6 +18,10 @@ import type {
 import type { PlayableTribe, Tribe } from '@pillage-first/types/models/tribe';
 import type { UnitId } from '@pillage-first/types/models/unit';
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
+import {
+  type CombatSimulatorPrefill,
+  parseCombatSimulatorPrefill,
+} from 'app/(game)/(village-slug)/utils/combat-simulator-params';
 import type {
   CombatSimulatorFormDefender,
   CombatSimulatorFormParticipant,
@@ -176,21 +181,40 @@ const createDefender = (
 
 const createInitialCombatSimulatorState = (
   initialTribe: Tribe,
+  prefill: CombatSimulatorPrefill | null,
 ): CombatSimulatorFormState => {
+  const defender = prefill
+    ? (() => {
+        const natureDefender = createDefender(prefill.defenderTribe);
+
+        return {
+          ...natureDefender,
+          troops: natureDefender.troops.map((troop) => ({
+            ...troop,
+            amount: prefill.defenderTroops.get(troop.unitId) ?? 0,
+          })),
+        };
+      })()
+    : createDefender(initialTribe);
+
   return {
     combatMode: 'raid',
     playerRole: 'attacker',
     catapultTargetIds: ['random', null],
     attacker: createAttacker(initialTribe),
-    defender: createDefender(initialTribe),
+    defender,
   };
 };
 
 export const CombatSimulatorProvider = ({ children }: PropsWithChildren) => {
   const initialTribe = useTribe();
+  const [searchParams] = useSearchParams();
   const nextReinforcementId = useRef(1);
   const [state, setState] = useState<CombatSimulatorFormState>(() =>
-    createInitialCombatSimulatorState(initialTribe),
+    createInitialCombatSimulatorState(
+      initialTribe,
+      parseCombatSimulatorPrefill(searchParams),
+    ),
   );
 
   const setCombatMode = useCallback((combatMode: CombatMode) => {

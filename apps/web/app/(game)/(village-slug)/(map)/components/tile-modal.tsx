@@ -42,10 +42,12 @@ import { useTileTroopMovements } from 'app/(game)/(village-slug)/hooks/use-tile-
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { useVillageTroopMovements } from 'app/(game)/(village-slug)/hooks/use-village-troop-movements';
 import { useVillageTroops } from 'app/(game)/(village-slug)/hooks/use-village-troops';
+import { buildOasisSimulatorUrl } from 'app/(game)/(village-slug)/utils/combat-simulator-params';
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
   DialogContent,
   DialogDescription,
@@ -396,6 +398,56 @@ const OasisTileModalAnimalsSkeleton = () => {
   );
 };
 
+type OasisSimulateLinkProps = {
+  tile: OasisTile;
+  rallyPointFieldId: number;
+};
+
+const OasisSimulateLink = ({
+  tile,
+  rallyPointFieldId,
+}: OasisSimulateLinkProps) => {
+  const { t } = useTranslation();
+  const { tileTroops } = useTileTroops(tile.id);
+
+  return (
+    <Link
+      className={buttonVariants({ variant: 'textLink' })}
+      to={buildOasisSimulatorUrl(rallyPointFieldId, tileTroops)}
+    >
+      {t('Open in simulator')}
+    </Link>
+  );
+};
+
+const OasisSimulateAction = ({ tile }: OasisTileModalAnimalsProps) => {
+  const { t } = useTranslation();
+  const { currentVillage } = useCurrentVillage();
+
+  const rallyPointField = currentVillage.buildingFields.find(
+    ({ buildingId, level }) => buildingId === 'RALLY_POINT' && level > 0,
+  );
+
+  if (!rallyPointField) {
+    return (
+      <Text className="text-gray-500">
+        {t(
+          'You need a Rally Point of level 1 or higher before you can use the simulator',
+        )}
+      </Text>
+    );
+  }
+
+  return (
+    <Suspense fallback={<Skeleton className="h-6 w-36 rounded-xs" />}>
+      <OasisSimulateLink
+        rallyPointFieldId={rallyPointField.id}
+        tile={tile}
+      />
+    </Suspense>
+  );
+};
+
 const OasisTileModal = ({
   tile,
   onAttackOrRaid: _onAttackOrRaid,
@@ -458,9 +510,15 @@ const OasisTileModal = ({
         </div>
       )}
       {!isOccupied && (
-        <Suspense fallback={<OasisTileModalAnimalsSkeleton />}>
-          <OasisTileModalAnimals tile={tile} />
-        </Suspense>
+        <>
+          <Suspense fallback={<OasisTileModalAnimalsSkeleton />}>
+            <OasisTileModalAnimals tile={tile} />
+          </Suspense>
+          <div className="flex flex-col gap-2">
+            <Text as="h3">{t('Actions')}</Text>
+            <OasisSimulateAction tile={tile} />
+          </div>
+        </>
       )}
       {isOccupied && <TileModalPlayerInfo tile={tile} />}
       {isOccupied && tile.owner.id === PLAYER_ID && (
