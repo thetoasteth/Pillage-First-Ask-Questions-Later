@@ -100,7 +100,9 @@ import {
   returnSentReinforcements,
 } from './controllers/player-controllers';
 import {
+  getNotificationPreferences,
   getPreferences,
+  updateNotificationPreference,
   updatePreference,
 } from './controllers/preferences-controllers';
 import {
@@ -224,6 +226,8 @@ export const apiRoutes = [
   // Preferences
   createRoute(getPreferences),
   createRoute(updatePreference),
+  createRoute(getNotificationPreferences),
+  createRoute(updateNotificationPreference),
 
   // Events
   createRoute(createNewEvents),
