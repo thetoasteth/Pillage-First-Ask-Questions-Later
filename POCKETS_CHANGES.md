@@ -38,3 +38,6 @@
 - Document UI and gameplay improvements in docs/UI_GAMEPLAY_IMPROVEMENTS.md
 - Instruct future sessions in AGENTS.md to keep docs/UI_GAMEPLAY_IMPROVEMENTS.md updated with meaningful UX and gameplay improvements
 - Add POCKETS_README.md documenting Pocket setup, visual artwork showcase, UX improvements, and upstream compatibility
+- Add hand-painted transparent PNG sprites for all remaining village buildings and remove SVG fallbacks
+- Showcase all 25 village building illustrations in POCKETS_README.md
+- Instruct future sessions in AGENTS.md to keep POCKETS_README.md updated with relevant changes

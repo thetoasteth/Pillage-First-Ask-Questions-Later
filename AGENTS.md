@@ -17,3 +17,8 @@ HUD cards, informative views/logs, planning aids, or notable interaction
 improvements), also add or update an entry in `docs/UI_GAMEPLAY_IMPROVEMENTS.md`.
 Skip small cosmetic or purely visual UI tweaks (spacing, colors, icon sizing,
 minor animation polish).
+
+Also keep `POCKETS_README.md` updated whenever relevant changes are made
+(meaningful gameplay or UX improvements, new artwork/visual additions, runtime
+or configuration changes, or server persistence/reliability updates), while
+leaving upstream `README.md` untouched.

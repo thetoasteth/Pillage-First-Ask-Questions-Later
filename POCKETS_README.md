@@ -50,21 +50,25 @@ Flat circular placeholders on the **Resources** and **Village** views have been 
 | :---: | :---: |
 | ![Village Courtyard Walled](./apps/web/public/illustrations/village-backdrop.jpg) | ![Village Courtyard Unwalled](./apps/web/public/illustrations/village-backdrop-unwalled.jpg) |
 
-### Feathered Resource Biomes & Starter Buildings
+### Feathered Resource Biomes & Village Buildings
 
-Resource fields use feathered watercolor biome artwork (`Woodcutter`, `Clay Pit`, `Iron Mine`, `Wheat Field`) and courtyard plots display illustrated building sprites with an orbiting golden progress arc while actively upgrading, plus a click-to-enlarge modal preview in the building **Overview** tab.
+Resource fields use feathered watercolor biome artwork (`Woodcutter`, `Clay Pit`, `Iron Mine`, `Wheat Field`) and every village building has a matching hand-painted transparent sprite (no SVG fallbacks remaining), with an orbiting golden progress arc while actively upgrading and a click-to-enlarge modal preview in the building **Overview** tab.
 
 | Woodcutter | Clay Pit | Iron Mine | Wheat Field |
 | :---: | :---: | :---: | :---: |
 | <img src="./apps/web/public/illustrations/biome-wood.png" width="140" alt="Woodcutter biome" /> | <img src="./apps/web/public/illustrations/biome-clay.png" width="140" alt="Clay Pit biome" /> | <img src="./apps/web/public/illustrations/biome-iron.png" width="140" alt="Iron Mine biome" /> | <img src="./apps/web/public/illustrations/biome-wheat.png" width="140" alt="Wheat Field biome" /> |
 
-| Main Building | Warehouse | Granary | Rally Point |
-| :---: | :---: | :---: | :---: |
-| <img src="./apps/web/public/illustrations/building-main.png" width="140" alt="Main Building" /> | <img src="./apps/web/public/illustrations/building-warehouse.png" width="140" alt="Warehouse" /> | <img src="./apps/web/public/illustrations/building-granary.png" width="140" alt="Granary" /> | <img src="./apps/web/public/illustrations/building-rally-point.png" width="140" alt="Rally Point" /> |
-
-| Barracks | Stable | Marketplace | Under Construction |
-| :---: | :---: | :---: | :---: |
-| <img src="./apps/web/public/illustrations/building-barracks.png" width="140" alt="Barracks" /> | <img src="./apps/web/public/illustrations/building-stable.png" width="140" alt="Stable" /> | <img src="./apps/web/public/illustrations/building-marketplace.png" width="140" alt="Marketplace" /> | <img src="./apps/web/public/illustrations/building-scaffolding.png" width="140" alt="Construction scaffolding" /> |
+| Main Building | Warehouse | Granary | Cranny | Under Construction |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="./apps/web/public/illustrations/building-main.png" width="125" alt="Main Building" /> | <img src="./apps/web/public/illustrations/building-warehouse.png" width="125" alt="Warehouse" /> | <img src="./apps/web/public/illustrations/building-granary.png" width="125" alt="Granary" /> | <img src="./apps/web/public/illustrations/building-cranny.png" width="125" alt="Cranny" /> | <img src="./apps/web/public/illustrations/building-scaffolding.png" width="125" alt="Construction scaffolding" /> |
+| **Rally Point** | **Barracks** | **Stable** | **Workshop** | **Hero's Mansion** |
+| <img src="./apps/web/public/illustrations/building-rally-point.png" width="125" alt="Rally Point" /> | <img src="./apps/web/public/illustrations/building-barracks.png" width="125" alt="Barracks" /> | <img src="./apps/web/public/illustrations/building-stable.png" width="125" alt="Stable" /> | <img src="./apps/web/public/illustrations/building-workshop.png" width="125" alt="Workshop" /> | <img src="./apps/web/public/illustrations/building-heros-mansion.png" width="125" alt="Hero's Mansion" /> |
+| **Academy** | **Smithy** | **Sawmill** | **Grain Mill** | **Bakery** |
+| <img src="./apps/web/public/illustrations/building-academy.png" width="125" alt="Academy" /> | <img src="./apps/web/public/illustrations/building-smithy.png" width="125" alt="Smithy" /> | <img src="./apps/web/public/illustrations/building-sawmill.png" width="125" alt="Sawmill" /> | <img src="./apps/web/public/illustrations/building-grain-mill.png" width="125" alt="Grain Mill" /> | <img src="./apps/web/public/illustrations/building-bakery.png" width="125" alt="Bakery" /> |
+| **Marketplace** | **Gatherer's Hut** | **Hunter's Lodge** | **Waterworks** | **Hospital** |
+| <img src="./apps/web/public/illustrations/building-marketplace.png" width="125" alt="Marketplace" /> | <img src="./apps/web/public/illustrations/building-gatherers-hut.png" width="125" alt="Gatherer's Hut" /> | <img src="./apps/web/public/illustrations/building-hunters-lodge.png" width="125" alt="Hunter's Lodge" /> | <img src="./apps/web/public/illustrations/building-waterworks.png" width="125" alt="Waterworks" /> | <img src="./apps/web/public/illustrations/building-hospital.png" width="125" alt="Hospital" /> |
+| **Residence** | **Town Hall** | **Embassy** | **Treasury** | **Brewery** |
+| <img src="./apps/web/public/illustrations/building-residence.png" width="125" alt="Residence" /> | <img src="./apps/web/public/illustrations/building-town-hall.png" width="125" alt="Town Hall" /> | <img src="./apps/web/public/illustrations/building-embassy.png" width="125" alt="Embassy" /> | <img src="./apps/web/public/illustrations/building-treasury.png" width="125" alt="Treasury" /> | <img src="./apps/web/public/illustrations/building-brewery.png" width="125" alt="Brewery" /> |
 
 ### HUD, Typography & Polish
 - **Refined theme & display typography:** Cleaner card borders, contrast-checked rarity/button/badge colors, and opaque popover-styled hover tooltips across light and dark modes.
