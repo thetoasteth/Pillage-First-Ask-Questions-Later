@@ -13,7 +13,7 @@ import {
   npcVillageNameNouns,
 } from '@pillage-first/game-assets/village';
 import type { Server } from '@pillage-first/types/models/server';
-import { tribeSchema } from '@pillage-first/types/models/tribe';
+import { type PlayableTribe, tribeSchema } from '@pillage-first/types/models/tribe';
 import { env } from '@pillage-first/utils/env';
 import { useBrowserStorageQuota } from 'app/(public)/(game-worlds)/(create)/hooks/use-browser-storage-quota';
 import type {
@@ -75,6 +75,52 @@ const generateSeed = (length = 10): string => {
 };
 
 type CreateServerFormValues = z.infer<typeof createServerFormSchema>;
+
+const TRIBE_OVERVIEW: Record<
+  PlayableTribe,
+  {
+    name: string;
+    playstyle: string;
+    wall: string;
+    strengths: string;
+  }
+> = {
+  gauls: {
+    name: 'Gauls',
+    playstyle: 'Defensive & beginner-friendly',
+    wall: 'Palisade (+2.5%/lvl, balanced durability)',
+    strengths:
+      '2× Cranny storage, Trapper building, and fastest merchants (24 fields/hr, 750 capacity).',
+  },
+  romans: {
+    name: 'Romans',
+    playstyle: 'Strong late-game economy & elite troops',
+    wall: 'City Wall (+3%/lvl, highest bonus, low durability)',
+    strengths:
+      'Dual construction (1 field + 1 building at once), +100 Hero strength/point, Horse Drinking Trough, and 2× Trade Office.',
+  },
+  teutons: {
+    name: 'Teutons',
+    playstyle: 'Aggressive early raiding',
+    wall: 'Earth Wall (+2%/lvl, highest durability)',
+    strengths:
+      'Cheap fast-training raiders, largest merchants (1,000 capacity), and Brewery attack boost.',
+  },
+  huns: {
+    name: 'Huns',
+    playstyle: 'Fast offensive cavalry',
+    wall: 'Makeshift Wall (+1.5%/lvl, fragile)',
+    strengths:
+      'High-speed cavalry offense, Command Center expansion slots, and swift merchants (20 fields/hr).',
+  },
+  egyptians: {
+    name: 'Egyptians',
+    playstyle: 'Booming economy & sturdy defense',
+    wall: 'Stone Wall (+2.5%/lvl, high durability)',
+    strengths:
+      '2× Hero resource production bonus, Waterworks oasis amplifier, and cost-effective defenders.',
+  },
+};
 
 const createServerFromFormValues = (values: CreateServerFormValues) => {
   const id = crypto.randomUUID();
@@ -266,11 +312,15 @@ export const CreateNewGameWorldForm = () => {
     });
   }, [isPending]);
 
+  const selectedTribe = form.watch('playerConfiguration.tribe');
+  const tribeOverview =
+    TRIBE_OVERVIEW[selectedTribe as PlayableTribe] ?? TRIBE_OVERVIEW.gauls;
+
   return (
     <div className="relative">
       <div
         className={clsx(
-          'flex flex-col gap-2 p-2 shadow-xl rounded-md border border-border',
+          'flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm',
           (isPending ||
             (!env.SERVER_WORLD_STORAGE && hasUnavailableStorageQuota)) &&
             'blur-sm pointer-events-none',
@@ -451,6 +501,27 @@ export const CreateNewGameWorldForm = () => {
                       </FormItem>
                     )}
                   />
+
+                  <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        {tribeOverview.name}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {tribeOverview.playstyle}
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      <span className="font-medium text-foreground">Wall:</span>{' '}
+                      {tribeOverview.wall}
+                    </p>
+                    <p className="text-muted-foreground leading-relaxed">
+                      <span className="font-medium text-foreground">
+                        Strengths:
+                      </span>{' '}
+                      {tribeOverview.strengths}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -507,7 +578,6 @@ export const CreateNewGameWorldForm = () => {
                 disabled={
                   isPending ||
                   isSuccess ||
-                  isError ||
                   (!env.SERVER_WORLD_STORAGE &&
                     (isCheckingStorageQuota || hasUnavailableStorageQuota))
                 }

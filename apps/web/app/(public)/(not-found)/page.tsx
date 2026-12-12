@@ -10,7 +10,7 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from 'app/components/ui/breadcrumb';
-import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 
 const NotFoundPage = () => {
   const { t } = useTranslation('public');
@@ -42,21 +42,30 @@ const NotFoundPage = () => {
           </Text>
           <Text>
             {t(
-              'This may be due to a mistyped address, a removed page, or an outdated link. If you believe this is an error on our side, please do not hesitate to raise this in our Discord server.',
+              'This may be due to a mistyped address, a removed page, or an outdated link.',
             )}
           </Text>
-          <div className="flex justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              <Link to="/game-worlds/create">
-                <Button variant="outline">{t('Create new game world')}</Button>
+              <Link
+                to="/game-worlds/create"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {t('Create new game world')}
               </Link>
 
-              <Link to="/game-worlds">
-                <Button variant="outline">{t('Your game worlds')}</Button>
+              <Link
+                to="/game-worlds"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {t('Your game worlds')}
               </Link>
             </div>
-            <Link to="/">
-              <Button>{t('Return to homepage')}</Button>
+            <Link
+              to="/"
+              className={buttonVariants()}
+            >
+              {t('Return to homepage')}
             </Link>
           </div>
         </main>

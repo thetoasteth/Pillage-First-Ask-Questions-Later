@@ -1,4 +1,5 @@
-import { type PropsWithChildren, type ReactNode, useState } from 'react';
+import { clsx } from 'clsx';
+import { type PropsWithChildren, type ReactNode, use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BiWorld } from 'react-icons/bi';
 import { CiImport } from 'react-icons/ci';
@@ -6,20 +7,19 @@ import { FaChevronDown } from 'react-icons/fa';
 import { GrHelpBook } from 'react-icons/gr';
 import { IoIosChatbubbles } from 'react-icons/io';
 import { IoCreate } from 'react-icons/io5';
-import { LuBookMarked } from 'react-icons/lu';
-import { PiHandshakeBold } from 'react-icons/pi';
+import { LuBookMarked, LuMoon, LuSun } from 'react-icons/lu';
 import { Link, type LinkProps, useLocation } from 'react-router';
-import { DiscordButton } from 'app/(public)/components/discord-button';
+import { PocketsVersionBadge } from 'app/components/pockets-brand';
 import { Button } from 'app/components/ui/button';
-
-const DropdownContent = ({ children }: PropsWithChildren) => {
-  return (
-    <div className="absolute top-full left-0 mt-0 w-64 bg-card rounded-lg shadow-xl border border-border py-2 pt-4 z-20">
-      <div className="absolute -top-2 left-12 size-4 bg-card border-t border-l border-border rotate-45" />
-      {children}
-    </div>
-  );
-};
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from 'app/components/ui/popover';
+import { CookieContext } from 'app/providers/cookie-context';
+import { setCookie, UI_COLOR_SCHEME_COOKIE_NAME } from 'app/utils/device';
 
 type DropdownLinkContentProps = {
   label: string;
@@ -47,52 +47,52 @@ const DropdownLinkContent = ({
 
 type NavMenuProps = {
   label: string;
-  isOpen: boolean;
-  onMouseEnter: () => void;
-  onMouseLeave: () => void;
 };
 
-const NavMenu = ({
-  label,
-  children,
-  isOpen,
-  onMouseEnter,
-  onMouseLeave,
-}: PropsWithChildren<NavMenuProps>) => {
+const NavMenu = ({ label, children }: PropsWithChildren<NavMenuProps>) => {
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TODO: Fix this
-    <div
-      className="relative"
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
-      <button
-        type="button"
-        className="flex items-center gap-1 text-sm font-medium text-foreground/80 hover:text-foreground py-4 px-1 transition-colors"
+    <Popover>
+      <PopoverTrigger
+        className="group inline-flex items-center gap-1 rounded-sm text-sm font-medium text-foreground/80 hover:text-foreground py-4 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {label}
-        <FaChevronDown className="size-3 mt-1" />
-      </button>
-      {isOpen && <DropdownContent>{children}</DropdownContent>}
-    </div>
+        <FaChevronDown
+          aria-hidden="true"
+          className="size-3 mt-0.5 transition-transform group-data-popup-open:rotate-180"
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        side="bottom"
+        sideOffset={4}
+        className="w-64 rounded-lg border border-border bg-card py-2 px-0 shadow-xl"
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
   );
 };
 
 const NavLink = (props: PropsWithChildren<LinkProps>) => {
   return (
     <Link
-      className="text-sm font-medium text-foreground/80 hover:text-foreground py-4 px-1 transition-colors"
+      className="rounded-sm text-sm font-medium text-foreground/80 hover:text-foreground py-4 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       {...props}
     />
   );
 };
 
+const dropdownItemClassName =
+  'flex w-full items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors';
+
 const DesktopNavigationContent = () => {
   const { t } = useTranslation('public');
-
-  const [activeDropdown, setActiveDropdown] = useState<
-    'game' | 'resources' | 'guides' | 'social' | null
-  >(null);
+  const { uiColorScheme } = use(CookieContext);
+  const nextColorScheme = uiColorScheme === 'dark' ? 'light' : 'dark';
+  const themeToggleLabel =
+    uiColorScheme === 'dark'
+      ? t('Switch to light mode')
+      : t('Switch to dark mode');
 
   return (
     <nav className="hidden lg:flex max-w-7xl mx-auto px-4 w-[calc(100%-1rem)] bg-card justify-between my-4 mb-6 border border-border rounded-md shadow-xl z-20 transition-colors">
@@ -108,81 +108,91 @@ const DesktopNavigationContent = () => {
           </Link>
 
           <div className="flex items-center gap-6">
-            <NavMenu
-              label={t('Game')}
-              isOpen={activeDropdown === 'game'}
-              onMouseEnter={() => setActiveDropdown('game')}
-              onMouseLeave={() => setActiveDropdown(null)}
-            >
-              <Link
-                to="/game-worlds/create"
-                className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
-              >
-                <DropdownLinkContent
-                  label={t('Create a new game world')}
-                  description={t('Create and configure a new world')}
-                  icon={<IoCreate />}
-                />
-              </Link>
-              <Link
-                to="/game-worlds"
-                className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
-              >
-                <DropdownLinkContent
-                  label={t('Your game worlds')}
-                  description={t('Manage your existing game worlds')}
-                  icon={<BiWorld />}
-                />
-              </Link>
-              <Link
-                to="/game-worlds/import"
-                className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
-              >
-                <DropdownLinkContent
-                  label={t('Import game world')}
-                  description={t('Import existing game world')}
-                  icon={<CiImport />}
-                />
-              </Link>
+            <NavMenu label={t('Game')}>
+              <PopoverClose
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/game-worlds/create"
+                    className={dropdownItemClassName}
+                  >
+                    <DropdownLinkContent
+                      label={t('Create a new game world')}
+                      description={t('Create and configure a new world')}
+                      icon={<IoCreate />}
+                    />
+                  </Link>
+                }
+              />
+              <PopoverClose
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/game-worlds"
+                    className={dropdownItemClassName}
+                  >
+                    <DropdownLinkContent
+                      label={t('Your game worlds')}
+                      description={t('Manage your existing game worlds')}
+                      icon={<BiWorld />}
+                    />
+                  </Link>
+                }
+              />
+              <PopoverClose
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/game-worlds/import"
+                    className={dropdownItemClassName}
+                  >
+                    <DropdownLinkContent
+                      label={t('Import game world')}
+                      description={t('Import existing game world')}
+                      icon={<CiImport />}
+                    />
+                  </Link>
+                }
+              />
             </NavMenu>
 
-            <NavMenu
-              label={t('Resources')}
-              isOpen={activeDropdown === 'resources'}
-              onMouseEnter={() => setActiveDropdown('resources')}
-              onMouseLeave={() => setActiveDropdown(null)}
-            >
-              <Link
-                to="/getting-started"
-                className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+            <NavMenu label={t('Resources')}>
+              <PopoverClose
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/getting-started"
+                    className={dropdownItemClassName}
+                  >
+                    <DropdownLinkContent
+                      label={t('Getting started')}
+                      description={t('Learn how to play your first world')}
+                      icon={<LuBookMarked />}
+                    />
+                  </Link>
+                }
+              />
+              <PopoverClose
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/frequently-asked-questions"
+                    className={dropdownItemClassName}
+                  >
+                    <DropdownLinkContent
+                      label={t('Frequently asked questions')}
+                      description={t('Answers to common questions')}
+                      icon={<IoIosChatbubbles />}
+                    />
+                  </Link>
+                }
+              />
+              <div
+                className={clsx(
+                  dropdownItemClassName,
+                  'cursor-default opacity-50',
+                )}
               >
-                <DropdownLinkContent
-                  label={t('Getting started')}
-                  description={t('Learn how to play your first world')}
-                  icon={<LuBookMarked />}
-                />
-              </Link>
-              <Link
-                to="/frequently-asked-questions"
-                className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
-              >
-                <DropdownLinkContent
-                  label={t('Frequently asked questions')}
-                  description={t('Answers to common questions')}
-                  icon={<IoIosChatbubbles />}
-                />
-              </Link>
-              <Link
-                to="/get-involved"
-                className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
-              >
-                <DropdownLinkContent
-                  label={t('Get involved')}
-                  description={t('Contribute or join the community')}
-                  icon={<PiHandshakeBold />}
-                />
-              </Link>
-              <div className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors opacity-50">
                 <DropdownLinkContent
                   label={t('Wiki (coming soon)')}
                   description={t('Learn about the game')}
@@ -195,11 +205,29 @@ const DesktopNavigationContent = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link to="/game-worlds/create">
-            <Button>{t('Create new world')}</Button>
+        <div className="flex items-center gap-2.5">
+          <PocketsVersionBadge />
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={themeToggleLabel}
+            title={themeToggleLabel}
+            onClick={() => {
+              void setCookie(UI_COLOR_SCHEME_COOKIE_NAME, nextColorScheme);
+            }}
+          >
+            {uiColorScheme === 'dark' ? (
+              <LuSun className="size-4" />
+            ) : (
+              <LuMoon className="size-4" />
+            )}
+          </Button>
+          <Link
+            to="/game-worlds/create"
+            className={buttonVariants()}
+          >
+            {t('Create new world')}
           </Link>
-          <DiscordButton>Discord</DiscordButton>
         </div>
       </div>
     </nav>

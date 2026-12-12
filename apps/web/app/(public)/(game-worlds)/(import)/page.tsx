@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { clsx } from 'clsx';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuUpload } from 'react-icons/lu';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { env } from '@pillage-first/utils/env';
 import type {
@@ -23,6 +25,7 @@ import {
   BreadcrumbSeparator,
 } from 'app/components/ui/breadcrumb';
 import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
   Dialog,
   DialogContent,
@@ -90,6 +93,8 @@ const ImportGameWorld = () => {
   const [importStage, setImportStage] = useState<
     'downloading' | 'importing' | 'finishing'
   >('downloading');
+  const [invalidFileError, setInvalidFileError] = useState<string | null>(null);
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
 
   const {
     mutate: startImport,
@@ -206,6 +211,34 @@ const ImportGameWorld = () => {
     );
   };
 
+  const handleSelectedFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+
+    if (!file.name.toLowerCase().endsWith('.sqlite3')) {
+      setInvalidFileError(
+        t(
+          'Invalid file type. Please select a valid .sqlite3 game world backup file.',
+        ),
+      );
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      return;
+    }
+
+    setInvalidFileError(null);
+
+    try {
+      await importGameWorld(file).catch(() => {});
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
   const title = t('{{title}} | Pillage First!', {
     title: 'Import existing game world',
   });
@@ -245,6 +278,9 @@ const ImportGameWorld = () => {
             it here. If import is successful, you'll be automatically redirected
             to the game world.
           </Text>
+          {invalidFileError && (
+            <Alert variant="error">{invalidFileError}</Alert>
+          )}
           {localImportError && (
             <Alert variant="error">{localImportError.message}</Alert>
           )}
@@ -400,7 +436,47 @@ const ImportGameWorld = () => {
                 'This method allows you to import game world files directly from your computer.',
               )}
             </Text>
-            <div className="flex items-center gap-3">
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: Dropzone handles drag-and-drop alongside the explicit file button */}
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (!isTransferring) {
+                  setIsDraggingOver(true);
+                }
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setIsDraggingOver(false);
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setIsDraggingOver(false);
+                if (isTransferring) {
+                  return;
+                }
+                const droppedFile = event.dataTransfer.files?.[0];
+                void handleSelectedFile(droppedFile);
+              }}
+              className={clsx(
+                'flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-6 text-center transition-colors',
+                isDraggingOver
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border bg-card',
+              )}
+            >
+              <LuUpload
+                aria-hidden="true"
+                className="size-8 text-muted-foreground"
+              />
+              <div className="flex flex-col gap-1">
+                <Text className="text-sm font-medium">
+                  {t('Drop a .sqlite3 backup file here, or browse from your device')}
+                </Text>
+                <Text className="text-xs text-muted-foreground">
+                  {t('Only .sqlite3 game world exports are supported.')}
+                </Text>
+              </div>
               <Button
                 onClick={() => {
                   fileInputRef.current?.click();
@@ -416,26 +492,8 @@ const ImportGameWorld = () => {
                 type="file"
                 accept=".sqlite3"
                 className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) {
-                    return;
-                  }
-
-                  if (!file.name.endsWith('.sqlite3')) {
-                    if (fileInputRef.current) {
-                      fileInputRef.current.value = '';
-                    }
-                    return;
-                  }
-
-                  try {
-                    await importGameWorld(file).catch(() => {});
-                  } finally {
-                    if (fileInputRef.current) {
-                      fileInputRef.current.value = '';
-                    }
-                  }
+                onChange={(e) => {
+                  void handleSelectedFile(e.target.files?.[0]);
                 }}
               />
             </div>
@@ -449,11 +507,17 @@ const ImportGameWorld = () => {
             </Text>
 
             <div className="flex flex-wrap gap-2">
-              <Link to="/game-worlds/create">
-                <Button>Create new world</Button>
+              <Link
+                to="/game-worlds/create"
+                className={buttonVariants()}
+              >
+                Create new world
               </Link>
-              <Link to="/game-worlds">
-                <Button variant="outline">Your game worlds</Button>
+              <Link
+                to="/game-worlds"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                Your game worlds
               </Link>
             </div>
           </div>

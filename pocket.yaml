@@ -4,7 +4,7 @@ metadata:
   id: pillage-first-ask-questions-later
   name: "Pillage First Ask Questions Later"
   version: "0.1.0"
-  description: Single-player Travian-inspired strategy game with server-side /data world persistence, world sharing, and bug reports.
+  description: Single-player Travian-inspired strategy game with server-side /data world persistence and world sharing.
 runtime:
   image: localhost/pockets-pillage-first-ask-questions-later:local
   architectures: [arm64, amd64]
@@ -14,10 +14,6 @@ web:
 storage:
   name: data
   path: /data
-previewApis:
-  - host: discord.com
-    name: Discord Invite API
-    purpose: Fetches the public member count for the community Discord invite badge.
 runtimeVariables:
   - name: API_TOKEN
     kind: secret

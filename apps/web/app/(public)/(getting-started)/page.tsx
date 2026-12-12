@@ -5,6 +5,7 @@ import { GiBasket } from 'react-icons/gi';
 import { LuBookMarked, LuShield, LuWheat } from 'react-icons/lu';
 import { PiPathBold, PiPawPrint } from 'react-icons/pi';
 import { Link, useLocation } from 'react-router';
+import { env } from '@pillage-first/utils/env';
 import { CopySectionLinkButton } from 'app/(public)/components/copy-section-link-button';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
 import { PageContents } from 'app/components/page-contents';
@@ -17,7 +18,7 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from 'app/components/ui/breadcrumb';
-import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
   Table,
   TableBody,
@@ -252,13 +253,17 @@ const GettingStartedPage = () => {
               expand across persistent worlds at your own pace.
             </Text>
             <div className="flex flex-wrap gap-2 pt-1">
-              <Link to="/game-worlds/create">
-                <Button>{t('Create new world')}</Button>
+              <Link
+                to="/game-worlds/create"
+                className={buttonVariants()}
+              >
+                {t('Create new world')}
               </Link>
-              <Link to="/frequently-asked-questions">
-                <Button variant="outline">
-                  {t('Frequently asked questions')}
-                </Button>
+              <Link
+                to="/frequently-asked-questions"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {t('Frequently asked questions')}
               </Link>
             </div>
           </header>
@@ -759,16 +764,22 @@ const GettingStartedPage = () => {
             <ul className="list-disc ml-5 flex flex-col gap-2">
               <li>
                 <Text>
-                  <strong>Closing the tab is safe</strong>: Your world is stored
-                  locally in your browser. When you reopen it later, the game
-                  catches up on elapsed time and resolves builds, training, and
-                  movements in chronological order.
+                  <strong>Closing the tab is safe</strong>:{' '}
+                  {env.SERVER_WORLD_STORAGE
+                    ? 'Your world is persisted in your Pocket server volume (/data) and can be reopened across tabs or devices.'
+                    : 'Your world is stored locally in your browser.'}{' '}
+                  When you reopen it later, the game catches up on elapsed time
+                  and resolves builds, training, and movements in chronological
+                  order.
                 </Text>
               </li>
               <li>
                 <Text>
-                  <strong>Export backups</strong>: Clearing browser site data
-                  can remove local worlds. In{' '}
+                  <strong>Export backups</strong>:{' '}
+                  {env.SERVER_WORLD_STORAGE
+                    ? 'Even though server worlds persist in /data, exporting snapshots before major updates is still good practice.'
+                    : 'Clearing browser site data can remove local worlds.'}{' '}
+                  In{' '}
                   <Link
                     to="/game-worlds"
                     className="underline font-medium"

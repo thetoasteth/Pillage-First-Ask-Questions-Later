@@ -1,17 +1,17 @@
+import { clsx } from 'clsx';
 import { use } from 'react';
 import { FaGithub } from 'react-icons/fa6';
 import { Link, useLocation } from 'react-router';
-import { DiscordButton } from 'app/(public)/components/discord-button';
-import { GithubButton } from 'app/(public)/components/github-button';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
-import {
-  DiscordSocialProofCard,
-  SocialProofMasonry,
-  TwitterSocialProofCard,
-} from 'app/(public)/components/social-proof';
 import { PageContents } from 'app/components/page-contents';
+import {
+  POCKETS_URL,
+  PocketsIcon,
+  PocketsVersionBadge,
+  UPSTREAM_REPO_URL,
+} from 'app/components/pockets-brand';
 import { Text } from 'app/components/text';
-import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import { CookieContext } from 'app/providers/cookie-context';
 import screenshotsData from './assets/screenshots.json' with { type: 'json' };
 import Landing from './mdx/landing.mdx';
@@ -52,7 +52,7 @@ const LandingScreenshotsSection = () => {
   return (
     <section className="bg-background pt-4 lg:pt-8">
       <div className="max-w-7xl px-2 mx-auto">
-        <div className="flex flex-row overflow-x-auto lg:grid lg:grid-cols-5 gap-4 pb-4 lg:pb-0 scrollbar-hide snap-x snap-mandatory">
+        <div className="flex flex-row overflow-x-auto lg:grid lg:grid-cols-5 gap-4 pb-4 lg:pb-0 scrollbar-hidden snap-x snap-mandatory">
           {screenshots.map((screenshot) => {
             const path = `/landing/${screenshot.base}-${uiColorScheme}-${timestamp}`;
 
@@ -97,104 +97,23 @@ const CTASection = () => {
           Ready to pillage?
         </Text>
         <Text className="text-center mb-2">
-          Create your first game world bellow, or continue playing on your
+          Create your first game world below, or continue playing on your
           existing worlds.
         </Text>
         <div className="flex flex-wrap gap-2 justify-center">
-          <Link to="/game-worlds/create">
-            <Button>Create new world</Button>
+          <Link
+            to="/game-worlds/create"
+            className={buttonVariants()}
+          >
+            Create new world
           </Link>
-          <Link to="/game-worlds">
-            <Button variant="outline">Your game worlds</Button>
+          <Link
+            to="/game-worlds"
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            Your game worlds
           </Link>
         </div>
-      </div>
-    </section>
-  );
-};
-
-const SocialProofSection = () => {
-  return (
-    <section className="bg-background pt-8 lg:pt-12">
-      <div className="max-w-7xl px-2 mx-auto grid grid-cols-1 gap-6 lg:gap-10">
-        <div className="flex flex-col gap-3">
-          <Text as="h2">Built with strategy players in the loop</Text>
-          <Text variant="muted">
-            Feedback from Discord and X helps shape balance, usability and the
-            parts of classic browser strategy games worth preserving.
-          </Text>
-          <div className="flex flex-wrap gap-2">
-            <DiscordButton>Join the Discord</DiscordButton>
-            <GithubButton />
-            {/*<a*/}
-            {/*  rel="noopener noreferrer"*/}
-            {/*  target="_blank"*/}
-            {/*  href="https://x.com/pillagefirst"*/}
-            {/*  className="inline-flex w-fit"*/}
-            {/*>*/}
-            {/*  <Button*/}
-            {/*    variant="outline"*/}
-            {/*    className="inline-flex items-center gap-2"*/}
-            {/*  >*/}
-            {/*    <FaXTwitter className="size-4" />*/}
-            {/*    Follow on X*/}
-            {/*  </Button>*/}
-            {/*</a>*/}
-          </div>
-        </div>
-
-        <SocialProofMasonry>
-          <DiscordSocialProofCard
-            author="Laarva on Discord"
-            body="Very excited for new updates. Really loving what I've seen so far I have been wanting an offline game like this forever. Keep up the good work!"
-          />
-          <TwitterSocialProofCard
-            author="Orcdev"
-            body="Here are some amazing open source projects I found: Pillage First Ask Questions Later by @jurerotar"
-            href="https://x.com/orcdev/status/2026055804646723633"
-          />
-          <DiscordSocialProofCard
-            author="hoangnguyen5639 on Discord"
-            body="I love this game so much, waiting for any update!"
-          />
-          <DiscordSocialProofCard
-            author="AllNineAliens on Discord"
-            body="I'd just like to say, that I love this project! I've thought about making something similar time and time again! Last time I played Travian was in 2015, and I haven't been able to scratch that itch since."
-          />
-
-          <DiscordSocialProofCard
-            author="Neme on Discord"
-            body="I love the idea of this project. I was actually missing this kind of game as my work hours do not really allow me to 24/7 Travian anymore."
-          />
-          <DiscordSocialProofCard
-            author="Ekklo on Discord"
-            body="Love your work dude! Keep it up!"
-          />
-          <DiscordSocialProofCard
-            author="Petrey on Discord"
-            body="Awesome project I can say. I have just discoverd it and start to test it. I can't imagine how big complexity must be on the backend. But fingers cross, that development will still continue!"
-          />
-          <DiscordSocialProofCard
-            author="Cheese on Discord"
-            body="The game is awesome. I study almost 11 hours a day and I really needed something to play in my 15 minute breaks."
-          />
-          <DiscordSocialProofCard
-            author="Joseph on Discord"
-            body="I think the idea is genius and really fun."
-          />
-          <DiscordSocialProofCard
-            author="Stellar on Discord"
-            body="I've been dreaming of an offline version, and now it's finally in the making. Amazing!"
-          />
-          <DiscordSocialProofCard
-            author="Foxplay on Discord"
-            body="I'm so happy to get a chance playing this again with a few tweeks in quality of life, that make it so much better. Thank you very much, looking forward to this!"
-          />
-          <DiscordSocialProofCard
-            author="Gilli on Discord"
-            body="Thank you for doing this! I have been following the progress of the game some time now, and I am really impressed by the development and the frequent updates! Having a game like this, where you don't have to juggle work, kids and IRL off time activities at the same time is just amazing!"
-          />
-        </SocialProofMasonry>
       </div>
     </section>
   );
@@ -266,14 +185,8 @@ const MotivationSection = () => {
             Motivation behind Pillage First!
           </Text>
 
-          <div className="prose text-foreground">
+          <div className="text-foreground">
             <Motivation />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <DiscordButton>Help shape the game</DiscordButton>
-            <Link to="/get-involved">
-              <Button variant="secondary">Get involved</Button>
-            </Link>
           </div>
         </div>
       </div>
@@ -285,7 +198,7 @@ const questions = [
   {
     question: 'Are there differences between Travian and Pillage First!?',
     answer:
-      'Yes, there are a few! The main ones include new buildings, the removal of the capital village mechanic, expanded artifact system, planned new hero items and more NPC interactions. Mechanics are always up for discussion, so make sure to join our Discord server and share with us your thoughts!',
+      'Yes, there are a few! The main ones include new buildings, the removal of the capital village mechanic, an expanded artifact system, new hero items, and more NPC interactions.',
   },
   {
     question: 'Can I create more than one game world at a time?',
@@ -327,14 +240,17 @@ const FAQSection = () => {
               key={item.question}
               className="group py-4"
             >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-foreground">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <Text
                   as="h3"
                   className="font-bold"
                 >
                   {item.question}
                 </Text>
-                <span className="text-2xl leading-none transition-transform group-open:rotate-45">
+                <span
+                  aria-hidden="true"
+                  className="text-2xl leading-none transition-transform group-open:rotate-45"
+                >
                   +
                 </span>
               </summary>
@@ -359,10 +275,35 @@ const OpenSourceSection = () => {
           </div>
 
           <div className="flex flex-wrap gap-2 items-center">
-            <GithubButton />
-            <Link to="/get-involved">
-              <Button variant="secondary">Get involved</Button>
-            </Link>
+            <a
+              rel="noopener noreferrer"
+              target="_blank"
+              href={POCKETS_URL}
+              className={clsx(
+                buttonVariants({ variant: 'outline' }),
+                'w-fit border-[#ECECEC]/15 bg-[#181816] text-[#ECECEC] hover:border-[#6BCB8B]/55 hover:bg-[#222220] hover:text-[#ECECEC]',
+              )}
+            >
+              <PocketsIcon
+                tone="dark"
+                className="size-4"
+              />
+              <span className="font-mono font-semibold tracking-[-0.02em]">
+                Pockets
+              </span>
+            </a>
+            <a
+              rel="noopener noreferrer"
+              target="_blank"
+              href={UPSTREAM_REPO_URL}
+              className={clsx(
+                buttonVariants({ variant: 'outline' }),
+                'w-fit',
+              )}
+            >
+              <FaGithub className="size-4" />
+              Original project on GitHub
+            </a>
           </div>
         </div>
 
@@ -395,6 +336,7 @@ const HomePage = () => {
       <main>
         <div className="max-w-7xl mx-auto flex py-8 lg:py-12 lg:-mt-6 flex-col lg:flex-row gap-2 px-2 justify-center items-center">
           <section className="flex flex-col flex-1 gap-4 justify-center">
+            <PocketsVersionBadge className="w-fit" />
             <Text
               as="h1"
               className="text-3xl font-medium leading-tight lg:text-5xl"
@@ -405,18 +347,22 @@ const HomePage = () => {
             <Landing />
 
             <div className="flex flex-wrap gap-2">
-              <Link to="/game-worlds/create">
-                <Button>Create new world</Button>
+              <Link
+                to="/game-worlds/create"
+                className={buttonVariants()}
+              >
+                Create new world
               </Link>
-              <Link to="/game-worlds">
-                <Button variant="outline">Your game worlds</Button>
+              <Link
+                to="/game-worlds"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                Your game worlds
               </Link>
-              <DiscordButton />
             </div>
           </section>
         </div>
         <LandingScreenshotsSection />
-        <SocialProofSection />
         <CTASection />
         <MotivationSection />
         <FAQSection />

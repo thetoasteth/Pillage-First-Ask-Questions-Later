@@ -72,45 +72,64 @@ export const GameWorldFilters = ({
       />
       <PopoverContent
         aria-label="Game world filters"
-        align="start"
+        align="end"
         className="max-h-(--available-height) w-80 max-w-[calc(100vw-1rem)] overflow-y-auto p-3"
       >
-        <div className="grid grid-cols-3 gap-2">
-          {filterGroups.map(({ key, label, options }) => (
-            <fieldset key={key}>
-              <legend className="mb-1 text-sm font-semibold">{label}</legend>
-              {options.map((option) => {
-                const checkboxId = `${id}-${key}-${option.value}`;
-                return (
-                  <div
-                    className="flex items-center gap-2 rounded-sm p-1 hover:bg-accent"
-                    key={option.value}
-                  >
-                    <Checkbox
-                      id={checkboxId}
-                      checked={filters[key].includes(option.value)}
-                      onCheckedChange={(checked) =>
-                        onChange({
-                          ...filters,
-                          [key]: checked
-                            ? [...filters[key], option.value]
-                            : filters[key].filter(
-                                (value) => value !== option.value,
-                              ),
-                        })
-                      }
-                    />
-                    <Label
-                      className="flex-1 cursor-pointer capitalize"
-                      htmlFor={checkboxId}
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-3 gap-2">
+            {filterGroups.map(({ key, label, options }) => (
+              <fieldset key={key}>
+                <legend className="mb-1 text-sm font-semibold">{label}</legend>
+                {options.map((option) => {
+                  const checkboxId = `${id}-${key}-${option.value}`;
+                  return (
+                    <div
+                      className="flex items-center gap-2 rounded-sm p-1 hover:bg-accent"
+                      key={option.value}
                     >
-                      {option.label}
-                    </Label>
-                  </div>
-                );
-              })}
-            </fieldset>
-          ))}
+                      <Checkbox
+                        id={checkboxId}
+                        checked={filters[key].includes(option.value)}
+                        onCheckedChange={(checked) =>
+                          onChange({
+                            ...filters,
+                            [key]: checked
+                              ? [...filters[key], option.value]
+                              : filters[key].filter(
+                                  (value) => value !== option.value,
+                                ),
+                          })
+                        }
+                      />
+                      <Label
+                        className="flex-1 cursor-pointer capitalize"
+                        htmlFor={checkboxId}
+                      >
+                        {option.label}
+                      </Label>
+                    </div>
+                  );
+                })}
+              </fieldset>
+            ))}
+          </div>
+          {activeCount > 0 && (
+            <div className="flex justify-end border-t border-border pt-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  onChange({
+                    mapSize: [],
+                    speed: [],
+                    tribe: [],
+                  })
+                }
+              >
+                Reset filters
+              </Button>
+            </div>
+          )}
         </div>
       </PopoverContent>
     </Popover>

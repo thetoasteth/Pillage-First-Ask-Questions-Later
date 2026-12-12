@@ -24,6 +24,7 @@ import { Text } from 'app/components/text';
 import { ThemedDocument } from 'app/components/themed-document';
 import { Alert } from 'app/components/ui/alert';
 import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 
 export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
   gameWorldNotExistsMiddleware,
@@ -87,12 +88,18 @@ const GameWorldNotFoundPage = () => {
       lang="en"
       head={
         <>
+          <title>
+            {hasBrowserSave
+              ? 'Browser save ready to migrate | Pillage First!'
+              : `${t('Game world not found')} | Pillage First!`}
+          </title>
           <HeadLinks />
           <Links />
         </>
       }
     >
       <GameErrorContent
+        variant={hasBrowserSave ? 'info' : 'error'}
         title={
           hasBrowserSave
             ? 'Browser save ready to migrate'
@@ -157,18 +164,27 @@ const GameWorldNotFoundPage = () => {
               </Button>
             )}
 
-            <Link to="/game-worlds">
-              <Button variant="outline">{t('Game worlds')}</Button>
+            <Link
+              to="/game-worlds"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              {t('Game worlds')}
             </Link>
 
-            <Link to="/game-worlds/create">
-              <Button variant="outline">{t('Create new game world')}</Button>
+            <Link
+              to="/game-worlds/create"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              {t('Create new game world')}
             </Link>
 
-            <Link to="/">
-              <Button variant={hasBrowserSave ? 'outline' : 'default'}>
-                {t('Return to homepage')}
-              </Button>
+            <Link
+              to="/"
+              className={buttonVariants({
+                variant: hasBrowserSave ? 'outline' : 'default',
+              })}
+            >
+              {t('Return to homepage')}
             </Link>
           </>
         }

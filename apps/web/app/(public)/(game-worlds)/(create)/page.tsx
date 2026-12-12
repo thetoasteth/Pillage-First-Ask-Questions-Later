@@ -12,7 +12,7 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from 'app/components/ui/breadcrumb';
-import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 
 const CreateNewGameWorldPage = () => {
   const { t } = useTranslation('public');
@@ -66,11 +66,17 @@ const CreateNewGameWorldPage = () => {
               import a game world?
             </Text>
             <div className="flex gap-2 flex-wrap">
-              <Link to="/game-worlds">
-                <Button>Your game worlds</Button>
+              <Link
+                to="/game-worlds"
+                className={buttonVariants()}
+              >
+                Your game worlds
               </Link>
-              <Link to="/game-worlds/import">
-                <Button variant="outline">Import game world</Button>
+              <Link
+                to="/game-worlds/import"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                Import game world
               </Link>
             </div>
           </div>

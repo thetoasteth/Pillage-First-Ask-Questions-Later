@@ -6,7 +6,7 @@ import { GameErrorContent } from 'app/(game)/components/game-error-content';
 import { HeadLinks } from 'app/components/head-links';
 import { Text } from 'app/components/text';
 import { ThemedDocument } from 'app/components/themed-document';
-import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 
 export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
   gameWorldNotLockedMiddleware,
@@ -20,6 +20,7 @@ const GameWorldEntryNotAllowedPage = () => {
       lang="en"
       head={
         <>
+          <title>{`${t('Game world is already opened')} | Pillage First!`}</title>
           <HeadLinks />
           <Links />
         </>
@@ -51,16 +52,23 @@ const GameWorldEntryNotAllowedPage = () => {
             <Link
               to="../v-1/resources"
               relative="path"
+              className={buttonVariants({ variant: 'outline' })}
             >
-              <Button variant="outline">{t('Refresh app')}</Button>
+              {t('Refresh app')}
             </Link>
 
-            <Link to="/game-worlds">
-              <Button variant="outline">{t('Game worlds')}</Button>
+            <Link
+              to="/game-worlds"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              {t('Game worlds')}
             </Link>
 
-            <Link to="/">
-              <Button>{t('Return to homepage')}</Button>
+            <Link
+              to="/"
+              className={buttonVariants()}
+            >
+              {t('Return to homepage')}
             </Link>
           </>
         }

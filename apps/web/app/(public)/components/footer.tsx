@@ -1,10 +1,12 @@
 import { use } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaRedditAlien, FaRss } from 'react-icons/fa';
-import { FaDiscord, FaGithub } from 'react-icons/fa6';
 import { Link } from 'react-router';
 import type { UIColorScheme } from '@pillage-first/types/models/preferences';
 import { env } from '@pillage-first/utils/env';
+import {
+  PocketsVersionBadge,
+  UpstreamAttributionLink,
+} from 'app/components/pockets-brand';
 import { Text } from 'app/components/text';
 import {
   Select,
@@ -98,11 +100,6 @@ export const Footer = () => {
                 </Text>
               </Link>
             </li>
-            <li>
-              <Link to="/get-involved">
-                <Text className="font-medium">{t('Get involved')}</Text>
-              </Link>
-            </li>
             <li className="opacity-50">
               <Text className="font-medium">{t('Wiki (coming soon)')}</Text>
             </li>
@@ -115,63 +112,25 @@ export const Footer = () => {
         </nav>
 
         <div className="flex flex-col gap-4">
-          <nav
-            aria-label={t('Community & support')}
-            className="flex flex-col gap-2"
-          >
+          <div className="flex flex-col gap-2">
             <Text
               as="span"
               className="font-medium uppercase text-xs text-muted-foreground"
             >
-              {t('Community & support')}
+              {t('Edition & attribution')}
             </Text>
-            <ul className="flex flex-wrap gap-2">
-              <li>
-                <a
-                  href="https://discord.gg/Ep7NKVXUZA"
-                  rel="noopener noreferrer nofollow"
-                  target="_blank"
-                  className="flex items-center justify-center gap-2 rounded-full bg-[#5865F2] shadow-md p-2 hover:opacity-80 transition-opacity"
-                  aria-label="Discord"
-                >
-                  <FaDiscord className="text-2xl md:text-3xl text-white" />
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://www.reddit.com/r/PillageFirst/"
-                  rel="noopener noreferrer nofollow"
-                  target="_blank"
-                  className="flex items-center justify-center gap-2 rounded-full bg-[#ff5700] shadow-md p-2 hover:opacity-80 transition-opacity"
-                  aria-label="Reddit"
-                >
-                  <FaRedditAlien className="text-2xl md:text-3xl text-white" />
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://github.com/jurerotar/Pillage-First-Ask-Questions-Later"
-                  rel="noopener noreferrer nofollow"
-                  target="_blank"
-                  className="flex items-center justify-center gap-2 rounded-full bg-[#24292e] shadow-md p-2 hover:opacity-80 transition-opacity"
-                  aria-label="GitHub"
-                >
-                  <FaGithub className="text-2xl md:text-3xl text-white" />
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://pillagefirst.com/rss.xml"
-                  rel="noopener noreferrer nofollow"
-                  target="_blank"
-                  className="flex items-center justify-center gap-2 rounded-full bg-[#f26522] shadow-md p-2 hover:opacity-80 transition-opacity"
-                  aria-label="RSS"
-                >
-                  <FaRss className="text-2xl md:text-3xl text-white" />
-                </a>
-              </li>
-            </ul>
-          </nav>
+            <div className="flex flex-col items-start gap-2">
+              <PocketsVersionBadge />
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {t(
+                  'Self-hosted on Pockets with server-side persistence and visual enhancements.',
+                )}
+              </p>
+              <UpstreamAttributionLink
+                label={t('Based on Pillage First! by Jure Rotar')}
+              />
+            </div>
+          </div>
 
           <div className="flex flex-col gap-2">
             <Text
@@ -199,7 +158,7 @@ export const Footer = () => {
                 </SelectContent>
               </Select>
             ) : (
-              <div className="h-8 w-24 bg-gray-100 animate-pulse rounded-md" />
+              <div className="h-8 w-24 bg-muted animate-pulse rounded-md" />
             )}
           </div>
         </div>
@@ -214,12 +173,16 @@ export const Footer = () => {
             <p className="text-xs text-muted-foreground">
               {t('App version')}: {env.VERSION}
             </p>
-            <p className="text-xs text-muted-foreground">
-              {t('Commit ref')}: {(env.COMMIT_REF ?? '').substring(0, 8)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t('Branch')}: {env.HEAD}
-            </p>
+            {env.COMMIT_REF && (
+              <p className="text-xs text-muted-foreground">
+                {t('Commit ref')}: {env.COMMIT_REF.substring(0, 8)}
+              </p>
+            )}
+            {env.HEAD && (
+              <p className="text-xs text-muted-foreground">
+                {t('Branch')}: {env.HEAD}
+              </p>
+            )}
           </div>
         </div>
       </div>
