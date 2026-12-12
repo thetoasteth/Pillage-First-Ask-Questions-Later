@@ -197,7 +197,7 @@ export const MobileNavigation = () => {
               <div className="flex flex-col items-start gap-2">
                 <PocketsVersionBadge />
                 <UpstreamAttributionLink
-                  label={t('Based on Pillage First! by Jure Rotar')}
+                  label={t('Forked from Pillage First! by Jure Rotar')}
                 />
               </div>
             </div>

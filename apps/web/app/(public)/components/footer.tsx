@@ -127,7 +127,7 @@ export const Footer = () => {
                 )}
               </p>
               <UpstreamAttributionLink
-                label={t('Based on Pillage First! by Jure Rotar')}
+                label={t('Forked from Pillage First! by Jure Rotar')}
               />
             </div>
           </div>

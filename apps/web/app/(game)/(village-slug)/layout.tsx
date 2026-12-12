@@ -955,16 +955,22 @@ const TopNavigation = ({
         <div className="flex-col hidden lg:flex bg-card">
           <div className="hidden lg:flex w-full bg-muted/65 border-b border-border/70 py-1.5">
             <nav className="hidden lg:flex justify-between items-center container mx-auto px-2">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
+                <Link
+                  to="resources"
+                  aria-label="Pillage First!"
+                  className="inline-flex items-center rounded-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <img
+                    src="/pillage-first-logo-horizontal.svg"
+                    alt="Pillage First!"
+                    className="h-5 w-auto select-none"
+                  />
+                </Link>
                 <PocketsVersionBadge
-                  size="sm"
+                  size="xs"
                   showTooltip
                 />
-                <span
-                  aria-hidden="true"
-                  className="hidden xl:inline-block h-3.5 w-px bg-border"
-                />
-                <UpstreamAttributionLink className="hidden xl:inline-flex" />
               </div>
               <ul className="flex items-center gap-1">
                 {preferences.isDeveloperToolsConsoleEnabled && (
@@ -1051,7 +1057,7 @@ const TopNavigation = ({
                     data-tooltip-content={t('Logout')}
                     className={getDesktopTopRowItemClassName()}
                   >
-                    <RxExit className="text-xl text-red-500" />
+                    <RxExit className="text-xl" />
                   </Link>
                 </li>
               </ul>
@@ -1217,7 +1223,7 @@ const MobileMoreNavigation = () => {
                 to="/game-worlds"
                 className={itemClassName}
               >
-                <RxExit className="text-xl text-red-500" />
+                <RxExit className="text-xl" />
                 <span>{t('Logout')}</span>
               </Link>
             }
@@ -1261,7 +1267,7 @@ const MobileMoreNavigation = () => {
                 )}
               >
                 <FaGithub className="size-4 shrink-0" />
-                <span>{t('Based on Pillage First!')}</span>
+                <span>{t('Forked from Pillage First!')}</span>
               </a>
             }
           />
@@ -1499,6 +1505,19 @@ const KeyboardShortcutsDialog = ({
   );
 };
 
+const DesktopAttributionFooter = () => {
+  const { pathname } = useLocation();
+  if (pathname.endsWith('/map')) {
+    return null;
+  }
+
+  return (
+    <footer className="hidden lg:flex justify-center py-3">
+      <UpstreamAttributionLink className="text-muted-foreground/75" />
+    </footer>
+  );
+};
+
 const GameLayout = memo<Route.ComponentProps>(
   ({ params }) => {
     const { villageSlug } = params;
@@ -1516,7 +1535,7 @@ const GameLayout = memo<Route.ComponentProps>(
     } = useDialog();
 
     return (
-      <div className="[-webkit-touch-callout:none]">
+      <div className="[-webkit-touch-callout:none] min-h-dvh flex flex-col">
         <VillageSlugProvider villageSlug={villageSlug}>
           <CurrentVillageComputedEffectsProvider>
             <CurrentVillageLiveResourcesProvider>
@@ -1538,10 +1557,13 @@ const GameLayout = memo<Route.ComponentProps>(
                   />
                   <TroopMovements />
                   <TrainingQueue />
-                  <Suspense fallback={<PageFallback />}>
-                    <Outlet />
-                    <GameStartupContentReady />
-                  </Suspense>
+                  <div className="flex-1">
+                    <Suspense fallback={<PageFallback />}>
+                      <Outlet />
+                      <GameStartupContentReady />
+                    </Suspense>
+                  </div>
+                  <DesktopAttributionFooter />
                   <ConstructionQueue />
                   <TroopList />
                   {!isWiderThanLg && (

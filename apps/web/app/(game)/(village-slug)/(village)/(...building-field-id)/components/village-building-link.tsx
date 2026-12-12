@@ -8,10 +8,12 @@ import { Text } from 'app/components/text';
 
 type VillageBuildingLinkProps = {
   buildingId: Building['id'];
+  tab?: string;
 };
 
 export const VillageBuildingLink = ({
   buildingId,
+  tab,
 }: VillageBuildingLinkProps) => {
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
@@ -46,7 +48,11 @@ export const VillageBuildingLink = ({
       >
         <Link
           relative="path"
-          to={`../${matchingBuildingField.id}`}
+          to={
+            tab
+              ? `../${matchingBuildingField.id}?tab=${tab}`
+              : `../${matchingBuildingField.id}`
+          }
         >
           {buildingName}
         </Link>

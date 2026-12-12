@@ -67,10 +67,12 @@ export const DialogOverlay = ({
 
 type DialogContentProps = ComponentProps<typeof DialogPrimitive.Popup> & {
   closeDisabled?: boolean;
+  overlayClassName?: string;
 };
 
 export const DialogContent = ({
   className,
+  overlayClassName,
   children,
   closeDisabled = false,
   ...props
@@ -79,7 +81,7 @@ export const DialogContent = ({
 
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={clsx(

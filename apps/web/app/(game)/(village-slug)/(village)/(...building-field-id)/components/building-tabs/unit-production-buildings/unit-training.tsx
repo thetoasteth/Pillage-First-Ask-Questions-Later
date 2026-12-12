@@ -1,5 +1,5 @@
 import { use } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { LuLock } from 'react-icons/lu';
 import { getUnitDefinition } from '@pillage-first/game-assets/utils/units';
 import { Bookmark } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/bookmark';
@@ -14,6 +14,7 @@ import {
   UnitOwnedTroops,
   UnitRecruitment,
 } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/unit-production-buildings/components/unit-card';
+import { VillageBuildingLink } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/village-building-link';
 import { BuildingFieldContext } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/providers/building-field-context';
 import {
   Section,
@@ -80,7 +81,17 @@ export const UnitTraining = () => {
       <TroopTrainingTable buildingId={buildingId} />
       {units.length === 0 ? (
         <Text variant="muted">
-          {t('No units researched yet. Research units in the Academy.')}
+          <Trans
+            i18nKey="No units researched yet. Research units in the <academy/>."
+            components={{
+              academy: (
+                <VillageBuildingLink
+                  buildingId="ACADEMY"
+                  tab="unit-research"
+                />
+              ),
+            }}
+          />
         </Text>
       ) : (
         <Tabs
@@ -134,10 +145,22 @@ export const UnitTraining = () => {
           variant="muted"
           className="text-sm"
         >
-          {t(
-            '{{count}} more units can be researched in the Academy.',
-            { count: hiddenUnitCount },
-          )}
+          <Trans
+            i18nKey={
+              hiddenUnitCount === 1
+                ? '{{count}} more unit can be researched in the <academy/>.'
+                : '{{count}} more units can be researched in the <academy/>.'
+            }
+            values={{ count: hiddenUnitCount }}
+            components={{
+              academy: (
+                <VillageBuildingLink
+                  buildingId="ACADEMY"
+                  tab="unit-research"
+                />
+              ),
+            }}
+          />
         </Text>
       )}
     </Section>

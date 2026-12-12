@@ -2,6 +2,8 @@ export const LOCALE_COOKIE_NAME = 'pillage-first-locale';
 export const UI_COLOR_SCHEME_COOKIE_NAME = 'pillage-first-ui-color-scheme';
 export const GRAPHICS_SKIN_VARIANT_COOKIE_NAME = 'pillage-first-skin-variant';
 export const GRAPHICS_TIME_OF_DAY_COOKIE_NAME = 'pillage-first-time-of-day';
+export const DARK_MODE_LIGHT_LEVEL_BADGES_COOKIE_NAME =
+  'pillage-first-dark-mode-light-level-badges';
 
 export const COOKIE_UPDATE_EVENT_NAME = 'pillage-first-cookies-update-event';
 
@@ -21,7 +23,8 @@ type CookieName =
   | typeof LOCALE_COOKIE_NAME
   | typeof GRAPHICS_SKIN_VARIANT_COOKIE_NAME
   | typeof UI_COLOR_SCHEME_COOKIE_NAME
-  | typeof GRAPHICS_TIME_OF_DAY_COOKIE_NAME;
+  | typeof GRAPHICS_TIME_OF_DAY_COOKIE_NAME
+  | typeof DARK_MODE_LIGHT_LEVEL_BADGES_COOKIE_NAME;
 
 export const setCookie = async (
   name: CookieName,

@@ -117,16 +117,18 @@ const OccupiedBuildingFieldContent = ({
       className={getOccupiedFieldSizeClassName(buildingFieldId, buildingId)}
       {...props}
     >
-      <BuildingIllustration
-        buildingId={buildingId}
-        level={level}
-        fieldId={buildingFieldId}
-        className={
-          buildingFieldId <= 18
-            ? 'pointer-events-none size-full transition-[filter] duration-200 group-hover:brightness-[1.08]'
-            : 'pointer-events-none size-full transition-[filter] duration-200 group-hover:brightness-[1.06] group-hover:drop-shadow-[0_0_8px_rgba(254,243,199,0.4)]'
-        }
-      />
+      {buildingFieldId !== 40 && (
+        <BuildingIllustration
+          buildingId={buildingId}
+          level={level}
+          fieldId={buildingFieldId}
+          className={
+            buildingFieldId <= 18
+              ? 'pointer-events-none size-full transition-[filter] duration-200 group-hover:brightness-[1.08]'
+              : 'pointer-events-none size-full transition-[filter] duration-200 group-hover:brightness-[1.06] group-hover:drop-shadow-[0_0_8px_rgba(254,243,199,0.4)]'
+          }
+        />
+      )}
       <Link
         prefetch="intent"
         to={{

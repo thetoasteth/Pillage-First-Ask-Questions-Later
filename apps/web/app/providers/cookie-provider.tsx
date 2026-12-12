@@ -10,6 +10,7 @@ import {
   type CookieContextType,
 } from 'app/providers/cookie-context';
 import {
+  DARK_MODE_LIGHT_LEVEL_BADGES_COOKIE_NAME,
   GRAPHICS_SKIN_VARIANT_COOKIE_NAME,
   GRAPHICS_TIME_OF_DAY_COOKIE_NAME,
   getCookie,
@@ -24,6 +25,7 @@ export const CookieProvider = ({ children }: PropsWithChildren) => {
     skinVariant: 'default',
     timeOfDay: 'day',
     uiColorScheme: 'light',
+    shouldUseLightLevelBadgesInDarkMode: false,
   });
 
   useEffect(() => {
@@ -33,6 +35,7 @@ export const CookieProvider = ({ children }: PropsWithChildren) => {
         skinVariant: 'default',
         timeOfDay: 'day',
         uiColorScheme: 'light',
+        shouldUseLightLevelBadgesInDarkMode: false,
       };
 
       const allCookies: Record<keyof CookieContextType, string | null> = {
@@ -40,6 +43,9 @@ export const CookieProvider = ({ children }: PropsWithChildren) => {
         skinVariant: await getCookie(GRAPHICS_SKIN_VARIANT_COOKIE_NAME),
         timeOfDay: await getCookie(GRAPHICS_TIME_OF_DAY_COOKIE_NAME),
         uiColorScheme: await getCookie(UI_COLOR_SCHEME_COOKIE_NAME),
+        shouldUseLightLevelBadgesInDarkMode: await getCookie(
+          DARK_MODE_LIGHT_LEVEL_BADGES_COOKIE_NAME,
+        ),
       };
 
       if (allCookies.locale) {
@@ -53,6 +59,9 @@ export const CookieProvider = ({ children }: PropsWithChildren) => {
       }
       if (allCookies.uiColorScheme) {
         nextCookies.uiColorScheme = allCookies.uiColorScheme as UIColorScheme;
+      }
+      if (allCookies.shouldUseLightLevelBadgesInDarkMode === 'true') {
+        nextCookies.shouldUseLightLevelBadgesInDarkMode = true;
       }
 
       setCookies(nextCookies);

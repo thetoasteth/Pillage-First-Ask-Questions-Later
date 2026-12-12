@@ -59,7 +59,7 @@ export const PocketsIcon = ({
 };
 
 type PocketsVersionBadgeProps = {
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
   className?: string;
   showTooltip?: boolean;
 };
@@ -82,14 +82,20 @@ export const PocketsVersionBadge = ({
       data-tooltip-id={showTooltip ? 'general-tooltip' : undefined}
       data-tooltip-content={showTooltip ? tooltip : undefined}
       className={clsx(
-        'inline-flex items-center gap-1.5 rounded-md border border-[#ECECEC]/15 bg-[#181816] text-[#ECECEC] shadow-xs transition-colors hover:border-[#6BCB8B]/55 hover:bg-[#222220] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BCB8B]/60',
-        size === 'sm' ? 'px-2 py-1 text-xs' : 'px-2.5 py-1.5 text-xs',
+        'inline-flex items-center border border-[#ECECEC]/15 bg-[#181816] text-[#ECECEC] shadow-xs transition-colors hover:border-[#6BCB8B]/55 hover:bg-[#222220] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BCB8B]/60',
+        size === 'xs'
+          ? 'gap-1 rounded-sm px-1.5 py-0.5 text-[11px] leading-tight'
+          : size === 'sm'
+            ? 'gap-1.5 rounded-md px-2 py-1 text-xs'
+            : 'gap-1.5 rounded-md px-2.5 py-1.5 text-xs',
         className,
       )}
     >
       <PocketsIcon
         tone="dark"
-        className={size === 'sm' ? 'size-3.5' : 'size-4'}
+        className={
+          size === 'xs' ? 'size-3' : size === 'sm' ? 'size-3.5' : 'size-4'
+        }
       />
       <span className="font-mono font-semibold tracking-[-0.02em]">
         Pockets
@@ -123,7 +129,7 @@ export const UpstreamAttributionLink = ({
       )}
     >
       {showIcon && <FaGithub className="size-3.5 shrink-0" />}
-      <span>{label ?? t('Based on Pillage First!')}</span>
+      <span>{label ?? t('Forked from Pillage First!')}</span>
     </a>
   );
 };

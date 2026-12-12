@@ -59,7 +59,7 @@ export const CombatSimulatorDefenderControlsRow = ({
     <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card [&_[data-simulator-unit-table]>div]:rounded-none [&_[data-simulator-unit-table]>div]:border-x-0 [&_[data-simulator-unit-table]>div]:border-b-0">
       <CombatSimulatorParticipantControlsTable>
         <thead>
-          <tr className="bg-blue-400 text-white dark:bg-blue-800/60 dark:text-blue-50">
+          <tr className="bg-blue-400 text-white dark:bg-[#3b6ca8] dark:text-white">
             <th
               className="p-2 text-left font-semibold"
               colSpan={12}

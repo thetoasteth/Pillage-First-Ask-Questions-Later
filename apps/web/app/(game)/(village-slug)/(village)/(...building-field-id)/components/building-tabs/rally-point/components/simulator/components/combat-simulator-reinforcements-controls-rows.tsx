@@ -35,7 +35,7 @@ export const CombatSimulatorReinforcementsControlsRows = () => {
         >
           <CombatSimulatorParticipantControlsTable>
             <thead>
-              <tr className="bg-blue-400 text-white dark:bg-blue-800/60 dark:text-blue-50">
+              <tr className="bg-blue-400 text-white dark:bg-[#3b6ca8] dark:text-white">
                 <th
                   className="p-2 py-1 text-left font-semibold"
                   colSpan={12}

@@ -20,13 +20,13 @@ const getMovementBackground = (category: TroopMovementFilterType): string => {
   switch (category) {
     case 'deploymentOutgoing':
     case 'offensiveMovementOutgoing': {
-      return 'bg-yellow-100 dark:bg-amber-950/75';
+      return 'bg-yellow-100 dark:bg-[#8f6424] dark:text-white';
     }
     case 'offensiveMovementIncoming': {
-      return 'bg-red-100 dark:bg-red-950';
+      return 'bg-red-100 dark:bg-[#a83b36] dark:text-white';
     }
     default: {
-      return 'bg-green-100 dark:bg-green-950';
+      return 'bg-green-100 dark:bg-[#4e7a34] dark:text-white';
     }
   }
 };
@@ -68,7 +68,7 @@ const TileLink = ({ name, tileId, mapSize }: TileLinkProps) => {
   return (
     <Link
       to={`../map?x=${x}&y=${y}`}
-      className="text-link"
+      className="text-link dark:text-white dark:underline dark:decoration-white/70 dark:hover:decoration-white"
     >
       {name} ({x}|{y})
     </Link>

@@ -17,6 +17,7 @@ type BorderIndicatorProps = {
   backgroundVariant?: BorderIndicatorBackgroundVariant;
   isOrbiting?: boolean;
   size?: 'default' | 'compact';
+  forceLightSurface?: boolean;
 } & HTMLProps<HTMLDivElement>;
 
 const borderVariantToClassNameMap: Record<
@@ -40,6 +41,14 @@ const backgroundVariantToClassNameMap: Record<
   white: 'bg-background',
 };
 
+const lightSurfaceBackgroundVariantToClassNameMap: Record<
+  BorderIndicatorBackgroundVariant,
+  string
+> = {
+  orange: 'bg-yellow-400 text-stone-900',
+  white: 'bg-white text-stone-900',
+};
+
 export const BorderIndicator = (
   props: PropsWithChildren<BorderIndicatorProps>,
 ) => {
@@ -48,12 +57,16 @@ export const BorderIndicator = (
     backgroundVariant = 'white',
     isOrbiting = false,
     size = 'default',
+    forceLightSurface = false,
     className,
     children,
     ...rest
   } = props;
 
   const isCompact = size === 'compact';
+  const surfaceClassName = forceLightSurface
+    ? lightSurfaceBackgroundVariantToClassNameMap[backgroundVariant]
+    : backgroundVariantToClassNameMap[backgroundVariant];
 
   return (
     <span
@@ -88,14 +101,15 @@ export const BorderIndicator = (
       )}
       <span
         className={clsx(
-          backgroundVariant
-            ? backgroundVariantToClassNameMap[backgroundVariant]
-            : 'bg-background',
+          surfaceClassName,
           'relative inline-flex items-center justify-center rounded-full tabular-nums',
           isCompact
             ? 'size-4.5 text-[10px] leading-none font-bold'
             : 'size-5 text-xs font-semibold',
-          !isOrbiting && 'outline outline-white/50 dark:outline-transparent',
+          !isOrbiting &&
+            (forceLightSurface
+              ? 'outline outline-white/50'
+              : 'outline outline-white/50 dark:outline-transparent'),
         )}
       >
         {children}

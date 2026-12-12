@@ -53,6 +53,13 @@
 - Load full-resolution transparent PNGs in enlarged building Overview modals and make the Hide/Show badges toggle more subtle
 - Nudge resource and building level badges slightly up and left so they hug each plot tighter
 - Add concise non-truncating browser notifications with building/resource icons and illustrated thumbnails on in-app toasts
+- Add backdrop blur to the enlarged building illustration preview modal
+- Match top navigation exit icon color to the surrounding navigation icons
+- Display the Pillage First! horizontal logo with a compact Pockets Version badge in the top navigation bar
+- Show the full upstream attribution link across all desktop header widths
+- Move desktop upstream attribution link from the header to a subtle centered bottom footer
+- Change upstream attribution wording from Based on to Forked from Pillage First!
+- Trim over-explained visual jargon from POCKETS_README.md for cleaner plain-English copy
 - Add hover tooltips to top resource bar storage countdown timers showing when Warehouse/Granary fills or empties
 - Redesign Hero Adventures status strip, readiness action bar, and container-fitting Past Adventures table
 - Unify rounded container-fitting Table and TabPanel styling across Auctions, Reports, Statistics, Overview, Training, and Player pages
@@ -74,3 +81,15 @@
 - Persist preloaded assets (including full-res illustrations) in Cache Storage and serve illustrations via local blob URLs for instant view switching
 - Convert all 58 regular and full-res building/resource illustrations from PNG to WebP (29 MB -> 4.8 MB) for 6x smaller downloads
 - Move Pocket sync and local play controls into top of Preferences and fix separator and button styling
+- Fix Buildable now filter in Construct new building to hide buildings you lack resources or storage capacity for
+- Add dark-mode White map level badges setting in Preferences and brighten dark-mode Combat Simulator and Troop Movement banners
+- Add Require enough resources sub-toggle alongside Buildable now in Construct new building
+- Soften dark-mode Combat Simulator and Troop Movement banner colors to match the top resource bar palette
+- Match Construct new building artwork sizing, layout, and expandable full-resolution preview modal to placed building Overview cards
+- Remove leftover circular wall marker behind the gatehouse level badge on the Village view
+- Link Academy directly to its Unit research tab from Barracks, Stable, and Workshop training notices
+- Unify active border and panel surface styling across Construction Queue, Training Queue, and Own Troops side drawers
+- Move expanded active border from chevron buttons onto the main icon buttons in Training Queue and Construction Queue
+- Unify dock background, backdrop-blur, shadow clipping, and icon button padding across Stationed Troops, Training Queue, and Construction Queue HUD panels
+- Unify construction queue corner radii with nested panel corners
+- Make scheduled cost card flush with the screen edge like other queue panels

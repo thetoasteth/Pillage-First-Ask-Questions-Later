@@ -46,7 +46,7 @@ import { Icon } from 'app/components/icon';
 import { formatTime } from 'app/utils/time';
 
 const iconClassName =
-  'text-2xl lg:text-3xl bg-card text-muted-foreground px-2 py-2.5 box-content border border-border rounded-sm transition-colors';
+  'text-2xl lg:text-3xl bg-card px-2 py-2.5 box-content border rounded-sm transition-colors';
 
 type DropTargetStatus = 'valid' | 'invalid';
 
@@ -100,12 +100,15 @@ type ConstructionQueueBuildingProps = {
   dropTargetStatus?: DropTargetStatus;
   readiness?: ScheduledBuildingUpgradeReadiness;
   readinessTooltip?: string;
+  // Rendered inside the padded queue panel (fully rounded) rather than flush to the screen edge.
+  isNested?: boolean;
   onCancel: (buildingEvent: BuildingUpgradeQueueEntry) => void;
 };
 
 const ConstructionQueueBuilding = ({
   buildingEvent,
   isDragging = false,
+  isNested = false,
   dragHandlers,
   dropTargetStatus,
   readiness,
@@ -127,7 +130,8 @@ const ConstructionQueueBuilding = ({
   return (
     <div
       className={clsx(
-        'relative flex items-center gap-2 overflow-hidden rounded-r-md border border-l-0 bg-card/95 backdrop-blur-sm px-2.5 py-1.5 shadow-sm transition-[background-color,border-color,color,opacity] non-selectable',
+        'relative flex items-center gap-2 overflow-hidden border bg-card/95 backdrop-blur-md px-2.5 py-1.5 shadow-md transition-[background-color,border-color,color,opacity] non-selectable',
+        isNested ? 'rounded-sm' : 'rounded-r-lg border-l-0',
         isMissingResources
           ? 'border-destructive/50'
           : isCancelledByEarlierUpgrade
@@ -272,7 +276,7 @@ const CompactConstructionQueueBuilding = ({
       className={clsx(
         'relative flex flex-col overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color,opacity] non-selectable',
         isSelected
-          ? 'border-foreground'
+          ? 'border-primary/70'
           : isMissingResources
             ? 'border-destructive/60'
             : isCancelledByEarlierUpgrade
@@ -372,6 +376,7 @@ const ConstructionQueueEventSlot = ({
           dropTargetStatus={dropTargetStatus}
           dragHandlers={dragHandlers}
           isDragging={isDragging}
+          isNested
           onCancel={onCancel}
           readiness={readiness}
           readinessTooltip={readinessTooltip}
@@ -515,7 +520,7 @@ const ConstructionQueueContent = ({
   const visibleSlots = slots.slice(0, 1);
 
   const totalCost = orderedScheduledEvents.length > 0 && (
-    <div className="min-w-0 self-stretch rounded-r-md border border-l-0 border-border bg-card/95 backdrop-blur-sm px-2.5 py-1.5 ml-1 shadow-sm transition-[background-color,border-color,color]">
+    <div className="min-w-0 self-stretch rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-sm px-2.5 py-1.5 shadow-sm transition-[background-color,border-color,color]">
       <ConstructionQueueCost
         label={t('Scheduled cost')}
         resources={totalScheduledConstructionCost}
@@ -525,9 +530,17 @@ const ConstructionQueueContent = ({
 
   const renderSlot = (slot: (typeof slots)[number], showDetails: boolean) => {
     if (slot.type !== 'building') {
+      const isActiveDockSlot = !showDetails && isExtended;
       return (
         <li key={slot.id}>
-          <ImHammer className={iconClassName} />
+          <ImHammer
+            className={clsx(
+              iconClassName,
+              isActiveDockSlot
+                ? 'border-primary/70 text-foreground'
+                : 'border-border text-muted-foreground',
+            )}
+          />
         </li>
       );
     }
@@ -551,7 +564,11 @@ const ConstructionQueueContent = ({
         }}
         readiness={readiness}
         readinessTooltip={getReadinessTooltip(readiness)}
-        selectedEventKey={selectedEventKey}
+        selectedEventKey={
+          !showDetails && isExtended
+            ? getBuildingUpgradeQueueEntryKey(slot.event)
+            : selectedEventKey
+        }
         showDetails={showDetails}
         validDropTargetIds={validDropTargetIds}
       />
@@ -566,7 +583,7 @@ const ConstructionQueueContent = ({
   return (
     <aside
       className={clsx(
-        'fixed bottom-[calc(max(var(--twsa-inset-bottom),2rem)+4.5rem)] left-safe flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-start gap-1 [contain:paint] transition-[bottom,color,left] lg:bottom-14',
+        'fixed bottom-[calc(max(var(--twsa-inset-bottom),2rem)+4.5rem)] left-safe flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-start gap-1 transition-[bottom,color,left] lg:bottom-14',
         isExtended ? 'z-30 lg:z-25' : 'z-30 lg:z-10',
       )}
       ref={containerRef}
@@ -583,7 +600,7 @@ const ConstructionQueueContent = ({
       {isExtended && (
         <>
           {totalCost}
-          <ul className="flex max-w-full flex-col items-stretch gap-1 overflow-visible rounded-r-md border border-l-0 border-border bg-card/90 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
+          <ul className="flex max-w-full flex-col items-stretch gap-1 overflow-visible rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
             {slots.map((slot) => renderSlot(slot, true))}
           </ul>
         </>
@@ -602,7 +619,7 @@ const ConstructionQueueContent = ({
           </span>
         </button>
       ) : (
-        <ul className="flex max-w-full items-center gap-1 overflow-x-auto rounded-r-md border border-l-0 border-border bg-card/90 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
+        <ul className="flex max-w-full items-center gap-1 overflow-x-auto rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
           {visibleSlots.map((slot) => renderSlot(slot, false))}
 
           <li className="shrink-0">
@@ -614,7 +631,7 @@ const ConstructionQueueContent = ({
                   : t('Expand construction queue')
               }
               className={clsx(
-                'inline-flex flex-col items-center gap-0.5 rounded-xs border bg-muted px-0.5 py-1 text-muted-foreground transition-colors',
+                'inline-flex flex-col items-center gap-0.5 rounded-sm border bg-muted px-0.5 py-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
                 atRiskCount > 0 ? 'border-destructive/60' : 'border-border',
               )}
               data-tooltip-content={atRiskTooltip}

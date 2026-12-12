@@ -16,10 +16,12 @@ import {
 } from 'app/(game)/(village-slug)/components/border-indicator';
 import { BuildingUpgradeStatusContext } from 'app/(game)/(village-slug)/providers/building-upgrade-status-provider';
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
+import { CookieContext } from 'app/providers/cookie-context';
 
 type StaticButtonProps = {
   buildingField: BuildingField;
   backgroundVariant: BorderIndicatorBackgroundVariant;
+  forceLightSurface: boolean;
   isOrbiting: boolean;
   isAlwaysVisible: boolean;
   showLevelBadges: boolean;
@@ -29,6 +31,7 @@ type StaticButtonProps = {
 const StaticButton = ({
   buildingField,
   backgroundVariant,
+  forceLightSurface,
   isOrbiting,
   isAlwaysVisible,
   showLevelBadges,
@@ -46,6 +49,7 @@ const StaticButton = ({
     >
       <BorderIndicator
         backgroundVariant={backgroundVariant}
+        forceLightSurface={forceLightSurface}
         isOrbiting={isOrbiting}
         size="compact"
         variant={variant}
@@ -60,6 +64,7 @@ type UpgradeButtonProps = {
   buildingField: BuildingField;
   nextLevel: number;
   backgroundVariant: BorderIndicatorBackgroundVariant;
+  forceLightSurface: boolean;
   isOrbiting: boolean;
   isAlwaysVisible: boolean;
   showLevelBadges: boolean;
@@ -71,6 +76,7 @@ const UpgradeButton = ({
   buildingField,
   nextLevel,
   backgroundVariant,
+  forceLightSurface,
   isOrbiting,
   isAlwaysVisible,
   showLevelBadges,
@@ -89,7 +95,10 @@ const UpgradeButton = ({
   return (
     <button
       className={clsx(
-        'group/upgrade hover:scale-125 active:scale-110 rounded-full non-selectable cursor-pointer transition-[transform,opacity] duration-200 relative z-10 flex items-center justify-center focus:outline-hidden focus:ring-2 focus:ring-black/80 dark:focus:ring-ring',
+        'group/upgrade hover:scale-125 active:scale-110 rounded-full non-selectable cursor-pointer transition-[transform,opacity] duration-200 relative z-10 flex items-center justify-center focus:outline-hidden focus:ring-2',
+        forceLightSurface
+          ? 'focus:ring-black/80'
+          : 'focus:ring-black/80 dark:focus:ring-ring',
         isAlwaysVisible || showLevelBadges
           ? 'pointer-events-auto opacity-100'
           : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100',
@@ -105,6 +114,7 @@ const UpgradeButton = ({
     >
       <BorderIndicator
         backgroundVariant={backgroundVariant}
+        forceLightSurface={forceLightSurface}
         isOrbiting={isOrbiting}
         size="compact"
         variant={variant}
@@ -112,7 +122,14 @@ const UpgradeButton = ({
         <span className="transition-opacity duration-150 group-hover/upgrade:opacity-0">
           {level}
         </span>
-        <MdUpgrade className="pointer-events-none absolute inset-0 m-auto size-3.5 text-emerald-700 dark:text-emerald-300 opacity-0 transition-opacity duration-150 group-hover/upgrade:opacity-100" />
+        <MdUpgrade
+          className={clsx(
+            'pointer-events-none absolute inset-0 m-auto size-3.5 opacity-0 transition-opacity duration-150 group-hover/upgrade:opacity-100',
+            forceLightSurface
+              ? 'text-emerald-700'
+              : 'text-emerald-700 dark:text-emerald-300',
+          )}
+        />
       </BorderIndicator>
     </button>
   );
@@ -133,10 +150,14 @@ export const BuildingUpgradeIndicator = ({
   onUpgrade,
 }: BuildingUpgradeIndicatorProps) => {
   const { showLevelBadges, isWiderThanLg } = use(VillageMapContext);
+  const { uiColorScheme, shouldUseLightLevelBadgesInDarkMode } =
+    use(CookieContext);
   const { variant, canUpgrade } = use(BuildingUpgradeStatusContext);
   const { buildingUpgradeEventCountByFieldId } = use(
     CurrentVillageBuildingQueueContext,
   );
+  const forceLightSurface =
+    uiColorScheme === 'dark' && shouldUseLightLevelBadgesInDarkMode;
   const hasActiveOrScheduledUpgrade = buildingUpgradeEventCountByFieldId.has(
     buildingField.id,
   );
@@ -165,6 +186,7 @@ export const BuildingUpgradeIndicator = ({
       buildingField={buildingField}
       nextLevel={nextLevel}
       backgroundVariant={backgroundVariant}
+      forceLightSurface={forceLightSurface}
       isOrbiting={isActivelyUpgrading}
       isAlwaysVisible={isUpgradingOrQueued}
       showLevelBadges={showLevelBadges}
