@@ -8,6 +8,7 @@ import { GrHelpBook } from 'react-icons/gr';
 import { HiOutlineMenu } from 'react-icons/hi';
 import { IoIosChatbubbles } from 'react-icons/io';
 import { IoCloseOutline, IoCreate } from 'react-icons/io5';
+import { LuBookMarked } from 'react-icons/lu';
 import { PiHandshakeBold } from 'react-icons/pi';
 import { Link, useLocation } from 'react-router';
 import { Text } from 'app/components/text';
@@ -126,6 +127,17 @@ export const MobileNavigation = () => {
                     {t('Resources')}
                   </Text>
                   <ul className="flex flex-col gap-2">
+                    <li>
+                      <Link
+                        className="inline-flex gap-2 items-center"
+                        to="/getting-started"
+                      >
+                        <LuBookMarked className="text-muted-foreground text-lg" />
+                        <Text className="font-medium">
+                          {t('Getting started')}
+                        </Text>
+                      </Link>
+                    </li>
                     <li>
                       <Link
                         className="inline-flex gap-2 items-center"

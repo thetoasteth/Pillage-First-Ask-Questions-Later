@@ -10,6 +10,7 @@ export default [
   // Public routes
   layout('(public)/layout.tsx', [
     index('(public)/(index)/page.tsx'),
+    route('getting-started', '(public)/(getting-started)/page.tsx'),
     route('get-involved', '(public)/(get-involved)/page.tsx'),
     route(
       'frequently-asked-questions',

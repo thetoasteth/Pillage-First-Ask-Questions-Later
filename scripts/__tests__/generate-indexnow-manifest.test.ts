@@ -13,6 +13,14 @@ describe('getPublicPathsForFiles', () => {
     ).toStrictEqual(['/frequently-asked-questions']);
   });
 
+  test('maps getting started page changes to the getting started URL', () => {
+    expect(
+      getPublicPathsForFiles([
+        'apps/web/app/(public)/(getting-started)/page.tsx',
+      ]),
+    ).toStrictEqual(['/getting-started']);
+  });
+
   test('maps changelog changes to latest updates', () => {
     expect(getPublicPathsForFiles(['CHANGELOG.md'])).toStrictEqual([
       '/latest-updates',

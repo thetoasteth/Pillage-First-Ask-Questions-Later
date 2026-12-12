@@ -6,6 +6,7 @@ import { FaChevronDown } from 'react-icons/fa';
 import { GrHelpBook } from 'react-icons/gr';
 import { IoIosChatbubbles } from 'react-icons/io';
 import { IoCreate } from 'react-icons/io5';
+import { LuBookMarked } from 'react-icons/lu';
 import { PiHandshakeBold } from 'react-icons/pi';
 import { Link, type LinkProps, useLocation } from 'react-router';
 import { DiscordButton } from 'app/(public)/components/discord-button';
@@ -151,6 +152,16 @@ const DesktopNavigationContent = () => {
               onMouseEnter={() => setActiveDropdown('resources')}
               onMouseLeave={() => setActiveDropdown(null)}
             >
+              <Link
+                to="/getting-started"
+                className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+              >
+                <DropdownLinkContent
+                  label={t('Getting started')}
+                  description={t('Learn how to play your first world')}
+                  icon={<LuBookMarked />}
+                />
+              </Link>
               <Link
                 to="/frequently-asked-questions"
                 className="flex items-start gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"

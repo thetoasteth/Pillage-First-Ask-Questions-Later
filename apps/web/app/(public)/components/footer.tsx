@@ -87,6 +87,11 @@ export const Footer = () => {
           </Text>
           <ul className="flex flex-col gap-2">
             <li>
+              <Link to="/getting-started">
+                <Text className="font-medium">{t('Getting started')}</Text>
+              </Link>
+            </li>
+            <li>
               <Link to="/frequently-asked-questions">
                 <Text className="font-medium">
                   {t('Frequently asked questions')}

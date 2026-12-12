@@ -12,6 +12,7 @@ const publicPagesToPrerender = [
   '/game-worlds/import',
   '/design-system/icons',
   '/frequently-asked-questions',
+  '/getting-started',
   '/get-involved',
   '/latest-updates',
   '/not-found',
