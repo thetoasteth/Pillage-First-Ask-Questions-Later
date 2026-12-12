@@ -42,6 +42,8 @@ export const AttackOrRaidModal = ({
     formData,
     isConfirmDisabled,
     isConfirmationStepOpen,
+    isSendingTroops,
+    isValidating,
     onConfirm,
     onFormSubmit,
     tribe,
@@ -93,6 +95,7 @@ export const AttackOrRaidModal = ({
             tribe={tribe}
             backLabel={t('Back')}
             isConfirmDisabled={isConfirmDisabled}
+            isPending={isSendingTroops}
             unitTableDetails={unitTableDetails}
             unitTableDetailsLabel={unitTableDetailsLabel}
           />
@@ -113,6 +116,9 @@ export const AttackOrRaidModal = ({
                   isDisabled={!isActionSelectionEnabled}
                 />
               ),
+            }}
+            footer={{
+              isSubmitDisabled: isValidating,
             }}
           />
         )}

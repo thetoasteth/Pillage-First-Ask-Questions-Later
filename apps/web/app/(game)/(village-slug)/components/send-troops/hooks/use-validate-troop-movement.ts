@@ -23,11 +23,12 @@ type ValidateTroopMovementResponse = z.infer<
 export const useValidateTroopMovement = () => {
   const { apiClient } = use(ApiContext);
 
-  const { mutateAsync: validateTroopMovement } = useMutation<
-    ValidateTroopMovementResponse,
-    Error,
-    ValidateTroopMovementArgs
-  >({
+  const { mutateAsync: validateTroopMovement, isPending: isValidating } =
+    useMutation<
+      ValidateTroopMovementResponse,
+      Error,
+      ValidateTroopMovementArgs
+    >({
     mutationFn: async (args) => {
       const { data } = await apiClient.post('/troop-movements/validate', {
         body: {
@@ -45,5 +46,7 @@ export const useValidateTroopMovement = () => {
 
   return {
     validateTroopMovement,
+    isValidating,
+    isPending: isValidating,
   };
 };

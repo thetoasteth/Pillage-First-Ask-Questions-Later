@@ -7,6 +7,7 @@ import {
   type PathValue,
   useForm,
 } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { z } from 'zod';
 import type { TroopMovementEventType } from '@pillage-first/types/models/game-event';
@@ -40,12 +41,13 @@ export const useTroopForm = <T extends FieldValues & BaseTroopFormValues>(
     defaultUnits: providedDefaultUnits = defaultTroopFormUnits,
   } = options;
 
+  const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
   const { mapSize } = useServer();
   const tribe = useTribe();
   const { getDeployableTroops } = useVillageTroops();
   const [searchParams] = useSearchParams();
-  const { validateTroopMovement } = useValidateTroopMovement();
+  const { validateTroopMovement, isValidating } = useValidateTroopMovement();
 
   const deployableTroops = useMemo(() => {
     return getDeployableTroops();
@@ -177,33 +179,43 @@ export const useTroopForm = <T extends FieldValues & BaseTroopFormValues>(
 
     const { troops, targetTileId } = getBaseEventArgs(data);
 
-    const { errors } = await validateTroopMovement({
-      troops,
-      targetTileId,
-      type,
-      originTileId: currentVillage.tileId,
-    });
-
     form.clearErrors('root');
 
-    if (errors.length > 0) {
-      for (const [index, error] of errors.entries()) {
-        form.setError(`root.${index}`, {
-          type: 'manual',
-          message: error,
-        });
+    try {
+      const { errors } = await validateTroopMovement({
+        troops,
+        targetTileId,
+        type,
+        originTileId: currentVillage.tileId,
+      });
+
+      if (errors.length > 0) {
+        for (const [index, error] of errors.entries()) {
+          form.setError(`root.${index}`, {
+            type: 'manual',
+            message: error,
+          });
+        }
+
+        return false;
       }
+
+      return true;
+    } catch {
+      form.setError('root.0', {
+        type: 'manual',
+        message: t('Could not validate troop movement. Please try again.'),
+      });
 
       return false;
     }
-
-    return true;
   };
 
   return {
     form,
     currentVillage,
     getBaseEventArgs,
+    isValidating,
     resetForm,
     validateTroopMovementAsync,
   };

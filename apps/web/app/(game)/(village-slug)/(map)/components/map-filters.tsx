@@ -65,9 +65,12 @@ export const MapFilters = () => {
   const { t } = useTranslation();
   const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
   const { areMobileDetailsVisible } = use(GameLayoutContext);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+  const isExpanded = isHovered || isPinned;
   const containerRef = useClickOutside<HTMLFieldSetElement>(() => {
-    setIsExpanded(false);
+    setIsHovered(false);
+    setIsPinned(false);
   });
   const {
     shouldShowFactionReputation,
@@ -90,7 +93,7 @@ export const MapFilters = () => {
     <div
       className={clsx(
         areMobileDetailsVisible ? 'top-29' : 'top-25',
-        'pointer-events-none fixed lg:top-23 right-safe-or-2 md:right-safe-or-4 flex flex-col items-end gap-2 transition-[right,top] ease-out',
+        'pointer-events-none fixed z-20 lg:top-23 right-safe-or-2 md:right-safe-or-4 flex flex-col items-end gap-2 transition-[right,top] ease-out',
       )}
     >
       <div className="flex items-start justify-end gap-2">
@@ -102,15 +105,15 @@ export const MapFilters = () => {
             aria-label={t('Map filters')}
             onPointerEnter={() => {
               if (canHover) {
-                setIsExpanded(true);
+                setIsHovered(true);
               }
             }}
             onPointerLeave={() => {
               if (canHover) {
-                setIsExpanded(false);
+                setIsHovered(false);
               }
             }}
-            onFocus={() => setIsExpanded(true)}
+            onFocus={() => setIsHovered(true)}
             onBlur={(event) => {
               const nextFocusedElement = event.relatedTarget;
 
@@ -118,7 +121,8 @@ export const MapFilters = () => {
                 !(nextFocusedElement instanceof Node) ||
                 !event.currentTarget.contains(nextFocusedElement)
               ) {
-                setIsExpanded(false);
+                setIsHovered(false);
+                setIsPinned(false);
               }
             }}
           >
@@ -142,6 +146,7 @@ export const MapFilters = () => {
               >
                 <ToggleGroupItem
                   value="shouldShowFactionReputation"
+                  className="not-data-pressed:grayscale"
                   onClick={() =>
                     toggleMapFilter({
                       filterName: 'shouldShowFactionReputation',
@@ -154,7 +159,6 @@ export const MapFilters = () => {
                   data-testid="map-filters-toggle-faction-reputation-button"
                 >
                   <Icon
-                    className="grayscale"
                     type="mapReputationToggle"
                     shouldShowTooltip={false}
                   />
@@ -162,6 +166,7 @@ export const MapFilters = () => {
 
                 <ToggleGroupItem
                   value="shouldShowOasisIcons"
+                  className="not-data-pressed:grayscale"
                   onClick={() =>
                     toggleMapFilter({
                       filterName: 'shouldShowOasisIcons',
@@ -176,7 +181,6 @@ export const MapFilters = () => {
                   data-testid="map-filters-toggle-oasis-button"
                 >
                   <Icon
-                    className="grayscale"
                     type="mapOasisIconsToggle"
                     shouldShowTooltip={false}
                   />
@@ -184,6 +188,7 @@ export const MapFilters = () => {
 
                 <ToggleGroupItem
                   value="shouldShowTroopMovements"
+                  className="not-data-pressed:grayscale"
                   onClick={() =>
                     toggleMapFilter({
                       filterName: 'shouldShowTroopMovements',
@@ -196,7 +201,6 @@ export const MapFilters = () => {
                   data-testid="map-filters-toggle-troop-movements-button"
                 >
                   <Icon
-                    className="grayscale"
                     type="mapTroopMovementsToggle"
                     shouldShowTooltip={false}
                   />
@@ -204,6 +208,7 @@ export const MapFilters = () => {
 
                 <ToggleGroupItem
                   value="shouldShowWheatFields"
+                  className="not-data-pressed:grayscale"
                   onClick={() =>
                     toggleMapFilter({
                       filterName: 'shouldShowWheatFields',
@@ -216,7 +221,6 @@ export const MapFilters = () => {
                   data-testid="map-filters-toggle-wheat-fields-button"
                 >
                   <Icon
-                    className="grayscale"
                     type="mapWheatFieldIconToggle"
                     shouldShowTooltip={false}
                   />
@@ -225,6 +229,7 @@ export const MapFilters = () => {
                 <div className="hidden lg:flex">
                   <ToggleGroupItem
                     value="shouldShowTileTooltips"
+                    className="not-data-pressed:grayscale"
                     onClick={() =>
                       toggleMapFilter({
                         filterName: 'shouldShowTileTooltips',
@@ -237,7 +242,6 @@ export const MapFilters = () => {
                     data-testid="map-filters-toggle-tile-tooltips-button"
                   >
                     <Icon
-                      className="grayscale"
                       type="mapTileTooltipToggle"
                       shouldShowTooltip={false}
                     />
@@ -265,9 +269,7 @@ export const MapFilters = () => {
                 data-tooltip-content={t('Map filters')}
                 data-testid="map-filters-toggle-button"
                 onClick={() => {
-                  if (!canHover) {
-                    setIsExpanded((currentValue) => !currentValue);
-                  }
+                  setIsPinned((currentValue) => !currentValue);
                 }}
               >
                 <Icon

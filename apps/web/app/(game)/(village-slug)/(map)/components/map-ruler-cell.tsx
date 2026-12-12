@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { use } from 'react';
 import type { CellComponentProps, RowComponentProps } from 'react-window';
 import { MapContext } from 'app/(game)/(village-slug)/(map)/providers/map-context';
@@ -33,7 +34,12 @@ const MapRulerCellContents = ({
   return (
     <span
       {...ariaAttributes}
-      className="flex items-center justify-center text-xs font-medium text-black"
+      className={clsx(
+        'flex items-center justify-center bg-background/80 text-foreground backdrop-blur-xs text-[10px] font-medium tabular-nums',
+        layout === 'vertical'
+          ? 'border-r border-border/50'
+          : 'border-t border-border/50',
+      )}
       style={style}
     >
       {cellIndex}

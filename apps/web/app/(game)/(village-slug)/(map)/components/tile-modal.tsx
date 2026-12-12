@@ -1,10 +1,12 @@
 import { clsx } from 'clsx';
-import { Suspense, use, useEffect } from 'react';
+import { Suspense, use, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuCheck, LuCopy, LuLocateFixed } from 'react-icons/lu';
 import { Link } from 'react-router';
 import { PLAYER_ID } from '@pillage-first/game-assets/player';
 import { getSettlerUnitIdByTribe } from '@pillage-first/game-assets/utils/units';
+import type { Coordinates } from '@pillage-first/types/models/coordinates';
 import {
   type MapMarker,
   mapMarkerColorPresets,
@@ -43,6 +45,7 @@ import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { useVillageTroopMovements } from 'app/(game)/(village-slug)/hooks/use-village-troop-movements';
 import { useVillageTroops } from 'app/(game)/(village-slug)/hooks/use-village-troops';
 import { buildOasisSimulatorUrl } from 'app/(game)/(village-slug)/utils/combat-simulator-params';
+import { useGameToast } from 'app/(game)/hooks/use-game-toast';
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
 import { Text } from 'app/components/text';
@@ -68,12 +71,20 @@ type TileModalResourcesProps = {
 };
 
 const TileModalResources = ({ tile }: TileModalResourcesProps) => {
+  const { t } = useTranslation();
   const resources = parseResourcesFromRFC(
     tile.attributes.resourceFieldComposition,
   );
 
   return (
-    <div className="flex gap-2 justify-start text-sm">
+    <div
+      className="flex items-center gap-2 justify-start text-sm"
+      data-tooltip-id="general-tooltip"
+      data-tooltip-content={t(
+        'Resource field layout (woodcutters, clay pits, iron mines, croplands)',
+      )}
+    >
+      <span className="text-xs text-muted-foreground">{t('Fields')}</span>
       <Resources
         iconClassName="size-4"
         resources={resources}
@@ -91,6 +102,8 @@ type TileModalActionsProps = {
   onFoundNewVillage: (tile: OccupiableTile) => void;
   onReinforceVillage: (tile: OccupiedOccupiableTile | OasisTile) => void;
   onSendResources: (tile: OccupiedOccupiableTile) => void;
+  onCenterTile?: (coordinates: Coordinates) => void;
+  onClose?: () => void;
 };
 
 type TileModalMarkerProps = {
@@ -191,13 +204,13 @@ const TileModalMarker = ({
             <ToggleGroupItem
               key={option.icon}
               value={option.icon}
+              className="not-data-pressed:grayscale"
               aria-label={option.label}
               data-tooltip-id="general-tooltip"
               data-tooltip-content={option.label}
             >
               <Icon
                 type={option.icon}
-                className="grayscale"
                 shouldShowTooltip={false}
               />
             </ToggleGroupItem>
@@ -214,8 +227,9 @@ const TileModalMarker = ({
                 color: markerColor,
               })}
               className={clsx(
-                'size-8 rounded-full border border-border outline-none transition-all focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-                color === markerColor && 'ring-2 ring-ring ring-offset-2',
+                'size-8 rounded-full border border-border outline-none transition-all ring-offset-background focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+                color === markerColor &&
+                  'ring-2 ring-ring ring-offset-2 ring-offset-background',
               )}
               key={markerColor}
               onClick={() =>
@@ -284,7 +298,10 @@ const TileModalMarkerDescription = ({
         <Icon
           className="size-4"
           shouldShowTooltip={false}
-          style={{ color: marker.color }}
+          style={{
+            color: marker.color,
+            filter: 'drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55))',
+          }}
           type={marker.icon}
         />
         <span className="text-muted-foreground">{marker.description}</span>
@@ -293,9 +310,20 @@ const TileModalMarkerDescription = ({
   );
 };
 
-const TileModalLocation = ({ tile }: TileModalProps) => {
+type TileModalLocationProps = TileModalProps & {
+  onCenterTile?: (coordinates: Coordinates) => void;
+  onClose?: () => void;
+};
+
+const TileModalLocation = ({
+  tile,
+  onCenterTile,
+  onClose,
+}: TileModalLocationProps) => {
   const { t } = useTranslation();
+  const gameToast = useGameToast();
   const { currentVillage } = useCurrentVillage();
+  const [hasCopied, setHasCopied] = useState(false);
 
   const distance = roundToNDecimalPoints(
     calculateDistanceBetweenPoints(
@@ -304,11 +332,74 @@ const TileModalLocation = ({ tile }: TileModalProps) => {
     ),
   );
   const { x, y } = tile.coordinates;
+  const formattedCoords = `(${x}|${y})`;
+
+  const handleCopyCoords = async () => {
+    try {
+      await navigator.clipboard.writeText(formattedCoords);
+      setHasCopied(true);
+      gameToast(
+        'map-coords-copied',
+        t('Copied {{coords}}', { coords: formattedCoords }),
+        { variant: 'success' },
+      );
+      window.setTimeout(() => setHasCopied(false), 1500);
+    } catch {
+      gameToast('map-coords-copy-failed', t('Could not copy coordinates'), {
+        variant: 'error',
+      });
+    }
+  };
 
   return (
-    <span className="text-xs text-gray-500">
-      ({x}|{y}) - {t('{{count}} fields', { count: distance })}
-    </span>
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {formattedCoords} - {t('{{count}} fields', { count: distance })}
+      </span>
+      <div className="inline-flex items-center gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-6 px-1.5 text-xs"
+          onClick={handleCopyCoords}
+          aria-label={t('Copy coordinates {{coords}}', {
+            coords: formattedCoords,
+          })}
+          data-tooltip-id="general-tooltip"
+          data-tooltip-content={t('Copy {{coords}}', {
+            coords: formattedCoords,
+          })}
+        >
+          {hasCopied ? (
+            <LuCheck className="size-3.5 text-green-600 dark:text-green-400" />
+          ) : (
+            <LuCopy className="size-3.5" />
+          )}
+          <span className="sr-only sm:not-sr-only">{t('Copy')}</span>
+        </Button>
+        {onCenterTile && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 px-1.5 text-xs"
+            onClick={() => {
+              onCenterTile(tile.coordinates);
+              onClose?.();
+            }}
+            aria-label={t('Center map on {{coords}}', {
+              coords: formattedCoords,
+            })}
+            data-tooltip-id="general-tooltip"
+            data-tooltip-content={t('Center on map')}
+          >
+            <LuLocateFixed className="size-3.5" />
+            <span className="sr-only sm:not-sr-only">{t('Center')}</span>
+          </Button>
+        )}
+      </div>
+    </div>
   );
 };
 
@@ -320,36 +411,79 @@ const TileModalPlayerInfo = ({ tile }: TileModalProps) => {
   const { population } = tile.ownerVillage!;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex">
-        {t('Player')} -
-        <Text
-          className="ml-1"
-          variant="link"
-        >
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      <dt className="text-muted-foreground">{t('Player')}</dt>
+      <dd>
+        <Text variant="link">
           <Link to={`../players/${slug}`}>{name}</Link>
         </Text>
-      </div>
+      </dd>
       {faction !== 'player' && (
         <>
-          <span>
-            {t('Faction')} - {t(`FACTIONS.${faction.toUpperCase()}`)}
-          </span>
-          <span>
-            {t('Reputation')} -{' '}
+          <dt className="text-muted-foreground">{t('Faction')}</dt>
+          <dd>{t(`FACTIONS.${faction.toUpperCase()}`)}</dd>
+          <dt className="text-muted-foreground">{t('Reputation')}</dt>
+          <dd>
             {t(
               `REPUTATIONS.${getReputation(faction).reputationLevel.toUpperCase()}`,
             )}
-          </span>
+          </dd>
         </>
       )}
-      <span>
-        {t('Tribe')} - {t(`TRIBES.${tribe.toUpperCase()}`)}
-      </span>
-      <span>
-        {t('Population')} - {population}
-      </span>
-    </div>
+      <dt className="text-muted-foreground">{t('Tribe')}</dt>
+      <dd>{t(`TRIBES.${tribe.toUpperCase()}`)}</dd>
+      <dt className="text-muted-foreground">{t('Population')}</dt>
+      <dd className="tabular-nums">{population}</dd>
+    </dl>
+  );
+};
+
+type ReinforceTileActionProps = {
+  label: string;
+  onReinforce: () => void;
+};
+
+const ReinforceTileAction = ({
+  label,
+  onReinforce,
+}: ReinforceTileActionProps) => {
+  const { t } = useTranslation();
+  const { currentVillage } = useCurrentVillage();
+  const { getDeployableTroops } = useVillageTroops();
+
+  const hasRallyPoint = currentVillage.buildingFields.some(
+    ({ buildingId, level }) => buildingId === 'RALLY_POINT' && level > 0,
+  );
+
+  if (!hasRallyPoint) {
+    return (
+      <Text className="text-muted-foreground">
+        {t(
+          'You need a Rally Point of level 1 or higher before you can send reinforcements',
+        )}
+      </Text>
+    );
+  }
+
+  const hasDeployableTroops = getDeployableTroops().some(
+    ({ amount }) => amount > 0,
+  );
+
+  if (!hasDeployableTroops) {
+    return (
+      <Text className="text-muted-foreground">
+        {t('You have no deployable troops in this village')}
+      </Text>
+    );
+  }
+
+  return (
+    <Button
+      variant="textLink"
+      onClick={onReinforce}
+    >
+      {label}
+    </Button>
   );
 };
 
@@ -363,21 +497,55 @@ type OasisTileModalAnimalsProps = {
   tile: OasisTile;
 };
 
-const OasisTileModalAnimals = ({ tile }: OasisTileModalAnimalsProps) => {
-  const { tileTroops } = useTileTroops(tile.id);
+const OasisTileModalBonuses = ({ tile }: OasisTileModalAnimalsProps) => {
+  const { oasisBonuses } = useOasisBonuses(tile.id);
 
   return (
-    <div className="flex flex-col flex-wrap gap-2">
-      {tileTroops.map(({ unitId, amount }) => (
+    <div className="flex justify-start gap-3 items-center text-sm">
+      {oasisBonuses.map(({ resource, bonus }) => (
         <span
-          key={unitId}
-          className="flex items-center gap-1 text-sm"
+          key={resource}
+          className="flex items-center gap-1"
         >
           <Icon
             className="size-4"
-            type={unitIdToUnitIconMapper(unitId)}
+            type={resource}
           />
-          {amount}
+          <span>{bonus}%</span>
+        </span>
+      ))}
+    </div>
+  );
+};
+
+const OasisTileModalAnimals = ({ tile }: OasisTileModalAnimalsProps) => {
+  const { t } = useTranslation();
+  const { tileTroops } = useTileTroops(tile.id);
+
+  if (tileTroops.length === 0) {
+    return (
+      <Text className="text-sm text-muted-foreground">
+        {t('No animals present')}
+      </Text>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {tileTroops.map(({ unitId, amount }) => (
+        <span
+          key={unitId}
+          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs tabular-nums"
+        >
+          <Icon
+            className="size-4 shrink-0"
+            type={unitIdToUnitIconMapper(unitId)}
+            shouldShowTooltip={false}
+          />
+          <span className="font-medium">{amount}</span>
+          <span className="text-muted-foreground">
+            {t(`UNITS.${unitId}.NAME`)}
+          </span>
         </span>
       ))}
     </div>
@@ -391,7 +559,7 @@ const OasisTileModalAnimalsSkeleton = () => {
         <Skeleton
           // biome-ignore lint/suspicious/noArrayIndexKey: It's a static loading placeholder.
           key={`animal-skeleton-${i}`}
-          className="h-4 w-10 rounded-xs"
+          className="h-6 w-20 rounded-md"
         />
       ))}
     </div>
@@ -430,7 +598,7 @@ const OasisSimulateAction = ({ tile }: OasisTileModalAnimalsProps) => {
 
   if (!rallyPointField) {
     return (
-      <Text className="text-gray-500">
+      <Text className="text-muted-foreground">
         {t(
           'You need a Rally Point of level 1 or higher before you can use the simulator',
         )}
@@ -455,7 +623,6 @@ const OasisTileModal = ({
 }: OasisTileModalProps) => {
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
-  const { oasisBonuses } = useOasisBonuses(tile.id);
 
   const isOccupiable = isOccupiableOasisTile(tile);
   const isOccupied = isOccupiedOasisTile(tile);
@@ -463,9 +630,9 @@ const OasisTileModal = ({
     isOccupiable && (!isOccupied || tile.owner.id !== PLAYER_ID);
 
   return (
-    <DialogHeader>
+    <div className="flex flex-col gap-3">
       <DialogDescription>
-        {!isOccupiable && t('This is an un-occupiable oasis.')}
+        {!isOccupiable && t('This is an un-occupiable wilderness tile.')}
         {isOccupiable && (
           <>
             {isOccupied && (
@@ -479,7 +646,11 @@ const OasisTileModal = ({
                   )}
                 {tile.owner.id !== PLAYER_ID &&
                   t(
-                    'This oasis is occupied by another player. You can raid it, but doing so may trigger retaliations.',
+                    'This oasis is occupied by {{playerName}} ({{villageName}}).',
+                    {
+                      playerName: tile.owner.name,
+                      villageName: tile.ownerVillage.name,
+                    },
                   )}
               </>
             )}
@@ -494,22 +665,11 @@ const OasisTileModal = ({
         )}
       </DialogDescription>
       {isOccupiable && (
-        <div className="flex justify-start gap-2 items-center">
-          {oasisBonuses.map(({ resource, bonus }) => (
-            <span
-              key={resource}
-              className="flex items-center gap-1"
-            >
-              <Icon
-                className="size-4"
-                type={resource}
-              />
-              <span>{bonus}%</span>
-            </span>
-          ))}
-        </div>
+        <Suspense fallback={<Skeleton className="h-5 w-28 rounded-xs" />}>
+          <OasisTileModalBonuses tile={tile} />
+        </Suspense>
       )}
-      {!isOccupied && (
+      {isOccupiable && !isOccupied && (
         <>
           <Suspense fallback={<OasisTileModalAnimalsSkeleton />}>
             <OasisTileModalAnimals tile={tile} />
@@ -520,32 +680,29 @@ const OasisTileModal = ({
           </div>
         </>
       )}
-      {isOccupied && <TileModalPlayerInfo tile={tile} />}
-      {isOccupied && tile.owner.id === PLAYER_ID && (
+      {isOccupiable && isOccupied && <TileModalPlayerInfo tile={tile} />}
+      {isOccupiable && isOccupied && tile.owner.id === PLAYER_ID && (
         <div className="flex flex-col gap-2">
           <Text as="h3">{t('Actions')}</Text>
           {tile.id !== currentVillage.tileId && (
-            <Button
-              variant="textLink"
-              onClick={() => onReinforceVillage(tile)}
-            >
-              {t('Reinforce oasis')}
-            </Button>
+            <Suspense fallback={<Skeleton className="h-6 w-36 rounded-xs" />}>
+              <ReinforceTileAction
+                label={t('Reinforce oasis')}
+                onReinforce={() => onReinforceVillage(tile)}
+              />
+            </Suspense>
           )}
         </div>
       )}
-      {/*{canAttackOrRaid && (*/}
-      {/*  <div className="flex flex-col gap-2">*/}
-      {/*    <Text as="h3">{t('Actions')}</Text>*/}
-      {/*    <Button*/}
-      {/*      variant="textLink"*/}
-      {/*      onClick={() => onAttackOrRaid(tile)}*/}
-      {/*    >*/}
-      {/*      {t('Raid oasis')}*/}
-      {/*    </Button>*/}
-      {/*  </div>*/}
-      {/*)}*/}
-    </DialogHeader>
+      {isOccupiable && isOccupied && tile.owner.id !== PLAYER_ID && (
+        <div className="flex flex-col gap-2">
+          <Text as="h3">{t('Actions')}</Text>
+          <Text className="text-muted-foreground">
+            {t('Attacking and raiding are not available yet.')}
+          </Text>
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -572,7 +729,7 @@ const FoundNewVillageAction = ({
 
   if (hasOngoingVillageFindEventOnThisTile) {
     return (
-      <Text className="text-gray-500">
+      <Text className="text-muted-foreground">
         {t('Settlers are already on route to this location')}
       </Text>
     );
@@ -586,7 +743,7 @@ const FoundNewVillageAction = ({
 
   if (!hasRallyPoint) {
     return (
-      <Text className="text-gray-500">
+      <Text className="text-muted-foreground">
         {t(
           'You need a Rally Point of level 1 or higher before you can found a new village',
         )}
@@ -608,7 +765,7 @@ const FoundNewVillageAction = ({
 
   if (!hasAtLeast3Settlers) {
     return (
-      <Text className="text-gray-500">
+      <Text className="text-muted-foreground">
         {t('You need at least 3 settlers before you can found a new village')}
       </Text>
     );
@@ -635,15 +792,13 @@ const OccupiableTileModal = ({
   const { t } = useTranslation();
 
   return (
-    <>
-      <DialogHeader>
-        <TileModalResources tile={tile} />
-        <DialogDescription>
-          {t(
-            'You can establish a new village on this tile. To settle it, make sure you have 3 settlers and an unused expansion slot from one of your villages.',
-          )}
-        </DialogDescription>
-      </DialogHeader>
+    <div className="flex flex-col gap-3">
+      <TileModalResources tile={tile} />
+      <DialogDescription>
+        {t(
+          'You can establish a new village on this tile. To settle it, make sure you have 3 settlers and an unused expansion slot from one of your villages.',
+        )}
+      </DialogDescription>
       <div className="flex flex-col gap-2">
         <Text as="h3">{t('Actions')}</Text>
         <FoundNewVillageAction
@@ -651,7 +806,7 @@ const OccupiableTileModal = ({
           onFoundNewVillage={onFoundNewVillage}
         />
       </div>
-    </>
+    </div>
   );
 };
 
@@ -677,7 +832,7 @@ const SendResourcesAction = ({
 
   if (marketplaceLevel <= 0) {
     return (
-      <Text className="text-gray-500">
+      <Text className="text-muted-foreground">
         {t(
           'You need a Marketplace of level 1 or higher before you can send resources',
         )}
@@ -687,7 +842,7 @@ const SendResourcesAction = ({
 
   if (availableMerchantAmount <= 0) {
     return (
-      <Text className="text-gray-500">
+      <Text className="text-muted-foreground">
         {t('You need at least 1 free merchant before you can send resources')}
       </Text>
     );
@@ -721,31 +876,21 @@ const OccupiedOccupiableTileModal = ({
   const isNpcVillage = owner.faction !== 'player';
 
   return (
-    <>
-      <DialogHeader>
-        <TileModalResources tile={tile} />
-        <DialogDescription>
-          {isOwnedByPlayer
-            ? t('This is your village.')
-            : t(
-                'This village belongs to another player. You may trade with it or attack it. Beware though, attacking may provoke retaliation!',
-              )}
-        </DialogDescription>
-      </DialogHeader>
+    <div className="flex flex-col gap-3">
+      <TileModalResources tile={tile} />
+      <DialogDescription>
+        {isOwnedByPlayer
+          ? t('This is your village.')
+          : t('This village belongs to {{playerName}}.', {
+              playerName: owner.name,
+            })}
+      </DialogDescription>
       <TileModalPlayerInfo tile={tile} />
       <div className="flex flex-col gap-2">
         <Text as="h3">{t('Actions')}</Text>
-        {/*{!isOwnedByPlayer && (*/}
-        {/*  <Button*/}
-        {/*    variant="textLink"*/}
-        {/*    onClick={() => onAttackOrRaid(tile)}*/}
-        {/*  >*/}
-        {/*    {t('Attack or raid')}*/}
-        {/*  </Button>*/}
-        {/*)}*/}
         {!isOwnedByPlayer && isNpcVillage && (
-          <Text className="text-gray-500">
-            {t('Attacking and raiding is still in development')}
+          <Text className="text-muted-foreground">
+            {t('Attacking and raiding are not available yet.')}
           </Text>
         )}
         {isOwnedByPlayer && (
@@ -756,12 +901,12 @@ const OccupiedOccupiableTileModal = ({
           </Text>
         )}
         {isOwnedByPlayer && tile.id !== currentVillage.tileId && (
-          <Button
-            variant="textLink"
-            onClick={() => onReinforceVillage(tile)}
-          >
-            {t('Reinforce village')}
-          </Button>
+          <Suspense fallback={<Skeleton className="h-6 w-36 rounded-xs" />}>
+            <ReinforceTileAction
+              label={t('Reinforce village')}
+              onReinforce={() => onReinforceVillage(tile)}
+            />
+          </Suspense>
         )}
         {isOwnedByPlayer && tile.id !== currentVillage.tileId && (
           <SendResourcesAction
@@ -770,11 +915,15 @@ const OccupiedOccupiableTileModal = ({
           />
         )}
       </div>
-    </>
+    </div>
   );
 };
 
-const TileModalMovements = ({ tile }: TileModalProps) => {
+type TileModalMovementsProps = TileModalProps & {
+  onClose?: () => void;
+};
+
+const TileModalMovements = ({ tile, onClose }: TileModalMovementsProps) => {
   const { t } = useTranslation();
   const intl = useIntl();
   const { troopMovements: movements } = useTileTroopMovements(tile.id);
@@ -791,7 +940,11 @@ const TileModalMovements = ({ tile }: TileModalProps) => {
   };
 
   if (movements.length === 0) {
-    return <Text>{t('No troop movements involving this tile.')}</Text>;
+    return (
+      <Text className="text-muted-foreground">
+        {t('No troop movements involving this tile.')}
+      </Text>
+    );
   }
 
   return (
@@ -827,10 +980,25 @@ const TileModalMovements = ({ tile }: TileModalProps) => {
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Text className="font-medium">{labels[movement.type]}</Text>
                 <Text className="text-muted-foreground">
-                  {movement.originName} ({movement.originCoordinates.x}|
-                  {movement.originCoordinates.y}){' → '}
-                  {movement.targetName} ({movement.targetCoordinates.x}|
-                  {movement.targetCoordinates.y})
+                  {movement.originName}{' '}
+                  <Link
+                    to={`?x=${movement.originCoordinates.x}&y=${movement.originCoordinates.y}`}
+                    onClick={onClose}
+                    className="text-foreground underline-offset-4 hover:underline"
+                  >
+                    ({movement.originCoordinates.x}|
+                    {movement.originCoordinates.y})
+                  </Link>
+                  {' → '}
+                  {movement.targetName}{' '}
+                  <Link
+                    to={`?x=${movement.targetCoordinates.x}&y=${movement.targetCoordinates.y}`}
+                    onClick={onClose}
+                    className="text-foreground underline-offset-4 hover:underline"
+                  >
+                    ({movement.targetCoordinates.x}|
+                    {movement.targetCoordinates.y})
+                  </Link>
                 </Text>
                 <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 tabular-nums">
                   <span>
@@ -861,39 +1029,51 @@ const TileModalReports = ({ tile }: TileModalProps) => {
   const { t } = useTranslation();
   const { locale } = use(CookieContext);
   const { reports: tileReports } = useTileReports(tile.id);
+  const pagination = usePagination(tileReports, 5);
 
   if (tileReports.length === 0) {
-    return <Text>{t('No reports found yet.')}</Text>;
+    return (
+      <Text className="text-muted-foreground">
+        {t('No reports found yet.')}
+      </Text>
+    );
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-border">
-      {tileReports.map((report) => (
-        <li key={report.id}>
-          <Link
-            className="flex gap-2 py-2 text-sm hover:bg-accent"
-            to={`../reports/${report.id}`}
-          >
-            <Icon
-              className="size-4 shrink-0"
-              type={report.outcome}
-            />
-            <span className="flex min-w-0 flex-col gap-1">
-              <Text variant="link">{getReportSubject(report, t)}</Text>
-              <time
-                className="text-xs text-muted-foreground"
-                dateTime={new Date(report.timestamp).toISOString()}
-              >
-                {new Date(report.timestamp).toLocaleString(locale, {
-                  dateStyle: 'short',
-                  timeStyle: 'short',
-                })}
-              </time>
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-4">
+      <ul className="flex max-h-[min(20rem,50dvh)] flex-col divide-y divide-border overflow-y-auto overscroll-contain">
+        {pagination.currentPageItems.map((report) => (
+          <li key={report.id}>
+            <Link
+              className="flex gap-2 py-2 text-sm hover:bg-accent"
+              to={`../reports/${report.id}`}
+            >
+              <Icon
+                className="size-4 shrink-0"
+                type={report.outcome}
+              />
+              <span className="flex min-w-0 flex-col gap-1">
+                <Text variant="link">{getReportSubject(report, t)}</Text>
+                <time
+                  className="text-xs text-muted-foreground"
+                  dateTime={new Date(report.timestamp).toISOString()}
+                >
+                  {new Date(report.timestamp).toLocaleString(locale, {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  })}
+                </time>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {pagination.pageCount > 1 && (
+        <div className="flex justify-end">
+          <Pagination {...pagination} />
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -906,6 +1086,8 @@ export const TileDialog = ({
   onFoundNewVillage,
   onReinforceVillage,
   onSendResources,
+  onCenterTile,
+  onClose,
 }: TileDialogProps) => {
   const { t } = useTranslation();
   if (!tile || (!isOasisTile(tile) && !isOccupiableTile(tile))) {
@@ -928,9 +1110,13 @@ export const TileDialog = ({
   })();
   return (
     <DialogContent aria-describedby={undefined}>
-      <DialogHeader className="pr-6">
+      <DialogHeader className="pr-8">
         <DialogTitle>{title}</DialogTitle>
-        <TileModalLocation tile={tile} />
+        <TileModalLocation
+          tile={tile}
+          onCenterTile={onCenterTile}
+          onClose={onClose}
+        />
       </DialogHeader>
       <Tabs
         key={tile.id}
@@ -987,7 +1173,10 @@ export const TileDialog = ({
           className="border-0 p-0 pt-2"
         >
           <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-            <TileModalMovements tile={tile} />
+            <TileModalMovements
+              tile={tile}
+              onClose={onClose}
+            />
           </Suspense>
         </TabPanel>
         {hasReports && (

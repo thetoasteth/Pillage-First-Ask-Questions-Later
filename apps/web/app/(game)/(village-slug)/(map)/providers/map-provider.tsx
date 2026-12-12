@@ -6,32 +6,81 @@ import { MapContext } from './map-context';
 
 const MAX_MAGNIFICATION = 5;
 const MIN_MAGNIFICATION = 2;
+const DEFAULT_MAGNIFICATION = 4;
+const MAGNIFICATION_STORAGE_KEY = 'pf:map-magnification';
+
+const readStoredMagnification = (): number => {
+  if (typeof window === 'undefined') {
+    return DEFAULT_MAGNIFICATION;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(MAGNIFICATION_STORAGE_KEY);
+    if (!raw) {
+      return DEFAULT_MAGNIFICATION;
+    }
+
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) {
+      return DEFAULT_MAGNIFICATION;
+    }
+
+    return Math.min(MAX_MAGNIFICATION, Math.max(MIN_MAGNIFICATION, parsed));
+  } catch {
+    return DEFAULT_MAGNIFICATION;
+  }
+};
+
+const persistMagnification = (nextMagnification: number) => {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(
+      MAGNIFICATION_STORAGE_KEY,
+      String(nextMagnification),
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors.
+  }
+};
 
 export const MapProvider = ({ children }: PropsWithChildren) => {
   const { mapSize } = useServer();
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
 
-  const [magnification, setMagnification] = useState<number>(4);
+  const [magnification, setMagnification] = useState<number>(
+    readStoredMagnification,
+  );
 
   const { gridSize } = calculateGridLayout(mapSize);
   const tileBaseSize = isWiderThanLg ? 20 : 15;
   const tileSize = tileBaseSize * magnification;
 
   const increaseMagnification = useCallback(() => {
-    if (magnification === MAX_MAGNIFICATION) {
-      return;
-    }
+    setMagnification((prevState) => {
+      if (prevState >= MAX_MAGNIFICATION) {
+        return prevState;
+      }
 
-    setMagnification((prevState) => prevState + 1);
-  }, [magnification]);
+      const nextState = prevState + 1;
+      persistMagnification(nextState);
+      return nextState;
+    });
+  }, []);
 
   const decreaseMagnification = useCallback(() => {
-    if (magnification === MIN_MAGNIFICATION) {
-      return;
-    }
+    setMagnification((prevState) => {
+      if (prevState <= MIN_MAGNIFICATION) {
+        return prevState;
+      }
 
-    setMagnification((prevState) => prevState - 1);
-  }, [magnification]);
+      const nextState = prevState - 1;
+      persistMagnification(nextState);
+      return nextState;
+    });
+  }, []);
 
   const value = useMemo(
     () => ({

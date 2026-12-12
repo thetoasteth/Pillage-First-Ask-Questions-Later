@@ -2,12 +2,21 @@ import {
   createContext,
   type PropsWithChildren,
   type ReactNode,
+  Suspense,
   use,
   useMemo,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getUnitDefinition } from '@pillage-first/game-assets/utils/units';
 import type { Tribe } from '@pillage-first/types/models/tribe';
+import { formatNumber } from '@pillage-first/utils/format';
 import { calculateTravelDuration } from '@pillage-first/utils/game/troop-movement-duration';
+import {
+  isOasisTile,
+  isOccupiableOasisTile,
+  isOccupiedOasisTile,
+  isOccupiedOccupiableTile,
+} from '@pillage-first/utils/guards/map';
 import {
   calculateDistanceBetweenTiles,
   tileIdToCoordinates,
@@ -15,6 +24,7 @@ import {
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useEffects } from 'app/(game)/(village-slug)/hooks/use-effects';
 import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
+import { useMap } from 'app/(game)/(village-slug)/hooks/use-map';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import {
   UnitTable,
@@ -22,6 +32,7 @@ import {
   UnitTableRow,
   UnitTableUnitIcons,
 } from 'app/(game)/components/unit-table';
+import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
 import {
@@ -47,6 +58,7 @@ type TroopConfirmationContextState = {
   tribe: Tribe;
   backLabel?: string;
   isConfirmDisabled?: boolean;
+  isPending?: boolean;
   unitTableDetails?: ReactNode;
   unitTableDetailsLabel?: ReactNode;
 };
@@ -67,6 +79,7 @@ type TroopMovementConfirmationModalProps = {
   hideMovementDetails?: boolean;
   details?: ReactNode;
   isConfirmDisabled?: boolean;
+  isPending?: boolean;
   unitTableDetails?: ReactNode;
   unitTableDetailsLabel?: ReactNode;
 };
@@ -79,6 +92,7 @@ type TroopConfirmationContentProps = PropsWithChildren<{
   tribe: Tribe;
   backLabel?: string;
   isConfirmDisabled?: boolean;
+  isPending?: boolean;
   unitTableDetails?: ReactNode;
   unitTableDetailsLabel?: ReactNode;
 }>;
@@ -94,6 +108,7 @@ type TroopMovementConfirmationContentProps = {
   hideMovementDetails?: boolean;
   details?: ReactNode;
   isConfirmDisabled?: boolean;
+  isPending?: boolean;
   unitTableDetails?: ReactNode;
   unitTableDetailsLabel?: ReactNode;
 };
@@ -106,6 +121,7 @@ export const TroopConfirmationContent = ({
   tribe,
   backLabel,
   isConfirmDisabled,
+  isPending,
   unitTableDetails,
   unitTableDetailsLabel,
   children,
@@ -119,6 +135,7 @@ export const TroopConfirmationContent = ({
       tribe,
       backLabel,
       isConfirmDisabled,
+      isPending,
       unitTableDetails,
       unitTableDetailsLabel,
     }),
@@ -126,6 +143,7 @@ export const TroopConfirmationContent = ({
       backLabel,
       formData,
       isConfirmDisabled,
+      isPending,
       onBack,
       onConfirm,
       title,
@@ -179,7 +197,7 @@ export const TroopConfirmationUnitTable = () => {
 
 export const TroopConfirmationFooter = () => {
   const { t } = useTranslation();
-  const { onBack, onConfirm, backLabel, isConfirmDisabled } = use(
+  const { onBack, onConfirm, backLabel, isConfirmDisabled, isPending } = use(
     TroopConfirmationContext,
   );
 
@@ -188,17 +206,40 @@ export const TroopConfirmationFooter = () => {
       <Button
         variant="outline"
         onClick={onBack}
+        disabled={isPending}
       >
         {backLabel ?? t('Cancel')}
       </Button>
       <Button
         onClick={onConfirm}
-        disabled={isConfirmDisabled}
+        disabled={isConfirmDisabled || isPending}
       >
-        {t('Confirm')}
+        {isPending ? t('Sending...') : t('Confirm')}
       </Button>
     </DialogFooter>
   );
+};
+
+const TargetTileName = ({ tileId }: { tileId: number }) => {
+  const { t } = useTranslation();
+  const { map } = useMap();
+  const tile = map[tileId - 1];
+
+  if (!tile) {
+    return null;
+  }
+
+  const label = isOasisTile(tile)
+    ? !isOccupiableOasisTile(tile)
+      ? t('Wilderness')
+      : isOccupiedOasisTile(tile)
+        ? t('Occupied oasis')
+        : t('Unoccupied oasis')
+    : isOccupiedOccupiableTile(tile)
+      ? tile.ownerVillage.name
+      : t('Abandoned valley');
+
+  return <>{label} </>;
 };
 
 type TroopConfirmationMovementDetailsProps = {
@@ -254,6 +295,16 @@ const TroopConfirmationMovementDetails = ({
     );
   }, [formData.target.tileId, mapSize, resolvedOriginTileId]);
 
+  const totalCarryCapacity = useMemo(() => {
+    let total = 0;
+
+    for (const unit of selectedTroops) {
+      total += unit.selected * getUnitDefinition(unit.unitId).unitCarryCapacity;
+    }
+
+    return total;
+  }, [selectedTroops]);
+
   const targetCoordinates = useMemo(() => {
     if (formData.target.x !== undefined && formData.target.y !== undefined) {
       return {
@@ -266,26 +317,40 @@ const TroopConfirmationMovementDetails = ({
   }, [formData.target.tileId, formData.target.x, formData.target.y, mapSize]);
 
   return (
-    <div className="space-y-2 dark:border-border">
-      <div className="flex justify-between">
+    <div className="space-y-2 tabular-nums">
+      <div className="flex justify-between gap-2">
         <Text className="text-muted-foreground">{t('Target')}:</Text>
-        <Text className="font-medium">
+        <Text className="font-medium text-right">
+          <Suspense fallback={null}>
+            <TargetTileName tileId={formData.target.tileId} />
+          </Suspense>
           ({targetCoordinates.x}|{targetCoordinates.y})
         </Text>
       </div>
-      <div className="flex justify-between">
+      <div className="flex justify-between gap-2">
         <Text className="text-muted-foreground">{t('Distance')}:</Text>
         <Text className="font-medium">
-          {distance.toFixed(1)} {t('tiles')}
+          {t('{{count}} fields', { count: Number(distance.toFixed(1)) })}
         </Text>
       </div>
-      <div className="flex justify-between">
+      <div className="flex justify-between gap-2">
         <Text className="text-muted-foreground">{t('Travel duration')}:</Text>
         <Text className="font-medium">{formatTime(travelDuration)}</Text>
       </div>
-      <div className="flex justify-between">
+      <div className="flex justify-between gap-2">
         <Text className="text-muted-foreground">{t('Arrival time')}:</Text>
         <ArrivalTime travelDuration={travelDuration} />
+      </div>
+      <div className="flex justify-between gap-2">
+        <Text className="text-muted-foreground">{t('Carry capacity')}:</Text>
+        <Text className="inline-flex items-center gap-1 font-medium">
+          <Icon
+            type="unitCarryCapacity"
+            className="size-4 shrink-0"
+            shouldShowTooltip={false}
+          />
+          {formatNumber(totalCarryCapacity)}
+        </Text>
       </div>
     </div>
   );
@@ -302,6 +367,7 @@ export const TroopMovementConfirmationContent = ({
   hideMovementDetails = false,
   details,
   isConfirmDisabled,
+  isPending,
   unitTableDetails,
   unitTableDetailsLabel,
 }: TroopMovementConfirmationContentProps) => {
@@ -314,6 +380,7 @@ export const TroopMovementConfirmationContent = ({
       tribe={tribe}
       backLabel={backLabel}
       isConfirmDisabled={isConfirmDisabled}
+      isPending={isPending}
       unitTableDetails={unitTableDetails}
       unitTableDetailsLabel={unitTableDetailsLabel}
     >

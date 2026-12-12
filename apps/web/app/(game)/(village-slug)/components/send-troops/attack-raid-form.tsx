@@ -44,12 +44,12 @@ const AttackRaidActionSelector = () => {
       control={control}
       name="action"
       render={({ field }) => (
-        <FormItem className="space-y-2 border-l border-border pl-4">
+        <FormItem className="space-y-2 sm:border-l border-border sm:pl-4">
           <FormLabel>{t('Action')}</FormLabel>
           <FormControl>
             <RadioGroup
               onValueChange={field.onChange}
-              defaultValue={field.value}
+              value={field.value}
               className="flex flex-col gap-2"
             >
               <FormItem className="flex items-center flex-row gap-x-2 gap-y-0">
@@ -86,6 +86,8 @@ export const AttackRaidForm = () => {
     form,
     formData,
     isConfirmationStepOpen,
+    isSendingTroops,
+    isValidating,
     onConfirm,
     onFormSubmit,
   } = useTroopMovementForm({
@@ -120,7 +122,14 @@ export const AttackRaidForm = () => {
             extraContent: <AttackRaidActionSelector />,
           }}
           footer={{
-            content: <Button type="submit">{t('Confirm')}</Button>,
+            content: (
+              <Button
+                type="submit"
+                disabled={isValidating}
+              >
+                {t('Confirm')}
+              </Button>
+            ),
           }}
         />
         {formData ? (
@@ -130,6 +139,7 @@ export const AttackRaidForm = () => {
             onConfirm={onConfirm}
             formData={formData}
             tribe={tribe}
+            isPending={isSendingTroops}
             title={
               formData.action === 'attack_normal'
                 ? t('Attack: Normal')

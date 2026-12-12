@@ -63,6 +63,8 @@ export const UnitSelectionActions = ({
         variant="outline"
         size="icon"
         aria-label={selectLabel}
+        data-tooltip-id="general-tooltip"
+        data-tooltip-content={selectLabel}
         onClick={() => updateSelection(true)}
       >
         <LuListChecks className="size-4" />
@@ -73,6 +75,8 @@ export const UnitSelectionActions = ({
           variant="outline"
           size="icon"
           aria-label={t('Deselect all')}
+          data-tooltip-id="general-tooltip"
+          data-tooltip-content={t('Deselect all')}
           onClick={() => updateSelection(false)}
         >
           <LuListX className="size-4" />

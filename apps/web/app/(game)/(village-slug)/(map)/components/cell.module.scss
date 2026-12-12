@@ -38,43 +38,26 @@
 
 @each $skinVariantSelector, $imagesPath in $skinVariantPaths {
   :global(html.skin-variant-#{$skinVariantSelector}) {
-    $base: '#{$imagesPath}/map/villages';
+    $villagesBase: '#{$imagesPath}/map/villages';
 
-    .occupied-tile {
-      @each $tribe in $tribes {
-        &-#{$tribe} {
-          @each $villageSize in "sm", "md", "lg" {
-            &-#{$villageSize} {
-              background-image: url('#{$base}/#{$tribe}/#{$villageSize}.avif?v=#{$graphics-version}');
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-// Unoccupied occupiable tiles
-@each $skinVariantSelector, $imagesPath in $skinVariantPaths {
-  :global(html.skin-variant-#{$skinVariantSelector}) {
     .occupied-tile {
       @each $tribe in $tribes {
         @if $tribe != 'nature' {
-          @each $size in ('sm', 'md', 'lg') {
-            &-#{$tribe}-#{$size} {
-              background-image: url('#{$imagesPath}/map/villages/#{$tribe}/#{$size}.avif?v=#{$graphics-version}');
+          @each $villageSize in "sm", "md", "lg" {
+            &-#{$tribe}-#{$villageSize} {
+              background-image: url('#{$villagesBase}/#{$tribe}/#{$villageSize}.avif?v=#{$graphics-version}');
             }
           }
         }
       }
     }
 
-    $base: '#{$imagesPath}/map/unoccupied-tiles';
+    $unoccupiedBase: '#{$imagesPath}/map/unoccupied-tiles';
 
     .unoccupied-tile {
       @each $resourceComposition in $resourceCompositions {
         &-#{$resourceComposition} {
-          background-image: url('#{$base}/#{$resourceComposition}.avif?v=#{$graphics-version}');
+          background-image: url('#{$unoccupiedBase}/#{$resourceComposition}.avif?v=#{$graphics-version}');
         }
       }
     }
@@ -229,6 +212,7 @@ $variants-by-resource-and-group: (
   left: var(--left);
   bottom: var(--bottom);
   transform: scale(var(--scale));
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
 
   &-magnification {
     &-2 {
@@ -264,6 +248,12 @@ $variants-by-resource-and-group: (
   transform: scale(var(--scale));
 
   &-magnification {
+    &-2 {
+      --top: -0.40rem;
+      --left: -0.40rem;
+      --scale: 0.50;
+    }
+
     &-3 {
       --top: -0.25rem;
       --left: -0.25rem;

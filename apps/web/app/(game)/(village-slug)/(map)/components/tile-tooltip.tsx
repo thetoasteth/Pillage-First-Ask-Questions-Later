@@ -118,18 +118,47 @@ type TileTooltipAnimalsProps = {
 const TileTooltipAnimals = ({ tile }: TileTooltipAnimalsProps) => {
   const { tileTroops } = useTileTroops(tile.id);
 
+  if (tileTroops.length === 0) {
+    return null;
+  }
+
   return (
-    <>
+    <div className="flex flex-wrap gap-2">
       {tileTroops.map(({ unitId, amount }) => (
         <span
           key={unitId}
-          className="flex gap-1"
+          className="flex items-center gap-1"
         >
-          <Icon type={unitIdToUnitIconMapper(unitId)} />
+          <Icon
+            type={unitIdToUnitIconMapper(unitId)}
+            shouldShowTooltip={false}
+          />
           {amount}
         </span>
       ))}
-    </>
+    </div>
+  );
+};
+
+const OasisTileTooltipBonuses = ({ tile }: TileTooltipAnimalsProps) => {
+  const { oasisBonuses } = useOasisBonuses(tile.id);
+
+  return (
+    <div className="flex gap-2">
+      {oasisBonuses.map(({ resource, bonus }) => (
+        <span
+          key={resource}
+          className="flex items-center gap-1"
+        >
+          <Icon
+            className="size-4"
+            type={resource}
+            shouldShowTooltip={false}
+          />
+          {bonus}%
+        </span>
+      ))}
+    </div>
   );
 };
 
@@ -158,7 +187,6 @@ type OasisTileTooltipProps = {
 
 const OasisTileTooltip = ({ tile }: OasisTileTooltipProps) => {
   const { t } = useTranslation();
-  const { oasisBonuses } = useOasisBonuses(tile.id);
 
   const isOccupiable = isOccupiableOasisTile(tile);
   const isOccupied = isOccupiedOasisTile(tile);
@@ -173,22 +201,9 @@ const OasisTileTooltip = ({ tile }: OasisTileTooltipProps) => {
     <>
       <span className="font-semibold">{title}</span>
       <TileTooltipLocation tile={tile} />
-      <div className="flex gap-2">
-        {oasisBonuses.map(({ resource, bonus }) => (
-          <span
-            key={resource}
-            className="flex gap-1"
-          >
-            <Icon
-              className="size-4"
-              type={resource}
-            />
-            {bonus}%
-          </span>
-        ))}
-      </div>
-      {isOccupied && <TileTooltipPlayerInfo tile={tile} />}
-      {!isOccupied && <TileTooltipAnimals tile={tile} />}
+      {isOccupiable && <OasisTileTooltipBonuses tile={tile} />}
+      {isOccupiable && isOccupied && <TileTooltipPlayerInfo tile={tile} />}
+      {isOccupiable && !isOccupied && <TileTooltipAnimals tile={tile} />}
     </>
   );
 };

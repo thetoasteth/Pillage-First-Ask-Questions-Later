@@ -20,12 +20,12 @@ export const ReinforcementRelocationActionSelector = ({
     <FormField
       name="action"
       render={({ field }) => (
-        <FormItem className="space-y-2 border-l dark:border-border pl-4">
+        <FormItem className="space-y-2 sm:border-l border-border sm:pl-4">
           <FormLabel>{t('Action')}</FormLabel>
           <FormControl>
             <RadioGroup
               onValueChange={field.onChange}
-              defaultValue={field.value}
+              value={field.value}
               className="flex flex-col space-y-2"
             >
               <FormItem className="flex items-center space-x-4 space-y-0">

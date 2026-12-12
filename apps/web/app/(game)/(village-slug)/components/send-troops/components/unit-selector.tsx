@@ -1,7 +1,9 @@
 import { clsx } from 'clsx';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import type { Unit } from '@pillage-first/types/models/unit';
+import { formatNumber } from '@pillage-first/utils/format';
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
 import { FormControl, FormField, FormItem } from 'app/components/ui/form';
@@ -28,6 +30,8 @@ export const UnitSelector = ({
   maxUnits = EMPTY_MAX_UNITS,
   maxTotalUnits,
 }: UnitSelectorProps) => {
+  const { t } = useTranslation();
+  const idPrefix = useId();
   const { control, setValue } = useFormContext<{
     units: {
       unitId: Unit['id'];
@@ -74,15 +78,23 @@ export const UnitSelector = ({
         ? available
         : maxTotalUnits - totalSelectedAmount + (unit?.selected ?? 0);
     const maxAmount = maxAmountByUnitId.get(unitId) ?? available;
-    setValue(
-      `units.${index}.selected`,
-      Math.max(0, Math.min(available, maxAmount, maxTotalAmount)),
+    const maxSelectable = Math.max(
+      0,
+      Math.min(available, maxAmount, maxTotalAmount),
     );
+    const nextValue =
+      (unit?.selected ?? 0) === maxSelectable && maxSelectable > 0
+        ? 0
+        : maxSelectable;
+    setValue(`units.${index}.selected`, nextValue, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-4 gap-2 md:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 md:gap-4">
         {displayGroups.map((group) => {
           const categoryUnits = groupedUnits[group] ?? [];
 
@@ -111,6 +123,8 @@ export const UnitSelector = ({
                     unit.selected <= 0;
                   const isDisabled =
                     isTierDisabled || !isAvailable || isPartyFull;
+                  const unitName = t(`UNITS.${unit.unitId}.NAME`);
+                  const inputId = `${idPrefix}-unit-${unit.unitId}`;
 
                   return (
                     <div
@@ -122,23 +136,28 @@ export const UnitSelector = ({
                     >
                       <div className="flex justify-between w-full gap-2">
                         <label
-                          htmlFor={`unit-${unit.unitId}`}
-                          className="cursor-pointer"
+                          htmlFor={inputId}
+                          className="cursor-pointer inline-flex items-center"
                         >
                           <Icon
                             type={unitIdToUnitIconMapper(unit.unitId)}
                             className="size-5"
                           />
+                          <span className="sr-only">{unitName}</span>
                         </label>
                         <button
                           type="button"
                           disabled={isDisabled}
+                          aria-label={t('Select {{unitName}} ({{amount}})', {
+                            unitName,
+                            amount: formatNumber(unit.available),
+                          })}
                           className={clsx(
-                            'text-sm font-medium',
+                            'text-sm font-medium tabular-nums',
                             !isDisabled && 'cursor-pointer hover:underline',
                             !isDisabled && isAvailable
                               ? 'text-green-600 dark:text-green-400'
-                              : 'text-gray-400 dark:text-gray-500',
+                              : 'text-muted-foreground',
                           )}
                           onClick={() => {
                             handleMaxClick(
@@ -148,7 +167,7 @@ export const UnitSelector = ({
                             );
                           }}
                         >
-                          ({unit.available})
+                          ({formatNumber(unit.available)})
                         </button>
                       </div>
 
@@ -162,25 +181,37 @@ export const UnitSelector = ({
                                 {...field}
                                 value={field.value === 0 ? '' : field.value}
                                 placeholder="0"
-                                id={`unit-${unit.unitId}`}
+                                id={inputId}
+                                aria-label={unitName}
                                 type="number"
+                                inputMode="numeric"
                                 min={0}
                                 max={maxSelectableAmount}
                                 disabled={isDisabled}
-                                className="px-1 text-left w-full bg-emerald-50/50 dark:bg-emerald-950/20"
-                                onChange={(event) =>
+                                className="px-2 text-left w-full tabular-nums"
+                                onChange={(event) => {
+                                  if (event.target.value === '') {
+                                    field.onChange(0);
+                                    return;
+                                  }
+
+                                  const parsed = event.target.valueAsNumber;
+
+                                  if (Number.isNaN(parsed)) {
+                                    field.onChange(0);
+                                    return;
+                                  }
+
                                   field.onChange(
-                                    event.target.value === ''
-                                      ? 0
-                                      : Math.max(
-                                          0,
-                                          Math.min(
-                                            event.target.valueAsNumber,
-                                            maxSelectableAmount,
-                                          ),
-                                        ),
-                                  )
-                                }
+                                    Math.max(
+                                      0,
+                                      Math.min(
+                                        Math.trunc(parsed),
+                                        maxSelectableAmount,
+                                      ),
+                                    ),
+                                  );
+                                }}
                               />
                             </FormControl>
                           </FormItem>

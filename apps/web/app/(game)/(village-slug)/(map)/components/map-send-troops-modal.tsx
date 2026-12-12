@@ -1,18 +1,21 @@
 import { useTranslation } from 'react-i18next';
 import type { Tile } from '@pillage-first/types/models/tile';
 import type { Tribe } from '@pillage-first/types/models/tribe';
+import { tileIdToCoordinates } from '@pillage-first/utils/map';
 import { AttackOrRaidModal } from 'app/(game)/(village-slug)/(map)/components/attack-or-raid-modal';
 import { TroopMovementConfirmationContent } from 'app/(game)/(village-slug)/components/send-troops/components/confirmation-modal';
 import { ReinforcementRelocationActionSelector } from 'app/(game)/(village-slug)/components/send-troops/components/reinforcement-relocation-action-selector';
 import { SendTroopsModalContent } from 'app/(game)/(village-slug)/components/send-troops/components/send-troops-modal';
 import { useFoundNewVillageTroopForm } from 'app/(game)/(village-slug)/components/send-troops/hooks/use-found-new-village-troop-form';
 import { useReinforcementRelocationTroopForm } from 'app/(game)/(village-slug)/components/send-troops/hooks/use-reinforcement-relocation-troop-form';
+import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import { Dialog, DialogContent } from 'app/components/ui/dialog';
 
 type MapSendTroopsTarget = {
   tileId: Tile['id'];
   tribe?: Tribe;
   isUnoccupiedOasis?: boolean;
+  isOasis?: boolean;
 };
 
 export type MapSendTroopsAction = {
@@ -47,6 +50,8 @@ const FoundNewVillageModal = ({
     form,
     formData,
     isConfirmationStepOpen,
+    isSendingTroops,
+    isValidating,
     maxUnits,
     onConfirm,
     onFormSubmit,
@@ -67,6 +72,7 @@ const FoundNewVillageModal = ({
             title={t('Found a new village')}
             tribe={tribe}
             backLabel={t('Back')}
+            isPending={isSendingTroops}
           />
         ) : (
           <SendTroopsModalContent
@@ -82,6 +88,9 @@ const FoundNewVillageModal = ({
               selector: 'coordinates',
               isDisabled: true,
             }}
+            footer={{
+              isSubmitDisabled: isValidating,
+            }}
           />
         )}
       </DialogContent>
@@ -91,6 +100,7 @@ const FoundNewVillageModal = ({
 
 type ReinforceVillageModalProps = {
   isOpen: boolean;
+  isOasisTarget?: boolean;
   isRelocationEnabled?: boolean;
   onClose: () => void;
   targetTileId: Tile['id'];
@@ -98,16 +108,20 @@ type ReinforceVillageModalProps = {
 
 const ReinforceVillageModal = ({
   isOpen,
+  isOasisTarget = false,
   isRelocationEnabled = true,
   onClose,
   targetTileId,
 }: ReinforceVillageModalProps) => {
   const { t } = useTranslation();
+  const { mapSize } = useServer();
   const {
     closeConfirmationStep,
     form,
     formData,
     isConfirmationStepOpen,
+    isSendingTroops,
+    isValidating,
     onConfirm,
     onFormSubmit,
     tribe,
@@ -117,6 +131,7 @@ const ReinforceVillageModal = ({
     onSuccess: onClose,
   });
 
+  const targetCoordinates = tileIdToCoordinates(targetTileId, mapSize);
   const confirmationTitle =
     formData?.action === 'reinforcement' ? t('Reinforcement') : t('Relocation');
 
@@ -134,6 +149,7 @@ const ReinforceVillageModal = ({
             title={confirmationTitle}
             tribe={tribe}
             backLabel={t('Back')}
+            isPending={isSendingTroops}
           />
         ) : (
           <SendTroopsModalContent
@@ -145,14 +161,39 @@ const ReinforceVillageModal = ({
                 : t('Reinforcement')
             }
             form={form}
-            target={{
-              selector: 'playerVillage',
-              isDisabled: true,
-              extraContent: (
-                <ReinforcementRelocationActionSelector
-                  isRelocationEnabled={isRelocationEnabled}
-                />
-              ),
+            target={
+              isOasisTarget
+                ? {
+                    selector: null,
+                    extraContent: (
+                      <>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-muted-foreground">
+                            {t('Target')}
+                          </span>
+                          <span className="inline-flex h-8 items-center rounded-md border border-border bg-muted/50 px-2.5 text-sm font-medium tabular-nums">
+                            {t('Occupied oasis')} ({targetCoordinates.x}|
+                            {targetCoordinates.y})
+                          </span>
+                        </div>
+                        <ReinforcementRelocationActionSelector
+                          isRelocationEnabled={isRelocationEnabled}
+                        />
+                      </>
+                    ),
+                  }
+                : {
+                    selector: 'playerVillage',
+                    isDisabled: true,
+                    extraContent: (
+                      <ReinforcementRelocationActionSelector
+                        isRelocationEnabled={isRelocationEnabled}
+                      />
+                    ),
+                  }
+            }
+            footer={{
+              isSubmitDisabled: isValidating,
             }}
           />
         )}
@@ -170,7 +211,7 @@ export const MapSendTroopsModal = ({
     return null;
   }
 
-  const key = `${action.mode}-${action.target.tileId}-${action.offensiveAction ?? 'attack'}-${action.isOffensiveActionSelectionEnabled ?? true}-${action.isRelocationEnabled ?? true}-${action.target.tribe ?? 'unknown'}-${action.target.isUnoccupiedOasis ?? false}`;
+  const key = `${action.mode}-${action.target.tileId}-${action.offensiveAction ?? 'attack'}-${action.isOffensiveActionSelectionEnabled ?? true}-${action.isRelocationEnabled ?? true}-${action.target.tribe ?? 'unknown'}-${action.target.isUnoccupiedOasis ?? false}-${action.target.isOasis ?? false}`;
 
   if (action.mode === 'found-new-village') {
     return (
@@ -200,6 +241,7 @@ export const MapSendTroopsModal = ({
     <ReinforceVillageModal
       key={key}
       isOpen={isOpen}
+      isOasisTarget={action.target.isOasis ?? !action.isRelocationEnabled}
       isRelocationEnabled={action.isRelocationEnabled}
       onClose={onClose}
       targetTileId={action.target.tileId}

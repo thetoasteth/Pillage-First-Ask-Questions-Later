@@ -31,6 +31,8 @@ export const OasisOccupationForm = () => {
     form,
     formData,
     isConfirmationStepOpen,
+    isSendingTroops,
+    isValidating,
     onConfirm,
     onFormSubmit,
   } = useTroopMovementForm({
@@ -60,7 +62,14 @@ export const OasisOccupationForm = () => {
             selector: 'coordinates',
           }}
           footer={{
-            content: <Button type="submit">{t('Confirm')}</Button>,
+            content: (
+              <Button
+                type="submit"
+                disabled={isValidating}
+              >
+                {t('Confirm')}
+              </Button>
+            ),
           }}
         />
         {formData ? (
@@ -69,6 +78,7 @@ export const OasisOccupationForm = () => {
             onClose={closeConfirmationStep}
             onConfirm={onConfirm}
             formData={formData}
+            isPending={isSendingTroops}
             title={t('Occupy oasis')}
             tribe={tribe}
             backLabel={t('Back')}

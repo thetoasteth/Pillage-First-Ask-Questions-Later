@@ -1,9 +1,11 @@
 import type { FieldValues, SubmitHandler } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
 import {
   type SendTroopsEventType,
   useVillageTroops,
 } from 'app/(game)/(village-slug)/hooks/use-village-troops';
+import { useGameToast } from 'app/(game)/hooks/use-game-toast';
 import { useDialog } from 'app/hooks/use-dialog';
 import type { BaseTroopFormValues } from '../utils/schema';
 import { type TroopFormOptions, useTroopForm } from './use-troop-form';
@@ -36,9 +38,16 @@ export const useTroopMovementForm = <
   canConfirm,
   onSuccess,
 }: UseTroopMovementFormOptions<T>) => {
-  const { sendTroops } = useVillageTroops();
-  const { form, getBaseEventArgs, resetForm, validateTroopMovementAsync } =
-    useTroopForm(schema, formOptions);
+  const { t } = useTranslation();
+  const gameToast = useGameToast();
+  const { sendTroops, isSendingTroops } = useVillageTroops();
+  const {
+    form,
+    getBaseEventArgs,
+    isValidating,
+    resetForm,
+    validateTroopMovementAsync,
+  } = useTroopForm(schema, formOptions);
 
   const {
     isOpen: isConfirmationStepOpen,
@@ -48,6 +57,10 @@ export const useTroopMovementForm = <
   } = useDialog<T>();
 
   const onFormSubmit: SubmitHandler<T> = async (data) => {
+    if (isValidating) {
+      return;
+    }
+
     const isValid = await validateTroopMovementAsync(
       data,
       getMovementValidationType(data),
@@ -59,7 +72,7 @@ export const useTroopMovementForm = <
   };
 
   const onConfirm = form.handleSubmit((latestFormData) => {
-    if (!formData) {
+    if (!formData || isSendingTroops) {
       return;
     }
 
@@ -74,9 +87,19 @@ export const useTroopMovementForm = <
       },
       {
         onSuccess: () => {
+          gameToast('troops-sent', t('Troops sent'), {
+            variant: 'success',
+          });
           resetForm();
           closeConfirmationStep();
           onSuccess?.();
+        },
+        onError: () => {
+          gameToast(
+            'troops-send-failed',
+            t('Could not send troops. Please try again.'),
+            { variant: 'error' },
+          );
         },
       },
     );
@@ -86,6 +109,9 @@ export const useTroopMovementForm = <
     form,
     formData,
     isConfirmationStepOpen,
+    isPending: isValidating || isSendingTroops,
+    isSendingTroops,
+    isValidating,
     onConfirm,
     onFormSubmit,
     closeConfirmationStep,
