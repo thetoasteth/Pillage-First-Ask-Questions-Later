@@ -49,6 +49,7 @@ import { DeveloperToolsButton } from 'app/(game)/(village-slug)/components/devel
 import { PreferencesUpdater } from 'app/(game)/(village-slug)/components/preferences-updater';
 import { ResourceCounter } from 'app/(game)/(village-slug)/components/resource-counter';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
+import { TrainingQueue } from 'app/(game)/(village-slug)/components/training-queue';
 import { TroopList } from 'app/(game)/(village-slug)/components/troop-list';
 import { TroopMovements } from 'app/(game)/(village-slug)/components/troop-movements';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
@@ -109,7 +110,7 @@ const Counter = ({ counter }: CounterProps) => {
   }
 
   return (
-    <span className="absolute size-5 lg:size-6 text-sm font-medium bg-background z-10 -top-2 lg:top-0 -right-2 lg:-right-3 rounded-full border lg:border-2 border-border shadow-md inline-flex justify-center items-center">
+    <span className="absolute size-5 lg:size-5.5 text-2xs lg:text-xs font-semibold tabular-nums bg-primary text-primary-foreground z-10 -top-1.5 lg:-top-0.5 -right-1.5 lg:-right-2 rounded-full ring-2 ring-card shadow-sm inline-flex justify-center items-center">
       {counter > 99 ? '99' : counter}
     </span>
   );
@@ -148,17 +149,16 @@ const NavigationSideItem = ({
         data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
         data-tooltip-class-name="hidden lg:flex"
         className={clsx(
-          'bg-linear-to-t from-[#f2f2f2] to-[#ffffff] dark:from-muted/40 dark:to-muted/60',
-          'flex items-center justify-center shadow-md rounded-md px-3 py-2 border border-[#f1f1f1] dark:border-border relative',
-          'transition-[background-color,border-color,transform] active:scale-95 active:shadow-inner',
-          'lg:size-12 lg:p-0 lg:rounded-full lg:shadow lg:border-0 lg:from-[#a3a3a3] lg:to-[#c8c8c8]',
-          'lg:hover:from-[#9a9a9a] lg:hover:to-[#bfbfbf]',
-          'lg:dark:from-[#404040] lg:dark:to-[#303030] lg:dark:hover:from-[#4a4a4a] lg:dark:hover:to-[#3a3a3a]',
+          'bg-card hover:bg-accent text-foreground',
+          'flex items-center justify-center shadow-sm hover:shadow-md rounded-lg px-3 py-2 border border-border relative',
+          'transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+          'lg:size-11 lg:p-0 lg:rounded-full lg:border-border/90 lg:bg-linear-to-b lg:from-card lg:to-muted/60',
+          'lg:hover:from-card lg:hover:to-accent',
           className,
         )}
         {...rest}
       >
-        <span className="lg:size-10 lg:bg-background lg:rounded-full flex items-center justify-center">
+        <span className="lg:size-9 lg:bg-card lg:rounded-full lg:border lg:border-border/50 flex items-center justify-center">
           {children}
         </span>
       </span>
@@ -174,12 +174,12 @@ const DesktopPopulation = () => {
   const { population } = computedWheatProductionEffect;
 
   return (
-    <div className="flex gap-2 justify-center items-center rounded-sm border border-[#f1f1f1] dark:border-border p-1 my-1">
+    <div className="flex gap-2 justify-center items-center rounded-md border border-border bg-muted/50 px-2.5 py-1 my-1">
       <Icon
         type="population"
         className="min-w-4"
       />
-      <span className="text-foreground text-sm">
+      <span className="text-foreground text-sm font-medium tabular-nums">
         {formatNumber(population)}
       </span>
     </div>
@@ -198,8 +198,8 @@ const VillageOverviewDesktopItem = () => {
       data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
       tabIndex={0}
       className={clsx(
-        'flex items-center justify-center shadow-md rounded-md p-1.5 border border-[#f1f1f1] dark:border-border relative',
-        'transition-[background-color,border-color,transform] active:scale-95 active:shadow-inner',
+        'flex items-center justify-center shadow-xs hover:shadow-sm rounded-md p-1.5 border border-border bg-card hover:bg-accent relative',
+        'transition-[background-color,border-color,box-shadow,transform] active:scale-95',
       )}
     >
       <span className="rounded-md flex items-center justify-center">
@@ -217,14 +217,14 @@ const MobileCulturePointsProgress = () => {
   return (
     <span
       title={t('Culture points progress')}
-      className="inline-flex items-center justify-between gap-0.5 bg-background dark:bg-muted px-0.5 absolute bottom-0 left-8 h-4 min-w-9 rounded-full border border-[#f1f1f1] dark:border-border shadow-md"
+      className="inline-flex items-center justify-between gap-0.5 bg-card px-1 absolute bottom-0 left-8 h-4 min-w-9 rounded-full border border-border shadow-sm"
     >
       <span
         aria-hidden="true"
         className="absolute inset-0 bg-muted rounded-full overflow-hidden"
       >
         <span
-          className="absolute inset-0 bg-blue-500 origin-left transition-transform"
+          className="absolute inset-0 bg-sky-600 origin-left transition-transform"
           style={{ transform: `scaleX(${progress / 100})` }}
         />
       </span>
@@ -233,7 +233,7 @@ const MobileCulturePointsProgress = () => {
         className="relative size-3 shrink-0"
         shouldShowTooltip={false}
       />
-      <span className="relative text-2xs text-white text-shadow-lg tabular-nums">
+      <span className="relative text-2xs font-medium text-white text-shadow-lg tabular-nums">
         {percentage}%
       </span>
     </span>
@@ -247,14 +247,14 @@ const DesktopCulturePointsProgress = () => {
   return (
     <span
       title={t('Culture points progress')}
-      className="inline-flex items-center justify-center gap-2 rounded-sm border border-[#f1f1f1] dark:border-border p-1 my-1"
+      className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-muted/50 px-2.5 py-1 my-1"
     >
       <Icon
         type="culturePoints"
         className="size-4 shrink-0"
         shouldShowTooltip={false}
       />
-      <span className="text-foreground text-sm tabular-nums">
+      <span className="text-foreground text-sm font-medium tabular-nums">
         {Math.floor(progress)}%
       </span>
     </span>
@@ -273,18 +273,18 @@ const VillageOverviewMobileItem = () => {
     <Link
       to="overview"
       tabIndex={0}
-      className="flex items-center justify-center shadow-md rounded-full p-2.5 border border-[#f1f1f1] dark:border-border relative bg-linear-to-t from-[#f2f2f2] to-[#ffffff] dark:from-muted/40 dark:to-muted/60 transition-[background-color,border-color,transform] active:scale-95"
+      className="flex items-center justify-center shadow-sm hover:shadow-md rounded-full p-2.5 border border-border relative bg-card hover:bg-accent transition-[background-color,border-color,box-shadow,transform] active:scale-95"
       aria-label={t('Village overview')}
     >
       <span className="flex items-center justify-center">
         <PiListChecks className="text-2xl" />
       </span>
-      <span className="inline-flex items-center justify-between bg-background dark:bg-muted px-0.5 absolute top-0 left-8 h-4 w-9 rounded-full border border-[#f1f1f1] dark:border-border shadow-md">
+      <span className="inline-flex items-center justify-between bg-card px-1 absolute top-0 left-8 h-4 min-w-9 rounded-full border border-border shadow-sm">
         <Icon
           type="population"
           className="size-3"
         />
-        <span className="text-foreground text-2xs">
+        <span className="text-foreground text-2xs font-medium tabular-nums">
           {formatNumber(population)}
         </span>
       </span>
@@ -315,7 +315,7 @@ const HeroNavigationItem = () => {
     <Link
       to="hero"
       tabIndex={0}
-      className="flex items-center justify-center shadow-md rounded-full p-2.5 border border-[#f1f1f1] dark:border-border relative bg-linear-to-t from-[#f2f2f2] to-[#ffffff] dark:from-muted/40 dark:to-muted/60 transition-[background-color,border-color,transform] active:scale-95"
+      className="flex items-center justify-center shadow-sm hover:shadow-md rounded-full p-2.5 border border-border relative bg-card hover:bg-accent transition-[background-color,border-color,box-shadow,transform] active:scale-95"
       aria-label={t('Hero')}
     >
       <span className="lg:size-10 flex items-center justify-center">
@@ -323,53 +323,53 @@ const HeroNavigationItem = () => {
         {!isHeroAlive && <FaSkull className="text-2xl" />}
       </span>
       {isLevelUpAvailable && (
-        <span className="absolute text-center size-4 bg-background dark:bg-muted top-0 -right-1.5 rounded-full border border-[#f1f1f1] dark:border-border shadow-md">
-          <HiStar className="text-yellow-300 text-sm" />
+        <span className="absolute text-center size-4 bg-card top-0 -right-1.5 rounded-full border border-border shadow-sm">
+          <HiStar className="text-amber-400 text-sm" />
         </span>
       )}
-      <span className="absolute size-4 bg-background dark:bg-muted bottom-0 -right-1.5 rounded-full border border-[#f1f1f1] dark:border-border shadow-md inline-flex justify-center items-center">
+      <span className="absolute size-4 bg-card bottom-0 -right-1.5 rounded-full border border-border shadow-sm inline-flex justify-center items-center">
         {isHeroAlive && (
           <>
             {hero.status.type === 'stationed' && (
-              <FaHome className="text-gray-500 text-xs" />
+              <FaHome className="text-muted-foreground text-xs" />
             )}
             {hero.status.type === 'reinforcing' && (
-              <TbShield className="text-gray-500 text-xs" />
+              <TbShield className="text-muted-foreground text-xs" />
             )}
             {(hero.status.type === 'travel' ||
               hero.status.type === 'adventure') && (
-              <TbShoe className="text-gray-500 text-xs" />
+              <TbShoe className="text-muted-foreground text-xs" />
             )}
           </>
         )}
-        {!isHeroAlive && <TbGrave2 className="text-gray-500 text-xs" />}
+        {!isHeroAlive && <TbGrave2 className="text-muted-foreground text-xs" />}
       </span>
-      <span className="inline-flex items-center justify-center absolute top-0 right-8 h-4 w-9 rounded-full border border-[#f1f1f1] dark:border-border shadow-md">
+      <span className="inline-flex items-center justify-center absolute top-0 right-8 h-4 w-9 rounded-full border border-border shadow-sm">
         <span className="relative inline-flex size-full bg-muted rounded-full overflow-hidden">
           <span
             className={clsx(
               'absolute top-0 left-0 w-full h-full origin-left transition-transform',
               health === 100 ? 'rounded-full' : 'rounded-l-full',
               health > 50
-                ? 'bg-green-500'
+                ? 'bg-emerald-600'
                 : health > 20
-                  ? 'bg-orange-500'
-                  : 'bg-red-500',
+                  ? 'bg-amber-500'
+                  : 'bg-red-600',
             )}
             style={{
               transform: `scaleX(${health / 100})`,
             }}
           />
         </span>
-        <span className="absolute absolute-centering text-2xs text-white text-shadow-lg">
+        <span className="absolute absolute-centering text-2xs font-medium tabular-nums text-white text-shadow-lg">
           {health}%
         </span>
       </span>
-      <span className="inline-flex items-center justify-center absolute bottom-0 right-8 h-4 w-9 rounded-full border border-[#f1f1f1] dark:border-border shadow-md">
+      <span className="inline-flex items-center justify-center absolute bottom-0 right-8 h-4 w-9 rounded-full border border-border shadow-sm">
         <span className="relative inline-flex size-full bg-muted rounded-full overflow-hidden">
           <span
             className={clsx(
-              'absolute top-0 left-0 w-full h-full bg-blue-500 origin-left transition-transform',
+              'absolute top-0 left-0 w-full h-full bg-sky-600 origin-left transition-transform',
               percentToNextLevel === 100 ? 'rounded-full' : 'rounded-l-full',
             )}
             style={{
@@ -377,7 +377,7 @@ const HeroNavigationItem = () => {
             }}
           />
         </span>
-        <span className="absolute absolute-centering text-2xs text-white text-shadow-lg">
+        <span className="absolute absolute-centering text-2xs font-medium tabular-nums text-white text-shadow-lg">
           {percentToNextLevel}%
         </span>
       </span>
@@ -396,10 +396,10 @@ const DesktopTopRowItem = ({
       data-tooltip-class-name="hidden lg:flex"
       type="button"
       className="
-        px-3 py-0.5 border-2 border-white rounded-sm bg-linear-to-t bg-card
+        px-2.5 py-1 border border-border/80 rounded-md bg-card/90 text-foreground shadow-2xs
         flex items-center justify-center
-        transition-[background-color,border-color,transform] active:scale-95 active:shadow-inner
-        lg:hover:bg-gray-50 dark:border-border dark:lg:hover:bg-muted
+        transition-[background-color,border-color,box-shadow,transform] active:scale-95
+        lg:hover:bg-accent lg:hover:border-border
       "
       {...rest}
     >
@@ -422,17 +422,17 @@ const NavigationMainItem = ({ children, ...rest }: NavigationMainItemProps) => {
       className={({ isActive }) =>
         clsx(
           isActive
-            ? 'before:from-[#7da100] before:to-[#c7e94f] lg:hover:before:from-[#728f00] lg:hover:before:to-[#b8dc45] after:from-[#5d7a00] after:to-[#8fb020] lg:hover:after:from-[#4a6100] lg:hover:after:to-[#738e1a]'
-            : 'before:from-[#b8b2a9] before:to-[#f1f0ee] lg:hover:before:from-[#aba5a0] lg:hover:before:to-[#e8e7e5] after:from-[#2a2a2a] after:to-[#404040] lg:hover:after:from-[#222222] lg:hover:after:to-[#333333]',
-          'relative isolate overflow-hidden size-14 lg:size-18 rounded-full flex items-center justify-center shadow-lg lg:shadow-none',
+            ? 'before:from-[#5a8216] before:to-[#a5d13d] lg:hover:before:from-[#4f7312] lg:hover:before:to-[#97c433] after:from-[#4a6d10] after:to-[#8cbe29] lg:hover:after:from-[#42620e] lg:hover:after:to-[#7fb022] shadow-md'
+            : 'before:from-[#c7c0b3] before:to-[#ebe6dd] lg:hover:before:from-[#b9b1a2] lg:hover:before:to-[#e2dbd0] after:from-[#2c2824] after:to-[#45403a] lg:hover:after:from-[#36312c] lg:hover:after:to-[#524c45] shadow-sm',
+          'relative isolate overflow-hidden size-14 lg:size-18 rounded-full flex items-center justify-center',
           'before:absolute before:inset-0 before:bg-linear-to-t before:transition-opacity before:content-[""]',
           'after:absolute after:inset-0 after:bg-linear-to-t after:opacity-0 after:transition-opacity after:content-[""]',
-          'dark:before:opacity-0 dark:after:opacity-100 transition-transform transform-gpu active:scale-95',
+          'dark:before:opacity-0 dark:after:opacity-100 transition-transform transform-gpu lg:hover:scale-[1.03] active:scale-95',
         )
       }
       {...rest}
     >
-      <span className="relative z-10 size-12 lg:size-15 bg-background rounded-full flex items-center justify-center">
+      <span className="relative z-10 size-12 lg:size-15 bg-card rounded-full flex items-center justify-center shadow-inner">
         {children}
       </span>
     </NavLink>
@@ -669,10 +669,10 @@ const TopNavigation = ({
   const { preferences } = usePreferences();
 
   return (
-    <header className="flex flex-col w-full px-safe-or-2 pb-1 lg:px-safe lg:py-0 relative bg-linear-to-r from-gray-200 via-white to-gray-200 dark:from-muted/60 dark:via-card dark:to-muted/60">
+    <header className="flex flex-col w-full px-safe-or-2 pb-1.5 lg:px-safe lg:py-0 relative bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
       {isWiderThanLg && (
-        <div className="flex-col hidden lg:flex shadow-sm bg-card">
-          <div className="hidden lg:flex w-full bg-muted py-1">
+        <div className="flex-col hidden lg:flex bg-card">
+          <div className="hidden lg:flex w-full bg-muted/65 border-b border-border/70 py-1.5">
             <nav className="hidden lg:flex justify-between container mx-auto px-2">
               <ul className="flex gap-1">
                 <li>
@@ -706,14 +706,13 @@ const TopNavigation = ({
                 </li>
                 <li>
                   <Link
-                    className="bg-[#7289da]"
                     target="_blank"
                     to="https://discord.com/invite/Ep7NKVXUZA"
                   >
                     <DesktopTopRowItem>
                       <span className="inline-flex gap-2 items-center">
-                        <FaDiscord className="text-xl text-[#7289da]" />
-                        <span className="text-sm font-semibold hidden xl:inline-flex text-[#7289da]">
+                        <FaDiscord className="text-xl text-[#5865F2]" />
+                        <span className="text-sm font-semibold hidden xl:inline-flex text-[#5865F2]">
                           Discord
                         </span>
                       </span>
@@ -826,7 +825,7 @@ const TopNavigation = ({
           <HeroNavigationItem />
         </div>
       )}
-      <div className="flex relative rounded-md lg:rounded-t-none px-2 lg:absolute top-full lg:-bottom-16 left-1/2 -translate-x-1/2 bg-card max-w-xl w-full lg:z-5 shadow-lg dark:shadow-none">
+      <div className="flex relative rounded-lg lg:rounded-t-none lg:rounded-b-xl px-3 py-1 lg:absolute top-full lg:-bottom-17 left-1/2 -translate-x-1/2 bg-card/95 backdrop-blur-md border border-border lg:border-t-0 max-w-xl w-full lg:z-5 shadow-md">
         <ResourceCounters />
       </div>
     </header>
@@ -936,7 +935,7 @@ const MobileBottomNavigation = ({
   // we just have a transparent container and some very hacky gradient to make it look like it works.
   // There's also massive Tailwind brain rot on display here. :S
   return (
-    <header className="isolate lg:hidden fixed bottom-0 left-0 z-20 w-full px-safe pb-safe-or-8 [contain:paint] transition-[bottom] before:pointer-events-none before:absolute before:inset-0 before:bg-[linear-gradient(0deg,rgba(255,255,255,1)_0%,rgba(232,232,232,1)_83%,rgba(255,255,255,1)_83.1%,rgba(255,255,255,1)_84%,rgba(255,255,255,0)_84.1%,rgba(255,255,255,0)_100%)] before:transition-opacity after:pointer-events-none after:absolute after:inset-0 after:bg-[linear-gradient(0deg,var(--background)_0%,var(--card)_83%,var(--background)_83.1%,var(--background)_84%,transparent_84.1%,transparent_100%)] after:opacity-0 after:transition-opacity dark:before:opacity-0 dark:after:opacity-100">
+    <header className="isolate lg:hidden fixed bottom-0 left-0 z-20 w-full px-safe pb-safe-or-8 [contain:paint] transition-[bottom] before:pointer-events-none before:absolute before:inset-0 before:bg-[linear-gradient(0deg,var(--card)_0%,var(--background)_83%,var(--border)_83.1%,var(--border)_84%,transparent_84.1%,transparent_100%)]">
       <nav
         ref={container}
         className="relative z-10 flex flex-col w-full overflow-x-scroll scrollbar-hidden"
@@ -1070,6 +1069,7 @@ const GameLayout = memo<Route.ComponentProps>(
                     onDeveloperToolsToggle={toggleDeveloperTools}
                   />
                   <TroopMovements />
+                  <TrainingQueue />
                   <Suspense fallback={<PageFallback />}>
                     <Outlet />
                     <GameStartupContentReady />
