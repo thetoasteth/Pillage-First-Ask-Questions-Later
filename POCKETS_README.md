@@ -1,6 +1,6 @@
 # Pillage First! (Ask Questions Later) — Pockets Edition
 
-This branch (`pockets-integration`) packages [**Pillage First! (Ask Questions Later)**](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later) as a self-hosted [**Pockets**](https://github.com/runpockets/pockets) app with server-side `/data` persistence, hand-painted village & valley artwork, and quality-of-life HUD improvements — while keeping upstream's `README.md`, core game mechanics, and SQLite save schema untouched for clean upstream collaboration.
+This branch (`pockets-integration`) packages [**Pillage First! (Ask Questions Later)**](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later) as a self-hosted [**Pockets**](https://github.com/runpockets/pockets) app with server-side `/data` persistence, hand-painted village & valley artwork, and quality-of-life HUD improvements — while keeping upstream's `README.md` content (below the top Pockets banner), core game mechanics, and SQLite save schema intact for clean upstream collaboration.
 
 > For upstream project info, motivation, and community links, see the original [README.md](./README.md).  
 > For detailed UX and gameplay feature notes, see [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md).
@@ -105,4 +105,4 @@ This branch is intentionally structured to stay easy to rebase/merge with [jurer
 
 - **No custom SQLite schema migrations** — world `.sqlite` files remain 100% compatible with upstream exports/imports.
 - **No balance or core-mechanics forks** — combat, economy, hero systems, and unfinished upstream features (such as Hero Inventory) are left for upstream so work stays additive rather than competing.
-- **Original `README.md` preserved** — Pocket-specific documentation lives here in `POCKETS_README.md`, `POCKETS.md`, `POCKETS_CHANGES.md`, and `docs/UI_GAMEPLAY_IMPROVEMENTS.md`.
+- **Original `README.md` content preserved** — upstream's README stays intact below a short top Pockets banner, while full Pocket documentation lives in `POCKETS_README.md`, `POCKETS.md`, `POCKETS_CHANGES.md`, and `docs/UI_GAMEPLAY_IMPROVEMENTS.md`.

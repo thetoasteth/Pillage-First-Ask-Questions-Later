@@ -21,4 +21,4 @@ minor animation polish).
 Also keep `POCKETS_README.md` updated whenever relevant changes are made
 (meaningful gameplay or UX improvements, new artwork/visual additions, runtime
 or configuration changes, or server persistence/reliability updates), while
-leaving upstream `README.md` untouched.
+keeping upstream `README.md` content intact below the top Pockets callout banner.
