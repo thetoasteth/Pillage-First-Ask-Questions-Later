@@ -69,3 +69,4 @@
 - Compress text assets and API responses with Brotli/gzip for faster remote loads
 - Add hybrid local browser play with 2-minute background sync and checkout leases to Pocket
 - Skip blocking server existence middleware on in-game navigations and prefetch routes/tabs for instant switching
+- Add upfront "Downloading assets locally" startup preloader screen with progress bar for instant remote play

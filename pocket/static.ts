@@ -1,5 +1,5 @@
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import {
@@ -179,6 +179,135 @@ const resolveSafePath = (
   }
 
   return absolutePath;
+};
+
+export type AssetManifestEntry = {
+  path: string;
+  size: number;
+};
+
+export type AssetManifest = {
+  buildId: string;
+  files: AssetManifestEntry[];
+  totalBytes: number;
+};
+
+const preloadAssetExtensions = new Set([
+  '.avif',
+  '.css',
+  '.jpeg',
+  '.jpg',
+  '.js',
+  '.mjs',
+  '.png',
+  '.svg',
+  '.wasm',
+  '.webp',
+  '.woff',
+  '.woff2',
+]);
+
+const collectPreloadFiles = async (
+  rootDir: string,
+  relDir: string,
+  recursive: boolean,
+  out: AssetManifestEntry[],
+): Promise<void> => {
+  const fullDir = relDir ? join(rootDir, relDir) : rootDir;
+  let entries;
+  try {
+    entries = await readdir(fullDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) {
+      continue;
+    }
+    const relPath = relDir ? `${relDir}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      if (recursive) {
+        await collectPreloadFiles(rootDir, relPath, true, out);
+      }
+      continue;
+    }
+    if (!entry.isFile()) {
+      continue;
+    }
+
+    const ext = extname(entry.name).toLowerCase();
+    if (!preloadAssetExtensions.has(ext)) {
+      continue;
+    }
+    if (entry.name.startsWith('sqlite3-worker1-')) {
+      continue;
+    }
+
+    try {
+      const info = await stat(join(rootDir, relPath));
+      if (info.isFile()) {
+        out.push({ path: `/${relPath}`, size: info.size });
+      }
+    } catch {
+      // Ignore vanished files.
+    }
+  }
+};
+
+/**
+ * Builds a manifest of all gameplay static assets (code chunks, CSS, WASM,
+ * graphic-packs, icon sprite, and top-level illustrations) so remote browsers
+ * can preload them upfront before entering the game.
+ */
+export const buildAssetManifest = async (
+  clientDir: string,
+): Promise<AssetManifest> => {
+  const resolvedClientDir = resolve(clientDir);
+  const files: AssetManifestEntry[] = [];
+
+  await collectPreloadFiles(resolvedClientDir, 'assets', true, files);
+  // Top-level gameplay illustrations only (skip illustrations/full/ zoom modals).
+  await collectPreloadFiles(resolvedClientDir, 'illustrations', false, files);
+  await collectPreloadFiles(resolvedClientDir, 'graphic-packs', true, files);
+
+  // Include root-level icon sprite & logo SVGs (exclude sw.js / workbox-*).
+  try {
+    const rootEntries = await readdir(resolvedClientDir, {
+      withFileTypes: true,
+    });
+    for (const entry of rootEntries) {
+      if (!entry.isFile()) {
+        continue;
+      }
+      if (
+        entry.name.startsWith('react-icons-sprite-') &&
+        entry.name.endsWith('.svg')
+      ) {
+        const info = await stat(join(resolvedClientDir, entry.name));
+        files.push({ path: `/${entry.name}`, size: info.size });
+      }
+    }
+  } catch {
+    // Ignore missing root dir.
+  }
+
+  files.sort((a, b) => a.path.localeCompare(b.path));
+  const totalBytes = files.reduce((sum, item) => sum + item.size, 0);
+
+  let buildId = `${files.length}:${totalBytes}`;
+  try {
+    const buildJson = JSON.parse(
+      readFileSync(join(resolvedClientDir, 'build.json'), 'utf8'),
+    ) as { buildId?: string };
+    if (typeof buildJson.buildId === 'string' && buildJson.buildId.length > 0) {
+      buildId = buildJson.buildId;
+    }
+  } catch {
+    // Fallback buildId derived from file count & size.
+  }
+
+  return { buildId, files, totalBytes };
 };
 
 export type StaticHandler = (

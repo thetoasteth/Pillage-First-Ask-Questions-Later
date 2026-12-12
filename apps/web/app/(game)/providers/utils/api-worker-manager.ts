@@ -13,6 +13,7 @@ import {
   createWorkerFetcher,
   type Fetcher,
 } from 'app/(game)/providers/utils/worker-fetch';
+import { preloadPocketAssetsIfNeeded } from 'app/utils/pocket-asset-preloader';
 import {
   consumePendingWorldOpenAction,
   type EffectivePlayMode,
@@ -331,7 +332,41 @@ const createBorrowedWorldHandle = async (
     lastError: null,
     latencyMs: options.latencyMs,
     mode: 'local',
+    startupProgress: {
+      label: 'Connecting to Pocket…',
+      percent: null,
+      stage: 'checking',
+    },
     status: 'initializing',
+  });
+
+  // Download all static game assets (JS chunks, lazy tabs, icons, illustrations)
+  // upfront once per build so every in-game click is 100% local and instant.
+  await preloadPocketAssetsIfNeeded({
+    onProgress: (progress) => {
+      updatePocketSyncState(serverSlug, {
+        startupProgress: {
+          canSkip: true,
+          completedBytes: progress.completedBytes,
+          completedFiles: progress.completedFiles,
+          detail:
+            'One-time download for this version — navigating inside the game will be instant once ready.',
+          label: 'Downloading assets locally',
+          percent: progress.percent,
+          stage: 'downloading-assets',
+          totalBytes: progress.totalBytes,
+          totalFiles: progress.totalFiles,
+        },
+      });
+    },
+  });
+
+  updatePocketSyncState(serverSlug, {
+    startupProgress: {
+      label: 'Checking out game world…',
+      percent: null,
+      stage: 'checking',
+    },
   });
 
   const releaseTabLock = await acquireTabWorldLock(serverSlug, options.sessionId);
@@ -369,11 +404,37 @@ const createBorrowedWorldHandle = async (
         isDirty = true;
         forceImmediateUpload = true;
       } else if (options.resolution === 'use-server') {
-        const snapshot = await downloadServerWorldSnapshot(serverSlug);
+        updatePocketSyncState(serverSlug, {
+          startupProgress: {
+            label: 'Downloading game world',
+            percent: 0,
+            stage: 'downloading-world',
+          },
+        });
+        const snapshot = await downloadServerWorldSnapshot(serverSlug, {
+          onProgress: ({ loadedBytes, percent, totalBytes }) => {
+            updatePocketSyncState(serverSlug, {
+              startupProgress: {
+                completedBytes: loadedBytes,
+                label: 'Downloading game world',
+                percent,
+                stage: 'downloading-world',
+                totalBytes,
+              },
+            });
+          },
+        });
         baseVersion = snapshot.version;
         lastSyncedHash = await sha256Hex(new Uint8Array(snapshot.buffer));
         lastSyncedAt = Date.now();
         isDirty = false;
+        updatePocketSyncState(serverSlug, {
+          startupProgress: {
+            label: 'Preparing local world database…',
+            percent: null,
+            stage: 'staging-world',
+          },
+        });
         await stageSnapshotInOpfs(serverSlug, snapshot.buffer);
       } else {
         // Release lease & lock cleanly so user can export local backup or choose.
@@ -399,11 +460,37 @@ const createBorrowedWorldHandle = async (
       }
     } else {
       // Fresh download (Brotli/gzip compressed from Pocket server).
-      const snapshot = await downloadServerWorldSnapshot(serverSlug);
+      updatePocketSyncState(serverSlug, {
+        startupProgress: {
+          label: 'Downloading game world',
+          percent: 0,
+          stage: 'downloading-world',
+        },
+      });
+      const snapshot = await downloadServerWorldSnapshot(serverSlug, {
+        onProgress: ({ loadedBytes, percent, totalBytes }) => {
+          updatePocketSyncState(serverSlug, {
+            startupProgress: {
+              completedBytes: loadedBytes,
+              label: 'Downloading game world',
+              percent,
+              stage: 'downloading-world',
+              totalBytes,
+            },
+          });
+        },
+      });
       baseVersion = snapshot.version;
       lastSyncedHash = await sha256Hex(new Uint8Array(snapshot.buffer));
       lastSyncedAt = Date.now();
       isDirty = false;
+      updatePocketSyncState(serverSlug, {
+        startupProgress: {
+          label: 'Preparing local world database…',
+          percent: null,
+          stage: 'staging-world',
+        },
+      });
       await stageSnapshotInOpfs(serverSlug, snapshot.buffer);
     }
 
@@ -416,6 +503,14 @@ const createBorrowedWorldHandle = async (
       leaseId,
       slug: serverSlug,
       updatedAt: Date.now(),
+    });
+
+    updatePocketSyncState(serverSlug, {
+      startupProgress: {
+        label: 'Opening local game engine…',
+        percent: null,
+        stage: 'opening-world',
+      },
     });
 
     const localHandle = await createWorkerWithReadySignal(serverSlug);
@@ -702,6 +797,7 @@ const createBorrowedWorldHandle = async (
       lastSyncedAt,
       latencyMs: options.latencyMs,
       mode: 'local',
+      startupProgress: undefined,
       status: isDirty ? 'dirty' : 'synced',
       version: baseVersion,
     });

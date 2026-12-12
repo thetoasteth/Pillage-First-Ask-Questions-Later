@@ -291,6 +291,13 @@ export const checkinServerWorld = async (
 
 export const downloadServerWorldSnapshot = async (
   slug: string,
+  options?: {
+    onProgress?: (progress: {
+      loadedBytes: number;
+      percent: number;
+      totalBytes: number;
+    }) => void;
+  },
 ): Promise<{
   buffer: ArrayBuffer;
   uncompressedSize: number;
@@ -310,14 +317,47 @@ export const downloadServerWorldSnapshot = async (
 
   const versionHeader = Number(response.headers.get('x-world-version'));
   const sizeHeader = Number(response.headers.get('x-world-uncompressed-size'));
-  const buffer = await response.arrayBuffer();
+  const expectedBytes =
+    Number.isFinite(sizeHeader) && sizeHeader > 0 ? sizeHeader : 0;
+
+  let buffer: ArrayBuffer;
+  if (response.body && options?.onProgress && expectedBytes > 0) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loadedBytes = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        chunks.push(value);
+        loadedBytes += value.byteLength;
+        options.onProgress({
+          loadedBytes,
+          percent: Math.min(100, Math.round((loadedBytes / expectedBytes) * 100)),
+          totalBytes: expectedBytes,
+        });
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const combined = new Uint8Array(loadedBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    buffer = combined.buffer;
+  } else {
+    buffer = await response.arrayBuffer();
+  }
 
   return {
     buffer,
-    uncompressedSize:
-      Number.isFinite(sizeHeader) && sizeHeader > 0
-        ? sizeHeader
-        : buffer.byteLength,
+    uncompressedSize: expectedBytes || buffer.byteLength,
     version:
       Number.isSafeInteger(versionHeader) && versionHeader > 0
         ? versionHeader

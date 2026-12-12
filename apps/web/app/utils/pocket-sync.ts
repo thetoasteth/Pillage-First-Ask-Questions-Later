@@ -22,6 +22,24 @@ export type PocketSyncStatus =
   | 'offline'
   | 'conflict';
 
+export type PocketStartupProgress = {
+  canSkip?: boolean;
+  completedBytes?: number;
+  completedFiles?: number;
+  detail?: string;
+  label: string;
+  percent: number | null;
+  stage:
+    | 'checking'
+    | 'downloading-assets'
+    | 'downloading-world'
+    | 'staging-world'
+    | 'opening-world'
+    | 'ready';
+  totalBytes?: number;
+  totalFiles?: number;
+};
+
 export type PocketSyncState = {
   conflictLease?: PublicWorldLease;
   conflictServerVersion?: number;
@@ -29,6 +47,7 @@ export type PocketSyncState = {
   lastSyncedAt: number | null;
   latencyMs: number | null;
   mode: EffectivePlayMode;
+  startupProgress?: PocketStartupProgress;
   status: PocketSyncStatus;
   version: number | null;
 };

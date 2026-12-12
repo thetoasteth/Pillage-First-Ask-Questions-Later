@@ -1,6 +1,10 @@
 import { compressResponse } from './compression.ts';
 import { sameOriginPlaceholderBaseUrl } from './config.ts';
-import { createStaticHandler } from './static.ts';
+import {
+  type AssetManifest,
+  buildAssetManifest,
+  createStaticHandler,
+} from './static.ts';
 
 const mutatingMethods = new Set(['DELETE', 'PATCH', 'POST', 'PUT']);
 const maxJsonRequestBytes = 64 * 1024;
@@ -149,6 +153,7 @@ export const createPocketHandler = ({
 }: PocketHandlerOptions) => {
   const allowedOriginSet = new Set(allowedOrigins);
   const handleStatic = createStaticHandler(clientDir, { compression });
+  let cachedAssetManifestPromise: Promise<AssetManifest> | null = null;
 
   const handleRequest = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
@@ -156,6 +161,19 @@ export const createPocketHandler = ({
 
     if (pathname === '/health') {
       return remoteApiFetch(request);
+    }
+
+    if (pathname === '/api/assets-manifest' && request.method === 'GET') {
+      cachedAssetManifestPromise ??= buildAssetManifest(clientDir);
+      const manifest = await cachedAssetManifestPromise;
+      return new Response(JSON.stringify(manifest), {
+        headers: {
+          'Cache-Control': 'no-cache',
+          'Content-Type': 'application/json; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+        },
+        status: 200,
+      });
     }
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {

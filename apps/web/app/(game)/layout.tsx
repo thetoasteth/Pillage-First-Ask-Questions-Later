@@ -152,7 +152,10 @@ const LayoutContent = memo<Route.ComponentProps>(
         bodyClassName="bg-background text-foreground transition-colors"
       >
         <QueryClientProvider client={queryClient}>
-          <GameStartupSplash key={serverSlug}>
+          <GameStartupSplash
+            key={serverSlug}
+            serverSlug={serverSlug}
+          >
             <Suspense fallback={null}>
               <ApiProvider
                 serverSlug={serverSlug}

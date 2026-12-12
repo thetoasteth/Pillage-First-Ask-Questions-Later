@@ -26,6 +26,7 @@ import {
   PopoverTrigger,
 } from 'app/components/ui/popover';
 import { Separator } from 'app/components/ui/separator';
+import { clearPreloadedAssetsMarker } from 'app/utils/pocket-asset-preloader';
 import {
   getPocketPlayModePreference,
   getPocketSyncState,
@@ -414,6 +415,18 @@ const PocketSyncIndicatorInner = () => {
                   Backup
                 </Button>
               )}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="w-full text-muted-foreground"
+                disabled={isBusy}
+                onClick={() => {
+                  clearPreloadedAssetsMarker();
+                  window.location.reload();
+                }}
+              >
+                Re-download local assets
+              </Button>
             </div>
           )}
 

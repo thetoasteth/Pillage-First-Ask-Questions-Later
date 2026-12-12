@@ -1347,3 +1347,63 @@ parentPort.on('message', (msg) => {
     await cleanup();
   }
 });
+
+test('GET /api/assets-manifest lists gameplay assets and excludes sourcemaps and high-res modal images', async () => {
+  const { cleanup, clientDir, dataDir } = await createTempFixture();
+  await mkdir(join(clientDir, 'illustrations', 'full'), { recursive: true });
+  await mkdir(join(clientDir, 'graphic-packs', 'default'), { recursive: true });
+  await writeFile(
+    join(clientDir, 'assets', 'app.js.map'),
+    '{"version":3}',
+    'utf8',
+  );
+  await writeFile(
+    join(clientDir, 'illustrations', 'valley-backdrop.jpg'),
+    Buffer.alloc(128, 1),
+  );
+  await writeFile(
+    join(clientDir, 'illustrations', 'full', 'building-main.png'),
+    Buffer.alloc(256, 2),
+  );
+  await writeFile(
+    join(clientDir, 'graphic-packs', 'default', 'tile.avif'),
+    Buffer.alloc(64, 3),
+  );
+  await writeFile(
+    join(clientDir, 'react-icons-sprite-abc.svg'),
+    '<svg></svg>',
+    'utf8',
+  );
+
+  try {
+    const handler = createPocketHandler({
+      clientDir,
+      dataDir,
+      remoteApiFetch: () => new Response('ok'),
+      rewriteSameOriginUrls: false,
+    });
+
+    const res = await handler(
+      new Request('http://127.0.0.1:8080/api/assets-manifest'),
+    );
+    assert.equal(res.status, 200);
+    const manifest = (await res.json()) as {
+      buildId: string;
+      files: Array<{ path: string; size: number }>;
+      totalBytes: number;
+    };
+
+    assert.equal(manifest.buildId, 'test');
+    const paths = manifest.files.map((item) => item.path);
+    assert.ok(paths.includes('/assets/app.js'));
+    assert.ok(paths.includes('/assets/sqlite3.wasm'));
+    assert.ok(paths.includes('/illustrations/valley-backdrop.jpg'));
+    assert.ok(paths.includes('/graphic-packs/default/tile.avif'));
+    assert.ok(paths.includes('/react-icons-sprite-abc.svg'));
+    assert.ok(!paths.includes('/assets/app.js.map'));
+    assert.ok(!paths.includes('/illustrations/full/building-main.png'));
+    assert.ok(manifest.totalBytes > 0);
+  } finally {
+    await cleanup();
+  }
+});
