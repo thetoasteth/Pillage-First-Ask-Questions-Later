@@ -32,18 +32,18 @@ const TroopListContent = () => {
   );
 
   return (
-    <aside className="fixed right-safe bottom-[calc(max(var(--twsa-inset-bottom),2rem)+4.5rem)] lg:bottom-14 flex lg:flex-col gap-1 bg-background/80 p-1 shadow-xs border-border rounded-r-none rounded-xs transition-[background-color,border-color,bottom,color,right]">
+    <aside className="fixed right-safe bottom-[calc(max(var(--twsa-inset-bottom),2rem)+4.5rem)] lg:bottom-14 flex lg:flex-col gap-1 bg-card/90 backdrop-blur-md p-1.5 shadow-md border border-r-0 border-border rounded-l-md transition-[background-color,border-color,bottom,color,right]">
       <div
         data-tooltip-id={tooltipId}
         className="flex flex-col relative cursor-pointer transition-colors"
       >
-        <GiRallyTheTroops className="text-2xl lg:text-3xl text-muted-foreground bg-background p-2 box-content border border-border rounded-xs transition-colors" />
+        <GiRallyTheTroops className="text-2xl lg:text-3xl text-muted-foreground bg-card p-2 box-content border border-border rounded-sm transition-colors hover:bg-accent hover:text-foreground" />
       </div>
 
       <Tooltip
         key={tooltipKey}
         id={tooltipId}
-        className="z-20! rounded-xs! px-2! py-1! bg-background! text-foreground! border border-border transition-colors"
+        className="z-20! rounded-md! px-3! py-2! bg-card! text-foreground! border border-border shadow-md! transition-colors"
         classNameArrow="border-r border-b border-border transition-colors"
         clickable
         place="top-start"

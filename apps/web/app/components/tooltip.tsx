@@ -5,11 +5,19 @@ import {
 } from 'react-tooltip';
 
 export const Tooltip = (props: ReactTooltipProps) => {
-  const { className, ...rest } = props;
+  const { className, classNameArrow, opacity = 1, ...rest } = props;
 
   return (
     <ReactTooltip
-      className={clsx('z-20! rounded-lg! px-2! py-1!', className)}
+      opacity={opacity}
+      className={clsx(
+        'z-50! rounded-lg! border! border-border! bg-popover! px-2.5! py-1.5! text-popover-foreground! shadow-lg!',
+        className,
+      )}
+      classNameArrow={clsx(
+        'border-r border-b border-border bg-popover!',
+        classNameArrow,
+      )}
       {...rest}
     />
   );

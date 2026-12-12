@@ -2,7 +2,6 @@ import {
   type MouseEvent as ReactMouseEvent,
   type TouchEvent as ReactTouchEvent,
   use,
-  useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdUpgrade } from 'react-icons/md';
@@ -19,19 +18,22 @@ import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/pr
 type StaticButtonProps = {
   buildingField: BuildingField;
   backgroundVariant: BorderIndicatorBackgroundVariant;
+  isOrbiting: boolean;
   variant: BorderIndicatorBorderVariant;
 };
 
 const StaticButton = ({
   buildingField,
   backgroundVariant,
+  isOrbiting,
   variant,
 }: StaticButtonProps) => {
   const { level } = buildingField;
   return (
-    <div className="rounded-full non-selectable transition-transform relative pointer-events-none">
+    <div className="rounded-full non-selectable transition-transform relative pointer-events-none flex items-center justify-center">
       <BorderIndicator
         backgroundVariant={backgroundVariant}
+        isOrbiting={isOrbiting}
         variant={variant}
       >
         {level}
@@ -44,6 +46,7 @@ type UpgradeButtonProps = {
   buildingField: BuildingField;
   nextLevel: number;
   backgroundVariant: BorderIndicatorBackgroundVariant;
+  isOrbiting: boolean;
   onUpgrade: () => void;
   variant: BorderIndicatorBorderVariant;
 };
@@ -52,14 +55,12 @@ const UpgradeButton = ({
   buildingField,
   nextLevel,
   backgroundVariant,
+  isOrbiting,
   onUpgrade,
   variant,
 }: UpgradeButtonProps) => {
   const { t } = useTranslation();
   const { level, buildingId } = buildingField;
-
-  const [shouldShowUpgradeButton, setShouldShowUpgradeButton] =
-    useState<boolean>(false);
 
   const onUpgradeButtonClick = (event: ReactMouseEvent | ReactTouchEvent) => {
     event.stopPropagation();
@@ -69,24 +70,25 @@ const UpgradeButton = ({
 
   return (
     <button
-      className="hover:scale-125 rounded-full non-selectable cursor-pointer pointer-events-auto transition-transform relative focus:outline-hidden focus:ring-2 focus:ring-black/80 dark:focus:ring-ring"
+      className="group/upgrade hover:scale-125 active:scale-110 rounded-full non-selectable cursor-pointer pointer-events-auto transition-transform relative z-10 flex items-center justify-center focus:outline-hidden focus:ring-2 focus:ring-black/80 dark:focus:ring-ring"
       type="button"
       aria-label={t('Upgrade {{building}} to level {{level}}', {
         building: t(`BUILDINGS.${buildingId}.NAME`),
         level: nextLevel,
       })}
       onClick={onUpgradeButtonClick}
-      onMouseEnter={() => setShouldShowUpgradeButton(true)}
-      onMouseLeave={() => setShouldShowUpgradeButton(false)}
+      onMouseDown={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
     >
       <BorderIndicator
         backgroundVariant={backgroundVariant}
+        isOrbiting={isOrbiting}
         variant={variant}
       >
-        {shouldShowUpgradeButton && (
-          <MdUpgrade className="size-3/4 rounded-full text-muted-foreground" />
-        )}
-        {!shouldShowUpgradeButton && <span>{level}</span>}
+        <span className="transition-opacity duration-150 group-hover/upgrade:opacity-0">
+          {level}
+        </span>
+        <MdUpgrade className="pointer-events-none absolute inset-0 m-auto size-4 text-emerald-700 dark:text-emerald-300 opacity-0 transition-opacity duration-150 group-hover/upgrade:opacity-100" />
       </BorderIndicator>
     </button>
   );
@@ -103,7 +105,6 @@ type BuildingUpgradeIndicatorProps = {
 export const BuildingUpgradeIndicator = ({
   buildingField,
   nextLevel,
-  isHovered,
   buildingEvent,
   onUpgrade,
 }: BuildingUpgradeIndicatorProps) => {
@@ -123,7 +124,11 @@ export const BuildingUpgradeIndicator = ({
     return 'white';
   })();
 
-  const ChildComponent = canUpgrade && isHovered ? UpgradeButton : StaticButton;
+  const isActivelyUpgrading = Boolean(
+    buildingEvent && buildingEvent.level > buildingEvent.previousLevel,
+  );
+
+  const ChildComponent = canUpgrade ? UpgradeButton : StaticButton;
 
   // TODO: Transitions needs to added here, the icon currently just pops in
   return (
@@ -131,6 +136,7 @@ export const BuildingUpgradeIndicator = ({
       buildingField={buildingField}
       nextLevel={nextLevel}
       backgroundVariant={backgroundVariant}
+      isOrbiting={isActivelyUpgrading}
       onUpgrade={onUpgrade}
       variant={variant}
     />

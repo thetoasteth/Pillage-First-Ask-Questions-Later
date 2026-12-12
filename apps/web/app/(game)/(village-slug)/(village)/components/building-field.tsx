@@ -19,7 +19,8 @@ export const BuildingField = memo(
       <div
         className={clsx(
           positioningStyles,
-          'absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center',
+          'absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center hover:z-100 focus-within:z-100',
+          buildingField === null && 'z-1!',
         )}
       >
         {buildingField === null ? (

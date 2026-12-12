@@ -41,37 +41,39 @@ export const ResourceCounter = ({
     : truncateToShortForm(hourlyProduction);
 
   return (
-    <div className="flex w-full flex-col gap-0.5">
-      <div className="flex w-full items-center justify-between">
+    <div className="flex w-full flex-col gap-1">
+      <div className="flex w-full items-center justify-between gap-1">
         <Icon
-          className="size-4 lg:size-6"
+          className="size-4 lg:size-5 shrink-0"
           type={resource}
         />
-        <span className="inline-flex items-center">
-          <span className="text-xs lg:text-md font-medium leading-none">
+        <span className="inline-flex items-baseline tabular-nums">
+          <span className="text-xs lg:text-sm font-semibold leading-none text-foreground">
             {formattedCurrentAmount}
           </span>
-          <span className="hidden lg:inline-flex text-xs text-muted-foreground font-normal leading-none transition-colors">
+          <span className="hidden lg:inline-flex text-2xs text-muted-foreground font-normal leading-none transition-colors">
             /{formattedStorageCapacity}
           </span>
         </span>
       </div>
-      <div className="relative flex box-content h-2.5 w-full rounded-xs bg-[linear-gradient(#7b746e,#dad8d5,#ebebeb)] shadow-inner border border-[#b8b2a9] overflow-hidden">
+      <div className="relative flex box-content h-3 w-full rounded-full bg-muted/90 shadow-inner border border-border overflow-hidden">
         <div
           className={clsx(
             isFull || hasNegativeProduction
               ? 'bg-resource-bar-red border-resource-bar-red-border'
               : 'bg-resource-bar-green border-resource-bar-green-border',
-            calculatedResourceAmount !== 0 && 'border',
-            'h-full shrink-0 rounded-[max(0px,calc(var(--radius-xs)-1px))] transition-[width]',
+            calculatedResourceAmount !== 0 && 'border-r',
+            'h-full shrink-0 rounded-full transition-[width]',
           )}
           style={{
             width: `${Math.min(100, Math.max(0, storagePercentage))}%`,
           }}
         />
-        <span className="absolute inset-0 flex items-center justify-center gap-1 whitespace-nowrap text-[8px] lg:text-xs leading-none font-medium tabular-nums text-black">
-          {storageLimitAt !== null && <Countdown endsAt={storageLimitAt} />}
-        </span>
+        {storageLimitAt !== null && (
+          <span className="absolute inset-0 flex items-center justify-center gap-1 whitespace-nowrap text-[9px] lg:text-2xs leading-none font-semibold tabular-nums text-foreground drop-shadow-[0_1px_1px_var(--background)]">
+            <Countdown endsAt={storageLimitAt} />
+          </span>
+        )}
       </div>
       <div
         aria-hidden={!showDetails}
@@ -83,11 +85,11 @@ export const ResourceCounter = ({
         )}
       >
         <div className="overflow-hidden">
-          <div className="flex justify-between lg:justify-end items-center">
+          <div className="flex justify-between lg:justify-end items-center text-muted-foreground tabular-nums">
             <span className="inline-flex lg:hidden text-2xs md:text-xs">
               {formattedStorageCapacity}
             </span>
-            <span className="inline-flex text-2xs md:text-xs">
+            <span className="inline-flex text-2xs md:text-xs font-medium">
               {formattedHourlyProduction}/h
             </span>
           </div>

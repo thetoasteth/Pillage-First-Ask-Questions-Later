@@ -4,12 +4,12 @@ import { createElement, type HTMLAttributes, type ReactNode } from 'react';
 type TextElement = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'span';
 
 const elementStyles: Record<TextElement, string> = {
-  h1: 'text-2xl lg:text-3xl text-foreground',
-  h2: 'text-xl font-medium text-foreground',
-  h3: 'font-medium text-foreground text-lg',
-  h4: 'text-foreground',
-  h5: 'text-foreground',
-  h6: 'text-foreground',
+  h1: 'font-display text-2xl lg:text-3xl font-semibold tracking-tight text-foreground',
+  h2: 'font-display text-xl font-semibold tracking-tight text-foreground',
+  h3: 'font-semibold tracking-tight text-foreground text-lg',
+  h4: 'font-medium text-foreground',
+  h5: 'font-medium text-foreground',
+  h6: 'font-medium text-foreground',
   p: 'text-foreground leading-6',
   span: 'text-foreground leading-6',
 };

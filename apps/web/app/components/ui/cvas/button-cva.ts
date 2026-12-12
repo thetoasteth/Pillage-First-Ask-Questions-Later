@@ -6,20 +6,20 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
+          'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90',
         destructive:
-          'bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60',
+          'bg-destructive text-white shadow-sm hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/80',
         confirm:
-          'bg-green-600 text-white shadow-xs hover:bg-green-700 focus-visible:ring-green-600/20 dark:bg-green-600/80 dark:hover:bg-green-600',
+          'bg-emerald-700 text-white shadow-sm hover:bg-emerald-800 focus-visible:ring-emerald-600/25 dark:bg-emerald-600 dark:hover:bg-emerald-500',
         outline:
-          'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50',
+          'border border-border bg-card shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-card/70 dark:border-border dark:hover:bg-accent/60',
         secondary:
           'bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80',
         ghost:
           'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
         discord:
-          'bg-[#5865F2] text-white shadow-xs hover:bg-[#4752C4] focus-visible:ring-[#5865F2]/20 border-none',
-        link: 'text-green-700 underline-offset-4 hover:underline p-0 w-fit',
+          'bg-[#5865F2] text-white shadow-sm hover:bg-[#4752C4] focus-visible:ring-[#5865F2]/20 border-none',
+        link: 'text-link underline-offset-4 hover:underline p-0 w-fit',
         textLink:
           'text-link font-medium leading-6 underline-offset-4 hover:underline',
       },

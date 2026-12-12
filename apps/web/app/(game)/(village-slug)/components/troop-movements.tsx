@@ -39,7 +39,7 @@ const TroopMovement = ({ type, events, href }: TroopMovementProps) => {
   const [earliestEvent] = events;
 
   const content = (
-    <div className="inline-flex gap-1 bg-background border-2 border-l-0 items-center rounded-r-xs border-white/80 dark:border-border/80 py-0.5 px-2 lg:py-1 shadow-sm font-semibold text-xs lg:text-base transition-colors">
+    <div className="inline-flex gap-1.5 bg-card/95 backdrop-blur-md border border-l-0 border-border items-center rounded-r-md py-1 px-2.5 lg:py-1.5 shadow-md font-semibold text-xs lg:text-sm tabular-nums transition-[background-color,border-color,box-shadow] hover:bg-accent">
       <span className="inline-flex gap-2 min-w-16">
         <Icon
           type={type}

@@ -12,10 +12,10 @@ type ItemTooltipProps = {
 };
 
 const itemRarityClassNameByRarity = {
-  common: 'text-[#ffffff]',
-  uncommon: 'text-[#1eff00]',
-  rare: 'text-[#0070dd]',
-  epic: 'text-[#a335ee]',
+  common: 'text-foreground',
+  uncommon: 'text-emerald-700 dark:text-emerald-400',
+  rare: 'text-blue-700 dark:text-blue-400',
+  epic: 'text-purple-700 dark:text-purple-400',
 } satisfies Record<HeroItem['rarity'], string>;
 
 // t('artifact')

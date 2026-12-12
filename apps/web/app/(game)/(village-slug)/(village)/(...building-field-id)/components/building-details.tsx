@@ -11,6 +11,7 @@ import {
 } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-card';
 import { Bookmark } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/bookmark';
 import { BuildingFieldContext } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/providers/building-field-context';
+import { BuildingIllustration } from 'app/(game)/(village-slug)/(village)/components/building-illustration';
 import {
   Section,
   SectionContent,
@@ -391,11 +392,22 @@ export const BuildingDetails = () => {
               <SectionContent>
                 <Bookmark tab="default" />
                 <BuildingCard buildingId={buildingId}>
-                  <BuildingOverview />
-                  <BuildingUnfinishedNotice />
-                  <BuildingBenefits />
-                  <BuildingCost />
-                  <BuildingActions />
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch sm:justify-between sm:gap-4">
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <BuildingOverview />
+                      <BuildingUnfinishedNotice />
+                      <BuildingBenefits />
+                      <BuildingCost />
+                      <BuildingActions />
+                    </div>
+                    <div className="flex shrink-0 items-center justify-center sm:pt-11 sm:pr-1">
+                      <BuildingIllustration
+                        buildingId={buildingId}
+                        level={actualLevel}
+                        className="size-36 sm:size-40 drop-shadow-[0_6px_14px_rgba(45,35,20,0.14)] dark:drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)] select-none pointer-events-none"
+                      />
+                    </div>
+                  </div>
                 </BuildingCard>
               </SectionContent>
             </Section>
