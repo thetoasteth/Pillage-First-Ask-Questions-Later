@@ -206,7 +206,7 @@ const getEventResolvedInfo = (
       browserTitle: t('{{unitName}} researched', { unitName }),
       browserBody: villageName,
       browserEnabledByDefault: true,
-      illustrationSrc: '/illustrations/building-academy.png',
+      illustrationSrc: '/illustrations/building-academy.webp',
     };
   }
 
@@ -228,7 +228,7 @@ const getEventResolvedInfo = (
       }),
       browserBody: villageName,
       browserEnabledByDefault: true,
-      illustrationSrc: '/illustrations/building-smithy.png',
+      illustrationSrc: '/illustrations/building-smithy.webp',
       body: t(
         '{{unitName}} was upgraded to level {{level}} in {{villageName}}',
         {
@@ -286,7 +286,7 @@ const getEventResolvedInfo = (
       toastTitle: t('Gathering expedition returned to {{villageName}}', {
         villageName,
       }),
-      illustrationSrc: '/illustrations/building-gatherers-hut.png',
+      illustrationSrc: '/illustrations/building-gatherers-hut.webp',
       body: t('{{resources}} gathered by {{count}} troops', {
         count: troopAmount,
         resources: getGatheredResourcesText(troopAmount, t),
@@ -301,7 +301,7 @@ const getEventResolvedInfo = (
       toastTitle: t('Hunting party returned to {{villageName}}', {
         villageName,
       }),
-      illustrationSrc: '/illustrations/building-hunters-lodge.png',
+      illustrationSrc: '/illustrations/building-hunters-lodge.webp',
       body: t('Hunting party returned with captured animals.', {
         level: event.huntingPartyLevel,
       }),
@@ -346,7 +346,7 @@ const getEventCreatedInfo = (
         unitName,
         villageName,
       }),
-      illustrationSrc: '/illustrations/building-academy.png',
+      illustrationSrc: '/illustrations/building-academy.webp',
     };
   }
 
@@ -364,7 +364,7 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
-      illustrationSrc: '/illustrations/building-smithy.png',
+      illustrationSrc: '/illustrations/building-smithy.webp',
     };
   }
 
@@ -460,7 +460,7 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
-      illustrationSrc: '/illustrations/building-gatherers-hut.png',
+      illustrationSrc: '/illustrations/building-gatherers-hut.webp',
     };
   }
 
@@ -475,7 +475,7 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
-      illustrationSrc: '/illustrations/building-hunters-lodge.png',
+      illustrationSrc: '/illustrations/building-hunters-lodge.webp',
     };
   }
 

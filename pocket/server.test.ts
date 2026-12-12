@@ -1362,7 +1362,7 @@ test('GET /api/assets-manifest lists gameplay and full-res illustrations while e
     Buffer.alloc(128, 1),
   );
   await writeFile(
-    join(clientDir, 'illustrations', 'full', 'building-main.png'),
+    join(clientDir, 'illustrations', 'full', 'building-main.webp'),
     Buffer.alloc(256, 2),
   );
   await writeFile(
@@ -1401,7 +1401,7 @@ test('GET /api/assets-manifest lists gameplay and full-res illustrations while e
     assert.ok(paths.includes('/graphic-packs/default/tile.avif'));
     assert.ok(paths.includes('/react-icons-sprite-abc.svg'));
     assert.ok(!paths.includes('/assets/app.js.map'));
-    assert.ok(paths.includes('/illustrations/full/building-main.png'));
+    assert.ok(paths.includes('/illustrations/full/building-main.webp'));
     assert.ok(manifest.totalBytes > 0);
   } finally {
     await cleanup();
