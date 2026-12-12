@@ -21,6 +21,8 @@ export const FoundNewVillageForm = () => {
     form,
     formData,
     isConfirmationStepOpen,
+    isSendingTroops,
+    isValidating,
     maxUnits,
     onConfirm,
     onFormSubmit,
@@ -50,12 +52,20 @@ export const FoundNewVillageForm = () => {
             selector: 'coordinates',
           }}
           footer={{
-            content: <Button type="submit">{t('Confirm')}</Button>,
+            content: (
+              <Button
+                disabled={isValidating}
+                type="submit"
+              >
+                {t('Confirm')}
+              </Button>
+            ),
           }}
         />
         {formData ? (
           <TroopMovementConfirmationModal
             isOpen={isConfirmationStepOpen}
+            isPending={isSendingTroops}
             onClose={closeConfirmationStep}
             onConfirm={onConfirm}
             formData={formData}

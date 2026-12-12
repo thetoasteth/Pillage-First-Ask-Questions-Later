@@ -1,5 +1,7 @@
-import { use, useMemo } from 'react';
+import { use, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuArrowLeft, LuSearch } from 'react-icons/lu';
+import { Link } from 'react-router';
 import { buildings } from '@pillage-first/game-assets/buildings';
 import type { Building } from '@pillage-first/types/models/building';
 import { partition } from '@pillage-first/utils/array';
@@ -14,6 +16,8 @@ import {
   BuildingUnfinishedNotice,
 } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-card';
 import { BuildingFieldContext } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/providers/building-field-context';
+import { BuildingIllustration } from 'app/(game)/(village-slug)/(village)/components/building-illustration';
+import { isWallBuilding } from 'app/(game)/(village-slug)/(village)/components/village-backdrop';
 import {
   Section,
   SectionContent,
@@ -23,16 +27,23 @@ import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Text } from 'app/components/text';
+import { Input } from 'app/components/ui/input';
+import { Label } from 'app/components/ui/label';
+import { Switch } from 'app/components/ui/switch';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
 
 const tabs = ['infrastructure', 'military', 'resources'];
 
 type BuildingCategoryPanelProps = {
   buildingCategory: Building['category'];
+  searchQuery: string;
+  onlyBuildableNow: boolean;
 };
 
 const BuildingConstructionList = ({
   buildingCategory,
+  searchQuery,
+  onlyBuildableNow,
 }: BuildingCategoryPanelProps) => {
   const { t } = useTranslation();
   const tribe = useTribe();
@@ -70,18 +81,43 @@ const BuildingConstructionList = ({
   }, [buildingsByCategory, tribe, maxLevelByBuildingId, buildingIdsInQueue]);
 
   const availableBuildings = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+
     return buildingsByCategory.filter((building) => {
       if (buildingFieldId === 38) {
         if (building.id !== 'MAIN_BUILDING') {
           return false;
         }
-      } else if (building.id === 'MAIN_BUILDING') {
+      } else if (buildingFieldId === 39) {
+        if (building.id !== 'RALLY_POINT') {
+          return false;
+        }
+      } else if (buildingFieldId === 40) {
+        if (!isWallBuilding(building.id)) {
+          return false;
+        }
+      } else if (
+        building.id === 'MAIN_BUILDING' ||
+        building.id === 'RALLY_POINT' ||
+        isWallBuilding(building.id)
+      ) {
         return false;
       }
 
       const buildingConstructionReadinessAssessment = assessments.get(
         building.id,
       )!;
+
+      if (onlyBuildableNow && !buildingConstructionReadinessAssessment.canBuild) {
+        return false;
+      }
+
+      if (normalizedQuery.length > 0) {
+        const translatedName = t(`BUILDINGS.${building.id}.NAME`).toLowerCase();
+        if (!translatedName.includes(normalizedQuery)) {
+          return false;
+        }
+      }
 
       if (buildingConstructionReadinessAssessment.canBuild) {
         return true;
@@ -100,7 +136,15 @@ const BuildingConstructionList = ({
 
       return true;
     });
-  }, [buildingsByCategory, buildingFieldId, assessments, tribe]);
+  }, [
+    buildingsByCategory,
+    buildingFieldId,
+    assessments,
+    tribe,
+    onlyBuildableNow,
+    searchQuery,
+    t,
+  ]);
 
   const sortedAvailableBuildings = useMemo(() => {
     const [buildableBuildings, nonBuildableBuildings] = partition(
@@ -115,13 +159,19 @@ const BuildingConstructionList = ({
 
   return (
     <SectionContent>
-      {hasNoAvailableBuildings && <Text>{t('No buildings available')}</Text>}
+      {hasNoAvailableBuildings && (
+        <Text className="text-muted-foreground">
+          {searchQuery.trim().length > 0 || onlyBuildableNow
+            ? t('No buildings match the current filters.')
+            : t('No buildings available')}
+        </Text>
+      )}
       {!hasNoAvailableBuildings && (
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-3">
           {sortedAvailableBuildings.map((building: Building) => (
             <div
               key={building.id}
-              className="p-2 border border-border"
+              className="rounded-lg border border-border bg-card p-3"
             >
               <BuildingCard
                 buildingId={building.id}
@@ -135,12 +185,23 @@ const BuildingConstructionList = ({
                   shouldAllowUnmetRequirementsForScheduledConstruction
                 }
               >
-                <BuildingOverview />
-                <BuildingUnfinishedNotice />
-                <BuildingBenefits />
-                <BuildingCost />
-                <BuildingRequirements />
-                <BuildingActions />
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <BuildingOverview />
+                    <BuildingUnfinishedNotice />
+                    <BuildingBenefits />
+                    <BuildingCost />
+                    <BuildingRequirements />
+                    <BuildingActions />
+                  </div>
+                  <div className="hidden shrink-0 items-center justify-center sm:flex sm:pt-8 sm:pr-1">
+                    <BuildingIllustration
+                      buildingId={building.id}
+                      level={1}
+                      className="size-20 select-none pointer-events-none drop-shadow-[0_4px_10px_rgba(45,35,20,0.12)] dark:drop-shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
+                    />
+                  </div>
+                </div>
               </BuildingCard>
             </div>
           ))}
@@ -152,11 +213,20 @@ const BuildingConstructionList = ({
 
 export const BuildingConstructionTabs = () => {
   const { t } = useTranslation();
+  const { buildingFieldId } = use(BuildingFieldContext);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [onlyBuildableNow, setOnlyBuildableNow] = useState(false);
+  const buildableSwitchId = useId();
+
+  const isMilitaryOnlySlot = buildingFieldId === 39 || buildingFieldId === 40;
+  const defaultTab = isMilitaryOnlySlot ? 'military' : tabs[0];
 
   const { tabIndex, navigateToTab } = useTabParam(
     tabs,
-    'building-construction-tab',
-    tabs[0],
+    isMilitaryOnlySlot
+      ? `building-construction-tab-slot-${buildingFieldId}`
+      : 'building-construction-tab',
+    defaultTab,
   );
 
   return (
@@ -171,11 +241,49 @@ export const BuildingConstructionTabs = () => {
           )}
         </Text>
       </InformationPopover>
-      <div className="flex justify-between items-center">
-        <Text as="h1">{t('Construct new building')}</Text>
+      <div className="flex flex-col gap-1">
+        <Link
+          to=".."
+          relative="path"
+          className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        >
+          <LuArrowLeft className="size-3.5" />
+          {buildingFieldId <= 18
+            ? t('Back to Resources')
+            : t('Back to Village')}
+        </Link>
+        <div className="flex justify-between items-center">
+          <Text as="h1">{t('Construct new building')}</Text>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-xs">
+          <LuSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={t('Search buildings...')}
+            aria-label={t('Search buildings')}
+            className="pl-8"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch
+            id={buildableSwitchId}
+            checked={onlyBuildableNow}
+            onCheckedChange={setOnlyBuildableNow}
+          />
+          <Label
+            htmlFor={buildableSwitchId}
+            className="cursor-pointer text-sm"
+          >
+            {t('Buildable now')}
+          </Label>
+        </div>
       </div>
       <Tabs
-        value={tabs[tabIndex] ?? tabs[0]}
+        value={tabs[tabIndex] ?? defaultTab}
         onValueChange={(value) => {
           navigateToTab(value);
         }}
@@ -198,7 +306,11 @@ export const BuildingConstructionTabs = () => {
               <Text as="h2">{t('Infrastructure buildings')}</Text>
             </SectionContent>
             <SectionContent>
-              <BuildingConstructionList buildingCategory="infrastructure" />
+              <BuildingConstructionList
+                buildingCategory="infrastructure"
+                searchQuery={searchQuery}
+                onlyBuildableNow={onlyBuildableNow}
+              />
             </SectionContent>
           </Section>
         </TabPanel>
@@ -215,7 +327,11 @@ export const BuildingConstructionTabs = () => {
               <Text as="h2">{t('Military buildings')}</Text>
             </SectionContent>
             <SectionContent>
-              <BuildingConstructionList buildingCategory="military" />
+              <BuildingConstructionList
+                buildingCategory="military"
+                searchQuery={searchQuery}
+                onlyBuildableNow={onlyBuildableNow}
+              />
             </SectionContent>
           </Section>
         </TabPanel>
@@ -230,7 +346,11 @@ export const BuildingConstructionTabs = () => {
               <Text as="h2">{t('Resource buildings')}</Text>
             </SectionContent>
             <SectionContent>
-              <BuildingConstructionList buildingCategory="resource-booster" />
+              <BuildingConstructionList
+                buildingCategory="resource-booster"
+                searchQuery={searchQuery}
+                onlyBuildableNow={onlyBuildableNow}
+              />
             </SectionContent>
           </Section>
         </TabPanel>

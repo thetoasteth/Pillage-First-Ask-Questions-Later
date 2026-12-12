@@ -58,7 +58,10 @@ export const CreateFarmListModal = ({
   });
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
-    createFarmList(values.name);
+    createFarmList({
+      name: values.name,
+      villageId: Number.parseInt(values.villageId, 10),
+    });
     form.reset();
     onClose();
   };

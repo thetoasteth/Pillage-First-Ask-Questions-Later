@@ -123,8 +123,13 @@ export const RallyPointSentReinforcementsTab = () => {
                       </span>
                       <div className="flex gap-2">
                         <Button
+                          type="button"
                           variant="outline"
                           size="sm"
+                          aria-label={t(
+                            'Return reinforcements from {{villageName}} to this village',
+                            { villageName: village.name },
+                          )}
                           data-tooltip-id="general-tooltip"
                           data-tooltip-content={t(
                             'Return reinforcements to this village',
@@ -134,11 +139,17 @@ export const RallyPointSentReinforcementsTab = () => {
                           }
                         >
                           <IoReturnUpForwardOutline className="size-4" />
+                          <span className="hidden sm:inline">{t('Return')}</span>
                         </Button>
                         {canRelocate && (
                           <Button
+                            type="button"
                             variant="outline"
                             size="sm"
+                            aria-label={t(
+                              'Relocate reinforcements stationed at {{villageName}}',
+                              { villageName: village.name },
+                            )}
                             data-tooltip-id="general-tooltip"
                             data-tooltip-content={t('Relocate reinforcements')}
                             onClick={() =>
@@ -146,6 +157,9 @@ export const RallyPointSentReinforcementsTab = () => {
                             }
                           >
                             <TbMapPinDown className="size-4" />
+                            <span className="hidden sm:inline">
+                              {t('Relocate')}
+                            </span>
                           </Button>
                         )}
                       </div>

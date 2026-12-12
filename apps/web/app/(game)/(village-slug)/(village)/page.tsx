@@ -1,5 +1,6 @@
-import { use, useCallback, useEffect, useMemo } from 'react';
+import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuEye, LuEyeOff } from 'react-icons/lu';
 import { Link } from 'react-router';
 import type { ITooltip as ReactTooltipProps } from 'react-tooltip';
 import type { BuildingField as BuildingFieldType } from '@pillage-first/types/models/building-field';
@@ -16,7 +17,7 @@ import { BuildingFieldTooltip } from 'app/(game)/(village-slug)/components/build
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useBookmarks } from 'app/(game)/(village-slug)/hooks/use-bookmarks';
-import { usePreferences } from 'app/(game)/(village-slug)/hooks/use-preferences';
+import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import layoutStyles from 'app/(game)/(village-slug)/layout.module.scss';
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { CurrentVillageComputedEffectsContext } from 'app/(game)/(village-slug)/providers/current-village-computed-effects-context';
@@ -25,6 +26,7 @@ import { PageContents } from 'app/components/page-contents';
 import { Tooltip } from 'app/components/tooltip';
 
 const TOTAL_VILLAGE_BUILDING_SLOTS = 22;
+const SHOW_LEVEL_BADGES_STORAGE_KEY = 'pillage-first:show-level-badges';
 
 const VillageCenterTooltip = () => {
   const { t } = useTranslation();
@@ -127,15 +129,38 @@ const villageViewBuildingFieldIds = Array.from(
 );
 
 const VillagePage = (props: Route.ComponentProps) => {
-  const { params, matches } = props;
+  const pageTitleSuffix = useGamePageTitleSuffix();
+  const { matches } = props;
 
-  const { serverSlug, villageSlug } = params;
 
   const { t } = useTranslation();
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
   const { currentVillage } = useCurrentVillage();
   const { bookmarks } = useBookmarks();
-  const { preferences } = usePreferences();
+  const [showLevelBadges, setShowLevelBadges] = useState(true);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SHOW_LEVEL_BADGES_STORAGE_KEY);
+      if (saved === 'false') {
+        setShowLevelBadges(false);
+      }
+    } catch {
+      // Ignore storage access errors in restricted environments
+    }
+  }, []);
+
+  const toggleLevelBadges = useCallback(() => {
+    setShowLevelBadges((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SHOW_LEVEL_BADGES_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage access errors in restricted environments
+      }
+      return next;
+    });
+  }, []);
   const buildingFieldById = useMemo(
     () =>
       new Map<BuildingFieldType['id'], BuildingFieldType>(
@@ -171,6 +196,15 @@ const VillagePage = (props: Route.ComponentProps) => {
       const buildingField = buildingFieldById.get(buildingFieldId);
 
       if (!buildingField) {
+        if (buildingFieldId === 39) {
+          return t('Rally Point site');
+        }
+        if (buildingFieldId === 40) {
+          return t('Wall site');
+        }
+        if (buildingFieldId === 38) {
+          return t('Main Building site');
+        }
         return t('Building site');
       }
 
@@ -188,7 +222,7 @@ const VillagePage = (props: Route.ComponentProps) => {
     };
   }, [isVillagePageOpen]);
 
-  const title = `${isResourcesPageOpen ? t('Resources') : t('Village')} | Pillage First! - ${serverSlug} - ${villageSlug}`;
+  const title = `${isResourcesPageOpen ? t('Resources') : t('Village')} | ${pageTitleSuffix}`;
   const buildingFieldIds = isResourcesPageOpen
     ? resourceViewBuildingFieldIds
     : villageViewBuildingFieldIds;
@@ -205,14 +239,9 @@ const VillagePage = (props: Route.ComponentProps) => {
       bookmarks,
       currentVillage,
       isWiderThanLg,
-      shouldShowBuildingNames: preferences.shouldShowBuildingNames,
+      showLevelBadges,
     }),
-    [
-      bookmarks,
-      currentVillage,
-      isWiderThanLg,
-      preferences.shouldShowBuildingNames,
-    ],
+    [bookmarks, currentVillage, isWiderThanLg, showLevelBadges],
   );
 
   return (
@@ -229,7 +258,7 @@ const VillagePage = (props: Route.ComponentProps) => {
       />
       <main className="flex flex-col items-center justify-center mx-auto px-safe lg:px-4 lg:mt-20 lg:mb-6 max-h-[calc(100dvh-12rem)] standalone:max-h-[calc(100dvh-15rem)] h-screen lg:h-auto lg:max-h-none overflow-x-hidden">
         <VillageMapContext value={villageMapContextValue}>
-          <div className="relative isolate z-0 aspect-16/10 scrollbar-hidden min-w-[460px] max-w-5xl w-full">
+          <div className="relative isolate z-0 aspect-16/10 scrollbar-hidden max-w-5xl w-full">
             {isResourcesPageOpen ? (
               <ResourcesBackdrop wallLevel={wallLevel} />
             ) : (
@@ -246,10 +275,33 @@ const VillagePage = (props: Route.ComponentProps) => {
               <Link
                 to="../village"
                 data-village-center="true"
-                className="absolute left-1/2 top-1/2 z-48 size-26 lg:size-44 -translate-x-1/2 -translate-y-1/2 rounded-full cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute left-1/2 top-1/2 z-48 size-20 sm:size-26 lg:size-44 -translate-x-1/2 -translate-y-1/2 rounded-full cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={t('Enter village')}
               />
             )}
+            <button
+              type="button"
+              onClick={toggleLevelBadges}
+              aria-label={
+                showLevelBadges
+                  ? t('Hide level badges')
+                  : t('Show level badges')
+              }
+              aria-pressed={!showLevelBadges}
+              data-tooltip-id="general-tooltip"
+              data-tooltip-content={
+                showLevelBadges
+                  ? t('Hide level badges')
+                  : t('Show level badges')
+              }
+              className={`absolute top-2 right-2 lg:top-3 lg:right-3 z-49 inline-flex size-7 lg:size-8 items-center justify-center rounded-full border border-white/25 bg-stone-950/45 text-white/90 shadow-sm backdrop-blur-[2px] transition-[background-color,border-color,color,opacity,transform] hover:border-white/30 hover:bg-stone-950/50 hover:text-white hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:scale-95 cursor-pointer ${showLevelBadges ? 'opacity-55' : 'opacity-80'}`}
+            >
+              {showLevelBadges ? (
+                <LuEye className="size-3.5" />
+              ) : (
+                <LuEyeOff className="size-3.5" />
+              )}
+            </button>
           </div>
         </VillageMapContext>
       </main>

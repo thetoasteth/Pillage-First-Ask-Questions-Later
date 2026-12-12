@@ -50,7 +50,7 @@ export const AcademyUnitResearch = () => {
 
             return (
               <li key={id}>
-                <div className="p-2 border border-border">
+                <div className="rounded-lg border border-border bg-card p-3">
                   <UnitCard unitId={id}>
                     <UnitOverview />
                     {isResearched && <UnitCost />}

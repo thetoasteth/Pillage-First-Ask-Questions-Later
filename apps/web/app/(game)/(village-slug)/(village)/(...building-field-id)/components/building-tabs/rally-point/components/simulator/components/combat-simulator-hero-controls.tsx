@@ -319,7 +319,7 @@ export const CombatSimulatorHeroStatsControlsRow = ({
   }[];
 
   return (
-    <table className="w-full border-collapse border border-t-0 overflow-hidden dark:border-border text-left">
+    <table className="w-full border-collapse border-t border-border text-left">
       <tbody>
         <tr>
           <td className="border-r dark:border-border p-1 w-6">

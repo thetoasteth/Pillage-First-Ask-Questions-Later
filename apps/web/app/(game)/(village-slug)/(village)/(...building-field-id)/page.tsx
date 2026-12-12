@@ -13,11 +13,7 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 ];
 
 const BuildingPage = ({ params }: Route.ComponentProps) => {
-  const {
-    serverSlug,
-    villageSlug,
-    buildingFieldId: buildingFieldIdParam,
-  } = params;
+  const { serverSlug, buildingFieldId: buildingFieldIdParam } = params;
 
   const buildingFieldId = Number.parseInt(buildingFieldIdParam, 10);
 
@@ -29,7 +25,10 @@ const BuildingPage = ({ params }: Route.ComponentProps) => {
   );
   const hasBuilding = !!buildingField;
 
-  const title = `${buildingFieldId <= 18 ? t('Resources') : t('Village')} - ${buildingFieldId} | Pillage First! - ${serverSlug} - ${villageSlug}`;
+  const pageHeading = buildingField
+    ? `${t(`BUILDINGS.${buildingField.buildingId}.NAME`)} (${t('Lv. {{level}}', { level: buildingField.level })})`
+    : t('Construct building');
+  const title = `${pageHeading} | ${currentVillage.name} | Pillage First! - ${serverSlug}`;
 
   return (
     <PageContents>

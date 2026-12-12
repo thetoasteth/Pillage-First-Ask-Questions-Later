@@ -1,6 +1,7 @@
 import { use } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuClock } from 'react-icons/lu';
 import {
   TRAPPER_CAGE_BASE_DURATION,
   TRAPPER_CAGE_COST,
@@ -56,7 +57,10 @@ export const TrapperCages = () => {
 
   const form = useForm({ defaultValues: { amount: 0 } });
   const { register, handleSubmit, setValue, watch } = form;
-  const amount = watch('amount');
+  const rawAmount = watch('amount');
+  const amount = Number.isFinite(rawAmount)
+    ? Math.max(0, Math.trunc(rawAmount))
+    : 0;
 
   const individualCageCost = isFreeUnitTrainingEnabled
     ? [0, 0, 0, 0]
@@ -65,6 +69,9 @@ export const TrapperCages = () => {
     ? remainingCapacity
     : calculateMaxUnits(currentResources, individualCageCost);
   const maxCages = Math.min(remainingCapacity, resourceLimitedMaxCages);
+  const sliderAmount = Math.min(amount, maxCages);
+  const isAmountValid =
+    Number.isFinite(rawAmount) && amount > 0 && amount <= maxCages;
   const totalCost = individualCageCost.map((cost) => cost * amount);
   const { errorBag } = useResourceAvailability(totalCost);
   const durationPerCage = isInstantUnitTrainingEnabled
@@ -72,11 +79,25 @@ export const TrapperCages = () => {
     : TRAPPER_CAGE_BASE_DURATION / serverSpeed;
   const totalDuration = durationPerCage * amount;
 
-  const onSubmit = ({ amount }: { amount: number }) => {
+  const quickPresets = [
+    { label: '25%', value: Math.max(1, Math.floor(maxCages * 0.25)) },
+    { label: '50%', value: Math.max(1, Math.floor(maxCages * 0.5)) },
+    { label: t('Max'), value: maxCages },
+  ];
+
+  const onSubmit = ({ amount: submittedAmount }: { amount: number }) => {
+    const validAmount = Number.isFinite(submittedAmount)
+      ? Math.trunc(submittedAmount)
+      : 0;
+
+    if (validAmount <= 0 || validAmount > maxCages) {
+      return;
+    }
+
     form.reset();
 
     createEvent({
-      amount,
+      amount: validAmount,
       batchId: globalThis.crypto.randomUUID(),
       cachesToClearImmediately: [[currentVillageCacheKey, currentVillage.slug]],
     });
@@ -89,7 +110,7 @@ export const TrapperCages = () => {
     if (errorBag.length > 0 || maxCages === 0) {
       return t('Not enough resources');
     }
-    if (amount === 0) {
+    if (!isAmountValid) {
       return t('Select the amount of Trapper cages to build');
     }
 
@@ -143,7 +164,7 @@ export const TrapperCages = () => {
         />
       </SectionContent>
       <SectionContent>
-        <div className="p-2 border border-border">
+        <div className="rounded-lg border border-border bg-card p-3">
           <article className="flex flex-col gap-2 relative">
             <InformationPopover ariaLabel={t('Trapper cage')}>
               <Text>
@@ -169,9 +190,9 @@ export const TrapperCages = () => {
                   resources={individualCageCost}
                 />
                 <div className="flex gap-1 items-center">
-                  <Icon
-                    className="size-5"
-                    type="trapperCapacity"
+                  <LuClock
+                    aria-hidden="true"
+                    className="size-4 text-muted-foreground"
                   />
                   {formatTime(durationPerCage)}
                 </div>
@@ -185,9 +206,9 @@ export const TrapperCages = () => {
                   resources={totalCost}
                 />
                 <div className="flex gap-1 items-center">
-                  <Icon
-                    className="size-5"
-                    type="trapperCapacity"
+                  <LuClock
+                    aria-hidden="true"
+                    className="size-4 text-muted-foreground"
                   />
                   {formatTime(totalDuration)}
                 </div>
@@ -198,29 +219,38 @@ export const TrapperCages = () => {
               >
                 <div className="flex items-center gap-2">
                   <Slider
+                    aria-label={t('Trapper cage amount slider')}
                     min={0}
                     max={maxCages}
-                    value={[amount]}
+                    value={[sliderAmount]}
                     disabled={maxCages === 0}
                     onValueChange={([val]) => setValue('amount', val)}
                   />
                   <div className="flex w-30">
                     <Input
+                      aria-label={t('Trapper cage amount')}
                       type="number"
                       min={0}
                       max={maxCages}
                       {...register('amount', { valueAsNumber: true })}
                       value={amount}
                       disabled={maxCages === 0}
-                      onChange={(e) =>
-                        setValue('amount', Number(e.target.value))
-                      }
+                      onChange={(e) => {
+                        const parsed = Number.parseInt(e.target.value, 10);
+                        setValue(
+                          'amount',
+                          Number.isNaN(parsed) ? 0 : Math.max(0, parsed),
+                        );
+                      }}
                     />
                   </div>
                   <Button
                     type="button"
                     variant="outline"
                     size="fit"
+                    aria-label={t('Set maximum Trapper cages ({{max}})', {
+                      max: maxCages,
+                    })}
                     className="px-1.5 py-1 h-full"
                     disabled={maxCages === 0}
                     onClick={() => setValue('amount', maxCages)}
@@ -228,13 +258,29 @@ export const TrapperCages = () => {
                     ({maxCages})
                   </Button>
                 </div>
+                {maxCages > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {quickPresets.map(({ label, value }) => (
+                      <Button
+                        key={label}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        disabled={maxCages === 0}
+                        onClick={() => setValue('amount', value)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
                 <Button
                   size="fit"
                   type="submit"
                   disabled={
                     maxCages === 0 ||
-                    amount === 0 ||
-                    amount > maxCages ||
+                    !isAmountValid ||
                     remainingCapacity === 0
                   }
                 >

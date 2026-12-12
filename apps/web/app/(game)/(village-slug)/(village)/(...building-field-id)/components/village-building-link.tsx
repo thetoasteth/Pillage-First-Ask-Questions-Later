@@ -20,9 +20,22 @@ export const VillageBuildingLink = ({
   const buildingName = t(`BUILDINGS.${buildingId}.NAME`);
 
   const matchingBuildingField = useMemo<BuildingField | undefined>(() => {
-    return buildingFields.find(
-      (buildingField) => buildingField.buildingId === buildingId,
-    );
+    let highestLevelField: BuildingField | undefined;
+
+    for (const buildingField of buildingFields) {
+      if (buildingField.buildingId !== buildingId) {
+        continue;
+      }
+
+      if (
+        !highestLevelField ||
+        buildingField.level > highestLevelField.level
+      ) {
+        highestLevelField = buildingField;
+      }
+    }
+
+    return highestLevelField;
   }, [buildingFields, buildingId]);
 
   if (matchingBuildingField) {

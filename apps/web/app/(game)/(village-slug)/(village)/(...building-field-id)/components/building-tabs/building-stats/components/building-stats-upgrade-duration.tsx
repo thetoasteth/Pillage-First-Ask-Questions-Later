@@ -33,11 +33,13 @@ import { formatTime } from 'app/utils/time';
 
 export const BuildingStatsUpgradeDuration = () => {
   const { t } = useTranslation();
-  const { buildingField } = use(BuildingFieldContext);
+  const { buildingField, maxLevelByBuildingId } = use(BuildingFieldContext);
   const { effects } = useEffects();
   const tribe = useTribe();
 
-  const [mainBuildingLevel, setMainBuildingLevel] = useState<number>(1);
+  const [mainBuildingLevel, setMainBuildingLevel] = useState<number>(() =>
+    Math.max(1, maxLevelByBuildingId.get('MAIN_BUILDING') ?? 1),
+  );
 
   const { buildingId, level } = buildingField!;
   const building = getBuildingDefinition(buildingId);
@@ -100,7 +102,7 @@ export const BuildingStatsUpgradeDuration = () => {
             <TableHeader>
               <TableRow>
                 <TableHeaderCell>{t('Level')}</TableHeaderCell>
-                <TableHeaderCell colSpan={3}>
+                <TableHeaderCell>
                   {t('Upgrade duration at Main Building level {{level}}', {
                     level: mainBuildingLevel,
                   })}
@@ -122,7 +124,7 @@ export const BuildingStatsUpgradeDuration = () => {
                       key={levelNum}
                       {...(levelNum === level && { className: 'bg-muted' })}
                     >
-                      <TableCell>{levelNum}</TableCell>
+                      <TableHeaderCell>{levelNum}</TableHeaderCell>
                       <TableCell>
                         {formatTime(duration * buildingDurationModifier)}
                       </TableCell>

@@ -21,6 +21,8 @@ export const ReinforcementRelocationForm = () => {
     form,
     formData,
     isConfirmationStepOpen,
+    isSendingTroops,
+    isValidating,
     onConfirm,
     onFormSubmit,
     tribe,
@@ -46,12 +48,20 @@ export const ReinforcementRelocationForm = () => {
             extraContent: <ReinforcementRelocationActionSelector />,
           }}
           footer={{
-            content: <Button type="submit">{t('Confirm')}</Button>,
+            content: (
+              <Button
+                disabled={isValidating}
+                type="submit"
+              >
+                {t('Confirm')}
+              </Button>
+            ),
           }}
         />
         {formData ? (
           <TroopMovementConfirmationModal
             isOpen={isConfirmationStepOpen}
+            isPending={isSendingTroops}
             onClose={closeConfirmationStep}
             onConfirm={onConfirm}
             formData={formData}

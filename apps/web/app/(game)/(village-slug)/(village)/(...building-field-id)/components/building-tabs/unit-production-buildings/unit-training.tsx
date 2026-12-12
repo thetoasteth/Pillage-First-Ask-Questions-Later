@@ -1,6 +1,7 @@
-import { use, useMemo } from 'react';
+import { use } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TroopTrainingBuildingId } from '@pillage-first/types/models/building';
+import { LuLock } from 'react-icons/lu';
+import { getUnitDefinition } from '@pillage-first/game-assets/utils/units';
 import { Bookmark } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/bookmark';
 import { useUnitResearch } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/hooks/use-unit-research';
 import { useUnits } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/hooks/use-units';
@@ -12,7 +13,6 @@ import {
   UnitOverview,
   UnitOwnedTroops,
   UnitRecruitment,
-  UnitRequirements,
 } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/unit-production-buildings/components/unit-card';
 import { BuildingFieldContext } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/providers/building-field-context';
 import {
@@ -20,6 +20,7 @@ import {
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { TroopTrainingTable } from 'app/(game)/(village-slug)/components/troop-training-table';
+import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useTabParam } from 'app/(game)/(village-slug)/hooks/routes/use-tab-param';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Icon } from 'app/components/icon';
@@ -32,18 +33,36 @@ export const UnitTraining = () => {
   const { getTribeUnitsByCategory } = useUnits();
   const { isUnitResearched } = useUnitResearch();
   const { buildingField } = use(BuildingFieldContext);
+  const { currentVillage } = useCurrentVillage();
 
-  const buildingId = buildingField!.buildingId as TroopTrainingBuildingId;
+  const currentBuildingId = buildingField!.buildingId;
+  const { category, buildingId } =
+    troopTrainingBuildingConfigMap.get(currentBuildingId)!;
 
-  const { category } = troopTrainingBuildingConfigMap.get(buildingId)!;
-
-  const units = getTribeUnitsByCategory(category);
-  const tabs = useMemo(() => units.map((unit) => unit.id), [units]);
+  const tribeUnits = getTribeUnitsByCategory(category);
+  // Only researched units can be trained here; unresearched units live in the Academy.
+  const units = tribeUnits.filter(({ id }) => isUnitResearched(id));
+  const hiddenUnitCount = tribeUnits.length - units.length;
+  const tabs = units.map((unit) => unit.id);
   const { tabIndex, navigateToTab } = useTabParam(
     tabs,
-    `${buildingId.toLowerCase()}-unit-training-tab`,
+    `${currentBuildingId.toLowerCase()}-unit-training-tab`,
     tabs[0],
   );
+
+  const hasUnmetBuildingRequirements = (
+    unitId: (typeof units)[number]['id'],
+  ) => {
+    const { recruitmentRequirements } = getUnitDefinition(unitId);
+
+    return recruitmentRequirements.some(
+      ({ buildingId: requiredBuildingId, level }) =>
+        !currentVillage.buildingFields.some(
+          (field) =>
+            field.buildingId === requiredBuildingId && field.level >= level,
+        ),
+    );
+  };
 
   return (
     <Section>
@@ -59,44 +78,68 @@ export const UnitTraining = () => {
         <Text as="h2">{t('Train units')}</Text>
       </SectionContent>
       <TroopTrainingTable buildingId={buildingId} />
-      <Tabs
-        value={tabs[tabIndex] ?? tabs[0]}
-        onValueChange={(value) => {
-          navigateToTab(value);
-        }}
-      >
-        <TabList>
+      {units.length === 0 ? (
+        <Text variant="muted">
+          {t('No units researched yet. Research units in the Academy.')}
+        </Text>
+      ) : (
+        <Tabs
+          value={tabs[tabIndex] ?? tabs[0]}
+          onValueChange={(value) => {
+            navigateToTab(value);
+          }}
+        >
+          <TabList>
+            {units.map(({ id }) => (
+              <Tab
+                key={id}
+                value={id}
+              >
+                <div className="inline-flex items-center gap-2">
+                  <Icon
+                    type={unitIdToUnitIconMapper(id)}
+                    className="size-4"
+                  />
+                  <span>{t(`UNITS.${id}.NAME`)}</span>
+                  {hasUnmetBuildingRequirements(id) && (
+                    <LuLock
+                      className="size-3 text-muted-foreground"
+                      aria-label={t('Building requirements not met')}
+                      data-tooltip-id="general-tooltip"
+                      data-tooltip-content={t('Building requirements not met')}
+                    />
+                  )}
+                </div>
+              </Tab>
+            ))}
+          </TabList>
           {units.map(({ id }) => (
-            <Tab
+            <TabPanel
               key={id}
               value={id}
             >
-              <div className="inline-flex items-center gap-2">
-                <Icon
-                  type={unitIdToUnitIconMapper(id)}
-                  className="size-4"
-                />
-                {t(`UNITS.${id}.NAME`)}
-              </div>
-            </Tab>
+              <UnitCard unitId={id}>
+                <UnitOverview showUnitLevel />
+                <UnitOwnedTroops />
+                <UnitAttributes />
+                <UnitCost />
+                <UnitRecruitment />
+              </UnitCard>
+            </TabPanel>
           ))}
-        </TabList>
-        {units.map(({ id }) => (
-          <TabPanel
-            key={id}
-            value={id}
-          >
-            <UnitCard unitId={id}>
-              <UnitOverview showUnitLevel />
-              <UnitOwnedTroops />
-              <UnitAttributes />
-              <UnitCost />
-              {!isUnitResearched(id) && <UnitRequirements />}
-              <UnitRecruitment />
-            </UnitCard>
-          </TabPanel>
-        ))}
-      </Tabs>
+        </Tabs>
+      )}
+      {units.length > 0 && hiddenUnitCount > 0 && (
+        <Text
+          variant="muted"
+          className="text-sm"
+        >
+          {t(
+            '{{count}} more units can be researched in the Academy.',
+            { count: hiddenUnitCount },
+          )}
+        </Text>
+      )}
     </Section>
   );
 };

@@ -94,23 +94,29 @@ export const CombatSimulatorTroopControlsRows = ({
                   </div>
                 ) : (
                   <Input
-                    aria-label={amountLabel}
+                    aria-label={t('{{unitName}} amount', {
+                      unitName: t(`UNITS.${unit.id}.NAME`),
+                    })}
                     autoComplete="off"
                     className="mx-auto px-1 max-w-12 text-center"
                     hideSpinner
                     min={0}
+                    placeholder="0"
                     size="fit"
                     type="number"
-                    value={troop?.amount ?? 0}
+                    value={(troop?.amount ?? 0) === 0 ? '' : troop?.amount}
                     onFocus={(event) => {
                       event.currentTarget.select();
                     }}
                     onChange={(event) => {
+                      const nextAmount = event.currentTarget.valueAsNumber;
                       onTroopsChange(
                         updateTroopAmount(
                           troops,
                           unit.id,
-                          event.currentTarget.valueAsNumber || 0,
+                          Number.isFinite(nextAmount) && nextAmount > 0
+                            ? Math.trunc(nextAmount)
+                            : 0,
                         ),
                       );
                     }}

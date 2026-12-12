@@ -127,6 +127,14 @@ export const troopTrainingBuildingConfigMap = new Map<
       category: 'administration',
     },
   ],
+  [
+    'COMMAND_CENTER',
+    {
+      buildingId: 'RESIDENCE',
+      durationEffect: 'residenceTrainingDuration',
+      category: 'administration',
+    },
+  ],
 ]);
 
 type UnitCardContextState = {
@@ -236,7 +244,7 @@ export const UnitOwnedTroops = () => {
   return (
     <section className="flex gap-2">
       <span className="text-muted-foreground">
-        {t('Owned by this village')}:
+        {`${t('Owned by this village')}:`}
       </span>
       <Popover>
         <PopoverTrigger
@@ -293,6 +301,14 @@ export const UnitAttributes = () => {
 
   const unit = getUnitDefinition(unitId);
 
+  const formatAttributeValue = (value: number): string => {
+    const rounded = Math.round(value * 10) / 10;
+
+    return Number.isInteger(rounded)
+      ? formatNumber(rounded)
+      : rounded.toFixed(1);
+  };
+
   const dynamicAttributes: Pick<
     UnitAttributes,
     'attack' | 'infantryDefence' | 'cavalryDefence'
@@ -314,7 +330,7 @@ export const UnitAttributes = () => {
   return (
     <section className="flex flex-col gap-2">
       <Text as="h3">
-        {t('Attributes at level {{level}}', { level: unitLevel })}
+        {t('Attributes at level {{level}}', { level: unitVirtualLevel })}
       </Text>
       <div className="flex gap-2 items-center">
         <div className="flex gap-2 flex-wrap">
@@ -326,18 +342,24 @@ export const UnitAttributes = () => {
               <Icon
                 className="size-5"
                 type={key as keyof UnitAttributes}
+                aria-hidden
               />
+              <span className="sr-only">
+                {t(`ICONS.${key as keyof UnitAttributes}`)}
+              </span>
               <Text>
                 <span
                   className={clsx(
                     unitLevel !== unitVirtualLevel && 'text-warning',
                   )}
                 >
-                  {calculateSmithyImprovedUnitValue({
-                    baseValue: value,
-                    level: unitVirtualLevel,
-                    upkeep: unit.unitWheatConsumption,
-                  }).toFixed(1)}
+                  {formatAttributeValue(
+                    calculateSmithyImprovedUnitValue({
+                      baseValue: value,
+                      level: unitVirtualLevel,
+                      upkeep: unit.unitWheatConsumption,
+                    }),
+                  )}
                 </span>
               </Text>
             </span>
@@ -350,8 +372,12 @@ export const UnitAttributes = () => {
               <Icon
                 className="size-5"
                 type={key as keyof UnitAttributes}
+                aria-hidden
               />
-              <Text>{value}</Text>
+              <span className="sr-only">
+                {t(`ICONS.${key as keyof UnitAttributes}`)}
+              </span>
+              <Text>{formatAttributeValue(value)}</Text>
             </span>
           ))}
         </div>
@@ -414,7 +440,7 @@ export const UnitResearch = () => {
     return (
       <section className="flex flex-col gap-2">
         <Text as="h3">{t('Research')}</Text>
-        <Text className="text-green-600">
+        <Text className="text-green-600 dark:text-green-400">
           {t('{{unit}} is currently being researched', {
             unit: t(`UNITS.${unitId}.NAME`),
           })}
@@ -427,7 +453,7 @@ export const UnitResearch = () => {
     return (
       <section className="flex flex-col gap-2">
         <Text as="h3">{t('Research')}</Text>
-        <Text className="text-green-600">
+        <Text className="text-green-600 dark:text-green-400">
           {t('{{unit}} researched', {
             unit: t(`UNITS.${unitId}.NAME`),
           })}
@@ -549,10 +575,11 @@ export const UnitImprovement = () => {
   const { errorBag: hasEnoughGranaryCapacityErrorBag } =
     useHasEnoughStorageCapacity('granaryCapacity', upgradeCost);
 
-  const smithyLevel =
-    currentVillage.buildingFields.find(
-      ({ buildingId }) => buildingId === 'SMITHY',
-    )?.level ?? 0;
+  const smithyLevel = currentVillage.buildingFields.reduce(
+    (maxLevel, { buildingId, level }) =>
+      buildingId === 'SMITHY' ? Math.max(maxLevel, level) : maxLevel,
+    0,
+  );
 
   const isSmithyLevelHigherThanNextUpgradeLevel =
     smithyLevel >= unitVirtualLevel + 1;
@@ -589,7 +616,7 @@ export const UnitImprovement = () => {
     return (
       <section className="flex flex-col gap-2">
         <Text as="h3">{t('Improvement')}</Text>
-        <Text className="text-green-600">
+        <Text className="text-green-600 dark:text-green-400">
           {t('{{unit}} is fully upgraded', {
             unit: t(`UNITS.${unitId}.NAME`),
           })}
@@ -723,6 +750,7 @@ export const UnitCost = () => {
 export const UnitHealingCost = () => {
   const { unitId } = use(UnitCardContext);
   const { t } = useTranslation();
+  const currentResources = use(CurrentVillageLiveResourcesSnapshotContext);
   const { developerSettings } = useDeveloperSettings();
   const { baseRecruitmentDuration, baseRecruitmentCost } =
     getUnitDefinition(unitId);
@@ -746,7 +774,10 @@ export const UnitHealingCost = () => {
     <section className="flex flex-col gap-2 pt-2 border-t border-border">
       <Text as="h3">{t('Cost and healing duration')}</Text>
       <div className="flex gap-2 items-start justify-start flex-wrap">
-        <Resources resources={individualHealingCost} />
+        <Resources
+          availableResources={currentResources}
+          resources={individualHealingCost}
+        />
         <div className="flex gap-1 items-center">
           <Icon
             className="size-5"
@@ -810,20 +841,35 @@ export const UnitRecruitment = () => {
 
   const { buildingId } = troopTrainingConfig!;
   const { register, handleSubmit, setValue, watch } = form;
-  const amount = watch('amount');
+  const rawAmount = watch('amount');
+  const amount = Number.isFinite(rawAmount)
+    ? Math.max(0, Math.trunc(rawAmount))
+    : 0;
+  const sliderAmount = Math.min(amount, maxUnits);
+  const isAmountValid =
+    Number.isFinite(rawAmount) && amount > 0 && amount <= maxUnits;
   const duration = Math.trunc(total * individualUnitRecruitmentDuration);
 
   const formattedDuration = formatTime(duration * amount);
 
   const totalCost = individualUnitRecruitmentCost.map((cost) => cost * amount);
+  const unitName = t(`UNITS.${unitId}.NAME`);
 
-  const onSubmit = ({ amount }: { amount: number }) => {
+  const onSubmit = ({ amount: submittedAmount }: { amount: number }) => {
+    const validAmount = Number.isFinite(submittedAmount)
+      ? Math.trunc(submittedAmount)
+      : 0;
+
+    if (validAmount <= 0 || validAmount > maxUnits) {
+      return;
+    }
+
     form.reset();
 
     createTroopTrainingEvent({
       batchId: window.crypto.randomUUID(),
       buildingId,
-      amount,
+      amount: validAmount,
       unitId,
       durationEffectId: durationEffect,
       cachesToClearImmediately: [[currentVillageCacheKey, currentVillage.slug]],
@@ -838,6 +884,28 @@ export const UnitRecruitment = () => {
       </section>
     );
   }
+
+  const isInputDisabled = maxUnits === 0 || errorBag.length > 0;
+  const quickPresets = [
+    { label: '25%', value: Math.max(1, Math.floor(maxUnits * 0.25)) },
+    { label: '50%', value: Math.max(1, Math.floor(maxUnits * 0.5)) },
+    { label: t('Max'), value: maxUnits },
+  ];
+
+  const submitLabel = (() => {
+    if (maxUnits === 0) {
+      return t('Not enough resources');
+    }
+
+    if (!isAmountValid) {
+      return t('Select the amount of units to train');
+    }
+
+    return t('Train {{count}} {{unit}}', {
+      count: amount,
+      unit: t(`UNITS.${unitId}.NAME`, { count: amount }),
+    });
+  })();
 
   return (
     <section className="flex flex-col gap-2">
@@ -870,41 +938,69 @@ export const UnitRecruitment = () => {
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Slider
+              aria-label={t('{{unit}} training amount slider', {
+                unit: unitName,
+              })}
               min={0}
               max={maxUnits}
-              value={[amount]}
-              disabled={maxUnits === 0 || errorBag.length > 0}
+              value={[sliderAmount]}
+              disabled={isInputDisabled}
               onValueChange={([val]) => setValue('amount', val)}
             />
             <div className="flex w-30">
               <Input
+                aria-label={t('{{unit}} training amount', { unit: unitName })}
                 type="number"
                 min={0}
                 max={maxUnits}
                 {...register('amount', { valueAsNumber: true })}
                 value={amount}
-                disabled={maxUnits === 0 || errorBag.length > 0}
-                onChange={(e) => setValue('amount', Number(e.target.value))}
+                disabled={isInputDisabled}
+                onChange={(e) => {
+                  const parsed = Number.parseInt(e.target.value, 10);
+                  setValue('amount', Number.isNaN(parsed) ? 0 : Math.max(0, parsed));
+                }}
               />
             </div>
             <Button
               type="button"
               variant="outline"
               size="fit"
+              aria-label={t('Set maximum trainable {{unit}} ({{max}})', {
+                unit: unitName,
+                max: maxUnits,
+              })}
               className="px-1.5 py-1 h-full"
-              disabled={maxUnits === 0 || errorBag.length > 0}
+              disabled={isInputDisabled}
               onClick={() => setValue('amount', maxUnits)}
             >
               ({maxUnits})
             </Button>
           </div>
+          {maxUnits > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {quickPresets.map(({ label, value }) => (
+                <Button
+                  key={label}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  disabled={isInputDisabled}
+                  onClick={() => setValue('amount', value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
         <Button
           size="fit"
           type="submit"
-          disabled={maxUnits === 0 || amount === 0 || errorBag.length > 0}
+          disabled={!isAmountValid || isInputDisabled}
         >
-          {t('Train')}
+          {submitLabel}
         </Button>
       </form>
       <ErrorBag errorBag={errorBag} />
@@ -947,16 +1043,32 @@ export const UnitHealing = ({ woundedAmount }: UnitHealingProps) => {
 
   const form = useForm({ defaultValues: { amount: 0 } });
   const { register, handleSubmit, setValue, watch } = form;
-  const amount = Math.min(watch('amount'), maxHealable);
+  const rawAmount = watch('amount');
+  const amount = Number.isFinite(rawAmount)
+    ? Math.max(0, Math.trunc(rawAmount))
+    : 0;
+  const sliderAmount = Math.min(amount, maxHealable);
+  const isAmountValid =
+    Number.isFinite(rawAmount) && amount > 0 && amount <= maxHealable;
   const perUnitHealingDuration = isInstantUnitTrainingEnabled
     ? 0
     : Math.ceil(
         hospitalTrainingDurationModifier * baseRecruitmentDuration * 0.5,
       );
   const totalCost = individualHealingCost.map((cost) => cost * amount);
+  const unitName = t(`UNITS.${unitId}.NAME`);
+  const quickPresets = [
+    { label: '25%', value: Math.max(1, Math.floor(maxHealable * 0.25)) },
+    { label: '50%', value: Math.max(1, Math.floor(maxHealable * 0.5)) },
+    { label: t('Max'), value: maxHealable },
+  ];
 
-  const onSubmit = ({ amount }: { amount: number }) => {
-    if (amount <= 0) {
+  const onSubmit = ({ amount: submittedAmount }: { amount: number }) => {
+    const validAmount = Number.isFinite(submittedAmount)
+      ? Math.trunc(submittedAmount)
+      : 0;
+
+    if (validAmount <= 0 || validAmount > maxHealable) {
       return;
     }
 
@@ -965,7 +1077,7 @@ export const UnitHealing = ({ woundedAmount }: UnitHealingProps) => {
     createTroopTrainingEvent({
       batchId: window.crypto.randomUUID(),
       buildingId,
-      amount,
+      amount: validAmount,
       unitId,
       durationEffectId: 'hospitalTrainingDuration',
       cachesToClearImmediately: [
@@ -980,7 +1092,7 @@ export const UnitHealing = ({ woundedAmount }: UnitHealingProps) => {
       return t('Not enough resources');
     }
 
-    if (amount === 0) {
+    if (!isAmountValid) {
       return t('Select the amount of units to heal');
     }
 
@@ -1018,27 +1130,36 @@ export const UnitHealing = ({ woundedAmount }: UnitHealingProps) => {
       >
         <div className="flex items-center gap-2">
           <Slider
+            aria-label={t('{{unit}} healing amount slider', { unit: unitName })}
             min={0}
             max={maxHealable}
-            value={[amount]}
+            value={[sliderAmount]}
             disabled={maxHealable === 0}
             onValueChange={([value]) => setValue('amount', value)}
           />
           <div className="flex w-30">
             <Input
+              aria-label={t('{{unit}} healing amount', { unit: unitName })}
               type="number"
               min={0}
               max={maxHealable}
               {...register('amount', { valueAsNumber: true })}
               value={amount}
               disabled={maxHealable === 0}
-              onChange={(e) => setValue('amount', Number(e.target.value))}
+              onChange={(e) => {
+                const parsed = Number.parseInt(e.target.value, 10);
+                setValue('amount', Number.isNaN(parsed) ? 0 : Math.max(0, parsed));
+              }}
             />
           </div>
           <Button
             type="button"
             variant="outline"
             size="fit"
+            aria-label={t('Set maximum healable {{unit}} ({{max}})', {
+              unit: unitName,
+              max: maxHealable,
+            })}
             className="px-1.5 py-1 h-full"
             disabled={maxHealable === 0}
             onClick={() => setValue('amount', maxHealable)}
@@ -1046,10 +1167,27 @@ export const UnitHealing = ({ woundedAmount }: UnitHealingProps) => {
             ({maxHealable})
           </Button>
         </div>
+        {maxHealable > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {quickPresets.map(({ label, value }) => (
+              <Button
+                key={label}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                disabled={maxHealable === 0}
+                onClick={() => setValue('amount', value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        )}
         <Button
           size="fit"
           type="submit"
-          disabled={maxHealable === 0 || amount === 0}
+          disabled={maxHealable === 0 || !isAmountValid}
         >
           {buttonLabel}
         </Button>

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaPen } from 'react-icons/fa6';
-import { LuTrash } from 'react-icons/lu';
+import { LuChevronRight, LuTrash } from 'react-icons/lu';
 import { Bookmark } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/bookmark';
 import { CreateFarmListModal } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/rally-point/components/farm-list/create-farm-list-modal';
 import { EditFarmListModal } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/rally-point/components/farm-list/edit-farm-list-modal';
@@ -14,6 +14,14 @@ import { usePlayerVillageListing } from 'app/(game)/(village-slug)/hooks/use-pla
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from 'app/components/ui/dialog';
 import { useDialog } from 'app/hooks/use-dialog';
 
 export const RallyPointFarmList = () => {
@@ -29,6 +37,12 @@ export const RallyPointFarmList = () => {
     closeModal: closeEditFarmListModal,
     data: editModalData,
   } = useDialog<number>();
+  const {
+    isOpen: isDeleteModalOpen,
+    openModal: openDeleteModal,
+    closeModal: closeDeleteModal,
+    data: deleteModalData,
+  } = useDialog<{ id: number; name: string }>();
   const { farmLists, deleteFarmList } = useFarmLists();
   const { playerVillages } = usePlayerVillageListing();
 
@@ -79,20 +93,26 @@ export const RallyPointFarmList = () => {
                 {farmListsByVillage[village.id].map((list) => (
                   <details
                     key={list.id}
-                    className="group border"
+                    className="group rounded-lg border border-border bg-card overflow-hidden"
                   >
                     <summary className="flex items-center justify-between p-2 cursor-pointer hover:bg-muted/50 transition-colors list-none">
                       <div className="flex items-center gap-2">
+                        <LuChevronRight
+                          aria-hidden="true"
+                          className="size-4 text-muted-foreground transition-transform group-open:rotate-90"
+                        />
                         <Text className="font-medium">{list.name}</Text>
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="font-normal text-muted-foreground">
+                        <span className="font-normal text-muted-foreground tabular-nums">
                           {list.targetCount}/100
                         </span>
                         <Button
+                          type="button"
                           variant="ghost"
                           size="icon"
                           className="size-8"
+                          aria-label={t('Edit {{name}}', { name: list.name })}
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -102,20 +122,22 @@ export const RallyPointFarmList = () => {
                           <FaPen className="size-4" />
                         </Button>
                         <Button
+                          type="button"
                           variant="ghost"
                           size="icon"
                           className="size-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                          aria-label={t('Delete {{name}}', { name: list.name })}
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            deleteFarmList(list.id);
+                            openDeleteModal({ id: list.id, name: list.name });
                           }}
                         >
                           <LuTrash className="size-4" />
                         </Button>
                       </div>
                     </summary>
-                    <div className="p-2 border-t bg-muted/10">
+                    <div className="p-2 border-t border-border bg-muted/10">
                       <Text className="text-sm text-muted-foreground text-center">
                         {t('No targets in this farm list.')}
                       </Text>
@@ -146,6 +168,43 @@ export const RallyPointFarmList = () => {
         id={editModalData!}
         onClose={closeEditFarmListModal}
       />
+      <Dialog
+        open={isDeleteModalOpen}
+        onOpenChange={(open) => !open && closeDeleteModal()}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('Delete farm list')}</DialogTitle>
+            <DialogDescription>
+              {t(
+                'Are you sure you want to delete "{{name}}"? This action cannot be undone.',
+                { name: deleteModalData?.name ?? '' },
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closeDeleteModal}
+            >
+              {t('Cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (deleteModalData) {
+                  deleteFarmList(deleteModalData.id);
+                }
+                closeDeleteModal();
+              }}
+            >
+              {t('Delete')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Section>
   );
 };

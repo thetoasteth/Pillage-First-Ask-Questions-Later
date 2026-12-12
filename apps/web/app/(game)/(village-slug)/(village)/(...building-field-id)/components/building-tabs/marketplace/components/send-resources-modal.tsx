@@ -43,10 +43,7 @@ export const SendResourcesModal = ({
     >
       <DialogContent>
         {formState.isConfirmationOpen ? (
-          <SendResourcesConfirmationStep
-            formState={formState}
-            onConfirm={onClose}
-          />
+          <SendResourcesConfirmationStep formState={formState} />
         ) : (
           <SendResourcesFormContent
             formState={formState}

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { BuildingField as BuildingFieldType } from '@pillage-first/types/models/building-field';
 
@@ -8,8 +9,18 @@ type EmptyBuildingFieldProps = {
 export const EmptyBuildingField = ({
   buildingFieldId,
 }: EmptyBuildingFieldProps) => {
+  const { t } = useTranslation();
   const isRallyPointSlot = buildingFieldId === 39;
   const isWallSlot = buildingFieldId === 40;
+  const isMainBuildingSlot = buildingFieldId === 38;
+
+  const slotLabel = isRallyPointSlot
+    ? t('Rally Point site')
+    : isWallSlot
+      ? t('Wall site')
+      : isMainBuildingSlot
+        ? t('Main Building site')
+        : t('Building site');
 
   if (isWallSlot) {
     return (
@@ -17,12 +28,13 @@ export const EmptyBuildingField = ({
         to={`${buildingFieldId}`}
         relative="route"
         data-building-field-id={buildingFieldId}
-        className="group relative flex size-11 lg:size-16 items-center justify-center rounded-full border border-amber-100/60 bg-stone-900/45 backdrop-blur-[2px] text-amber-50 shadow-md transition-[background-color,border-color,transform] hover:scale-108 hover:border-amber-200 hover:bg-stone-900/65 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+        aria-label={slotLabel}
+        className="pointer-events-auto group relative flex size-9 sm:size-11 lg:size-16 items-center justify-center rounded-full border border-amber-100/60 bg-stone-900/45 backdrop-blur-[2px] text-amber-50 shadow-md transition-[background-color,border-color,transform] hover:scale-108 hover:border-amber-200 hover:bg-stone-900/65 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
       >
         <svg
           viewBox="0 0 40 40"
           aria-hidden="true"
-          className="size-6 lg:size-8"
+          className="size-5 sm:size-6 lg:size-8"
         >
           {/* Subtle gate/battlement crest indicating where to build the perimeter wall */}
           <path
@@ -44,7 +56,8 @@ export const EmptyBuildingField = ({
       to={`${buildingFieldId}`}
       relative="route"
       data-building-field-id={buildingFieldId}
-      className="group relative flex size-10 lg:size-16 items-center justify-center rounded-full transition-transform duration-200 hover:scale-108 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+      aria-label={slotLabel}
+      className="pointer-events-auto group relative flex size-8 sm:size-10 lg:size-16 items-center justify-center rounded-full transition-transform duration-200 hover:scale-108 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
     >
       <svg
         viewBox="0 0 100 100"

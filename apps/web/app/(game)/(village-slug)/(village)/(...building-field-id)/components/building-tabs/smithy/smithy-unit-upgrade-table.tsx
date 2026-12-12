@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,6 +9,7 @@ import {
   getUnitDefinition,
 } from '@pillage-first/game-assets/utils/units';
 import type { Unit } from '@pillage-first/types/models/unit';
+import { useUnitImprovementLevel } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/unit-production-buildings/components/hooks/use-unit-improvement-level';
 import {
   OverflowContainer,
   Section,
@@ -50,6 +52,7 @@ export const SmithyUnitUpgradeTable = () => {
   const [selectedUnitId, setSelectedUnitId] = useState<Unit['id']>(
     upgradableUnits[0].id,
   );
+  const { unitLevel } = useUnitImprovementLevel(selectedUnitId);
   const selectedUnit = getUnitDefinition(selectedUnitId);
   const upgradeStats = [
     { id: 'attack', value: selectedUnit.attack, label: t('Attack') },
@@ -84,7 +87,10 @@ export const SmithyUnitUpgradeTable = () => {
             setSelectedUnitId(value);
           }}
         >
-          <SelectTrigger className="w-fit">
+          <SelectTrigger
+            className="w-fit"
+            aria-label={t('Select unit')}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -135,7 +141,10 @@ export const SmithyUnitUpgradeTable = () => {
                 );
 
                 return (
-                  <TableRow key={level}>
+                  <TableRow
+                    key={level}
+                    className={clsx(level === unitLevel && 'bg-muted')}
+                  >
                     <TableCell className="font-medium">{level}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-2 whitespace-nowrap justify-center">

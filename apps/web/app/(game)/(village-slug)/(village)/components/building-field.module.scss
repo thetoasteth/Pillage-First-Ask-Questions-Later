@@ -6,7 +6,7 @@ $building-positions: (
   // Outer valley resource zones (1-18), positioned naturally with clear label spacing
   // Slot 14 (Wood) anchors the bottom-right woodland clearing; Slot 2 (Wheat) joins the southern farmland
   1: (19% 27%),
-  2: (70% 56%),
+  2: (70% 57%),
   3: (19% 72%),
   4: (34% 17%),
   5: (33% 40%),
@@ -17,35 +17,35 @@ $building-positions: (
   10: (42% 71%),
   11: (45% 87%),
   12: (65% 19%),
-  13: (64% 34%),
+  13: (69% 42.5%),
   14: (79% 87%),
   15: (61% 78%),
   16: (82% 33%),
   17: (88% 48%),
   18: (82% 69%),
-  // Inner village courtyard plots (19-38), strictly inside the perimeter wall
-  19: (43% 30%),
-  20: (29% 36%),
-  21: (25% 48%),
-  22: (26% 60%),
-  23: (33% 70%),
-  24: (42% 76%),
-  25: (53% 77%),
-  26: (59% 73%),
-  27: (66% 58%),
-  28: (67% 46%),
-  29: (65% 38%),
-  30: (56% 25%),
-  31: (46% 21%),
-  32: (36% 25%),
-  33: (35% 45%),
-  34: (54% 35%),
-  35: (59% 47%),
-  36: (58% 57%),
-  37: (36% 58%),
+  // Inner village courtyard plots (19-38), balanced for full 22-slot villages with zero hitbox overlap
+  19: (44.5% 32%),
+  20: (26% 35.5%),
+  21: (23.5% 47%),
+  22: (24% 58.5%),
+  23: (30.5% 69.5%),
+  24: (40% 76.5%),
+  25: (51.5% 78.5%),
+  26: (64.5% 66%),
+  27: (69.5% 56.5%),
+  28: (69.5% 46%),
+  29: (66.5% 35.5%),
+  30: (57% 23.5%),
+  31: (46% 19.5%),
+  32: (35.5% 24%),
+  33: (35.5% 41.5%),
+  34: (56% 34.5%),
+  35: (59% 46%),
+  36: (58.5% 58%),
+  37: (36% 60.5%),
   38: (45% 50%),
   // Rally Point (39) beside the cobbled town square
-  39: (49% 64%),
+  39: (48.5% 66.5%),
   // City Wall (40) integrated directly on the main bottom-right gatehouse
   40: (72% 78%)
 );
@@ -58,6 +58,17 @@ $building-positions: (
       top: $top;
       left: list.nth($coords, 2);
       z-index: math.round(math.div($top, 1%));
+    }
+  }
+
+  @media (max-width: 479px) {
+    &--8 {
+      left: 14.5%;
+    }
+
+    &--11,
+    &--14 {
+      left: 85.5%;
     }
   }
 }

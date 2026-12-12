@@ -49,7 +49,7 @@ export const CombatSimulatorAttackerControlsRow = ({
   const breweryLevelLabel = t('Brewery level');
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card [&_[data-simulator-unit-table]>div]:rounded-none [&_[data-simulator-unit-table]>div]:border-x-0 [&_[data-simulator-unit-table]>div]:border-b-0">
       <CombatSimulatorParticipantControlsTable>
         <thead>
           <tr className="bg-red-800/80 text-white dark:bg-red-950/60 dark:text-red-50">
@@ -63,6 +63,7 @@ export const CombatSimulatorAttackerControlsRow = ({
                   {canSwapPlayerRole && (
                     <Button
                       aria-label={t('Swap roles')}
+                      className="text-foreground"
                       data-tooltip-content={t('Swap roles')}
                       data-tooltip-id="general-tooltip"
                       size="icon"
@@ -152,19 +153,21 @@ export const CombatSimulatorAttackerControlsRow = ({
           </tr>
         </thead>
       </CombatSimulatorParticipantControlsTable>
-      <UnitTable
-        includeHero={canSetHero}
-        tribe={state.attacker.tribe}
-      >
-        <CombatSimulatorTroopControlsRows
-          id="attacker"
-          tribe={state.attacker.tribe}
+      <div data-simulator-unit-table="">
+        <UnitTable
           includeHero={canSetHero}
-          troops={state.attacker.troops}
-          onTroopsChange={setAttackerTroops}
-          onSmithyImprovementLevelChange={setAttackerSmithyImprovementLevel}
-        />
-      </UnitTable>
+          tribe={state.attacker.tribe}
+        >
+          <CombatSimulatorTroopControlsRows
+            id="attacker"
+            tribe={state.attacker.tribe}
+            includeHero={canSetHero}
+            troops={state.attacker.troops}
+            onTroopsChange={setAttackerTroops}
+            onSmithyImprovementLevelChange={setAttackerSmithyImprovementLevel}
+          />
+        </UnitTable>
+      </div>
       {canSetHero && (
         <CombatSimulatorHeroStatsControlsRow
           participantRole="attacker"

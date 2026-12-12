@@ -9,6 +9,7 @@ import type {
   VillageBuildingEffect,
 } from '@pillage-first/types/models/effect';
 import type { TroopLike } from '@pillage-first/types/models/troop';
+import { formatNumber } from '@pillage-first/utils/format';
 import {
   calculateComputedEffect,
   getEffectBreakdown,
@@ -424,7 +425,9 @@ const WheatConsumptionBreakdown = ({
                   <Text>{label}</Text>
                 </TableCell>
                 <TableCell>
-                  <Text>{amount === 0 ? 0 : -amount}</Text>
+                  <Text className="tabular-nums">
+                    {formatNumber(amount === 0 ? 0 : -amount)}
+                  </Text>
                 </TableCell>
               </TableRow>
             ))}
@@ -433,7 +436,9 @@ const WheatConsumptionBreakdown = ({
                 <Text>{t('Total consumption')}</Text>
               </TableCell>
               <TableCell>
-                <Text>{-(populationConsumption + troopConsumption)}</Text>
+                <Text className="tabular-nums">
+                  {formatNumber(-(populationConsumption + troopConsumption))}
+                </Text>
               </TableCell>
             </TableRow>
           </TableBody>
@@ -763,7 +768,7 @@ export const ProductionOverview = ({
             <TableBody>
               {!hasBaseProduction && (
                 <TableRow>
-                  <TableCell colSpan={3}>
+                  <TableCell colSpan={4}>
                     <Text>{t('No resource production')}</Text>
                   </TableCell>
                 </TableRow>
@@ -779,7 +784,9 @@ export const ProductionOverview = ({
                         <Text>{t('Hero')}</Text>
                       </TableCell>
                       <TableCell>
-                        <Text>{value}</Text>
+                        <Text className="tabular-nums">
+                          {formatNumber(value)}
+                        </Text>
                       </TableCell>
                       <TableCell>
                         <Text>-</Text>
@@ -799,10 +806,12 @@ export const ProductionOverview = ({
                             <Text>{t(`ITEMS.${name}.NAME`)}</Text>
                           </TableCell>
                           <TableCell>
-                            <Text>{value}</Text>
+                            <Text className="tabular-nums">
+                              {formatNumber(value)}
+                            </Text>
                           </TableCell>
                           <TableCell>
-                            <Text>0</Text>
+                            <Text className="tabular-nums">0</Text>
                           </TableCell>
                         </TableRow>
                       );
@@ -829,10 +838,12 @@ export const ProductionOverview = ({
                             </Text>
                           </TableCell>
                           <TableCell>
-                            <Text>{value}</Text>
+                            <Text className="tabular-nums">
+                              {formatNumber(value)}
+                            </Text>
                           </TableCell>
                           <TableCell>
-                            <Text>0</Text>
+                            <Text className="tabular-nums">0</Text>
                           </TableCell>
                         </TableRow>
                       );
@@ -859,11 +870,15 @@ export const ProductionOverview = ({
                             </Text>
                           </TableCell>
                           <TableCell>
-                            <Text>{value}</Text>
+                            <Text className="tabular-nums">
+                              {formatNumber(value)}
+                            </Text>
                           </TableCell>
                           <TableCell>
-                            <Text>
-                              {absoluteBonusBuildingEffectValues[index]}
+                            <Text className="tabular-nums">
+                              {formatNumber(
+                                absoluteBonusBuildingEffectValues[index],
+                              )}
                             </Text>
                           </TableCell>
                         </TableRow>
@@ -880,10 +895,12 @@ export const ProductionOverview = ({
                           <Text>{t('Troop upkeep')}</Text>
                         </TableCell>
                         <TableCell>
-                          <Text>{value}</Text>
+                          <Text className="tabular-nums">
+                            {formatNumber(value)}
+                          </Text>
                         </TableCell>
                         <TableCell>
-                          <Text>0</Text>
+                          <Text className="tabular-nums">0</Text>
                         </TableCell>
                       </TableRow>
                     ),
@@ -895,10 +912,14 @@ export const ProductionOverview = ({
                   <Text>{t('Sum')}</Text>
                 </TableCell>
                 <TableCell>
-                  <Text>{summedBaseEffects}</Text>
+                  <Text className="tabular-nums">
+                    {formatNumber(summedBaseEffects)}
+                  </Text>
                 </TableCell>
                 <TableCell>
-                  <Text>{summedAbsoluteBonusEffects}</Text>
+                  <Text className="tabular-nums">
+                    {formatNumber(summedAbsoluteBonusEffects)}
+                  </Text>
                 </TableCell>
               </TableRow>
               <TableRow className="font-medium">
@@ -906,7 +927,7 @@ export const ProductionOverview = ({
                   <Text>{t('Total')}</Text>
                 </TableCell>
                 <TableCell colSpan={2}>
-                  <Text>{total}</Text>
+                  <Text className="tabular-nums">{formatNumber(total)}</Text>
                 </TableCell>
               </TableRow>
             </TableBody>

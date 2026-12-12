@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import {
   type MouseEvent as ReactMouseEvent,
   type TouchEvent as ReactTouchEvent,
@@ -7,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { MdUpgrade } from 'react-icons/md';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
 import type { BuildingEvent } from '@pillage-first/types/models/game-event';
+import { VillageMapContext } from 'app/(game)/(village-slug)/(village)/providers/village-map-context';
 import {
   BorderIndicator,
   type BorderIndicatorBackgroundVariant,
@@ -19,6 +21,8 @@ type StaticButtonProps = {
   buildingField: BuildingField;
   backgroundVariant: BorderIndicatorBackgroundVariant;
   isOrbiting: boolean;
+  isAlwaysVisible: boolean;
+  showLevelBadges: boolean;
   variant: BorderIndicatorBorderVariant;
 };
 
@@ -26,14 +30,24 @@ const StaticButton = ({
   buildingField,
   backgroundVariant,
   isOrbiting,
+  isAlwaysVisible,
+  showLevelBadges,
   variant,
 }: StaticButtonProps) => {
   const { level } = buildingField;
   return (
-    <div className="rounded-full non-selectable transition-transform relative pointer-events-none flex items-center justify-center">
+    <div
+      className={clsx(
+        'rounded-full non-selectable transition-[transform,opacity] duration-200 relative pointer-events-none flex items-center justify-center',
+        isAlwaysVisible || showLevelBadges
+          ? 'opacity-100'
+          : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+      )}
+    >
       <BorderIndicator
         backgroundVariant={backgroundVariant}
         isOrbiting={isOrbiting}
+        size="compact"
         variant={variant}
       >
         {level}
@@ -47,6 +61,8 @@ type UpgradeButtonProps = {
   nextLevel: number;
   backgroundVariant: BorderIndicatorBackgroundVariant;
   isOrbiting: boolean;
+  isAlwaysVisible: boolean;
+  showLevelBadges: boolean;
   onUpgrade: () => void;
   variant: BorderIndicatorBorderVariant;
 };
@@ -56,6 +72,8 @@ const UpgradeButton = ({
   nextLevel,
   backgroundVariant,
   isOrbiting,
+  isAlwaysVisible,
+  showLevelBadges,
   onUpgrade,
   variant,
 }: UpgradeButtonProps) => {
@@ -70,7 +88,12 @@ const UpgradeButton = ({
 
   return (
     <button
-      className="group/upgrade hover:scale-125 active:scale-110 rounded-full non-selectable cursor-pointer pointer-events-auto transition-transform relative z-10 flex items-center justify-center focus:outline-hidden focus:ring-2 focus:ring-black/80 dark:focus:ring-ring"
+      className={clsx(
+        'group/upgrade hover:scale-125 active:scale-110 rounded-full non-selectable cursor-pointer transition-[transform,opacity] duration-200 relative z-10 flex items-center justify-center focus:outline-hidden focus:ring-2 focus:ring-black/80 dark:focus:ring-ring',
+        isAlwaysVisible || showLevelBadges
+          ? 'pointer-events-auto opacity-100'
+          : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100',
+      )}
       type="button"
       aria-label={t('Upgrade {{building}} to level {{level}}', {
         building: t(`BUILDINGS.${buildingId}.NAME`),
@@ -83,12 +106,13 @@ const UpgradeButton = ({
       <BorderIndicator
         backgroundVariant={backgroundVariant}
         isOrbiting={isOrbiting}
+        size="compact"
         variant={variant}
       >
         <span className="transition-opacity duration-150 group-hover/upgrade:opacity-0">
           {level}
         </span>
-        <MdUpgrade className="pointer-events-none absolute inset-0 m-auto size-4 text-emerald-700 dark:text-emerald-300 opacity-0 transition-opacity duration-150 group-hover/upgrade:opacity-100" />
+        <MdUpgrade className="pointer-events-none absolute inset-0 m-auto size-3.5 text-emerald-700 dark:text-emerald-300 opacity-0 transition-opacity duration-150 group-hover/upgrade:opacity-100" />
       </BorderIndicator>
     </button>
   );
@@ -108,6 +132,7 @@ export const BuildingUpgradeIndicator = ({
   buildingEvent,
   onUpgrade,
 }: BuildingUpgradeIndicatorProps) => {
+  const { showLevelBadges, isWiderThanLg } = use(VillageMapContext);
   const { variant, canUpgrade } = use(BuildingUpgradeStatusContext);
   const { buildingUpgradeEventCountByFieldId } = use(
     CurrentVillageBuildingQueueContext,
@@ -115,9 +140,12 @@ export const BuildingUpgradeIndicator = ({
   const hasActiveOrScheduledUpgrade = buildingUpgradeEventCountByFieldId.has(
     buildingField.id,
   );
+  const isUpgradingOrQueued = Boolean(
+    buildingEvent || hasActiveOrScheduledUpgrade,
+  );
 
   const backgroundVariant = ((): BorderIndicatorBackgroundVariant => {
-    if (buildingEvent || hasActiveOrScheduledUpgrade) {
+    if (isUpgradingOrQueued) {
       return 'orange';
     }
 
@@ -128,7 +156,8 @@ export const BuildingUpgradeIndicator = ({
     buildingEvent && buildingEvent.level > buildingEvent.previousLevel,
   );
 
-  const ChildComponent = canUpgrade ? UpgradeButton : StaticButton;
+  const ChildComponent =
+    canUpgrade && isWiderThanLg ? UpgradeButton : StaticButton;
 
   // TODO: Transitions needs to added here, the icon currently just pops in
   return (
@@ -137,6 +166,8 @@ export const BuildingUpgradeIndicator = ({
       nextLevel={nextLevel}
       backgroundVariant={backgroundVariant}
       isOrbiting={isActivelyUpgrading}
+      isAlwaysVisible={isUpgradingOrQueued}
+      showLevelBadges={showLevelBadges}
       onUpgrade={onUpgrade}
       variant={variant}
     />

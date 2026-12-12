@@ -36,7 +36,7 @@ export const HospitalTroopTraining = () => {
   return (
     <Section>
       <SectionContent>
-        <Bookmark tab="train" />
+        <Bookmark tab="heal" />
         <InformationPopover ariaLabel={t('Heal units')}>
           <div className="flex flex-col gap-2">
             <Text>
@@ -69,7 +69,7 @@ export const HospitalTroopTraining = () => {
           researchedWoundedTroops.map(({ unitId, amount }) => (
             <div
               key={unitId}
-              className="p-2 border border-border"
+              className="rounded-lg border border-border bg-card p-3"
             >
               <UnitCard unitId={unitId}>
                 <UnitOverview showUnitLevel />

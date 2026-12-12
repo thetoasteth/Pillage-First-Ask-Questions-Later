@@ -36,9 +36,11 @@ const UnoccupiedArtifactRow = ({ item }: UnoccupiedArtifactRowProps) => {
       <TableCell>{t(`ITEMS.${name}.DESCRIPTION`)}</TableCell>
       <TableCell>{item.distance}</TableCell>
       <TableCell>
-        <Link to={`../map?x=${item.coordinates.x}&y=${item.coordinates.y}`}>
-          ({item.coordinates.x} | {item.coordinates.y})
-        </Link>
+        <Text variant="link">
+          <Link to={`../map?x=${item.coordinates.x}&y=${item.coordinates.y}`}>
+            ({item.coordinates.x} | {item.coordinates.y})
+          </Link>
+        </Text>
       </TableCell>
     </TableRow>
   );
@@ -104,7 +106,7 @@ export const TreasuryArtifacts = () => {
                             'This village does not host an artifact. Select an artifact to assign.',
                           )
                         : t(
-                            'This village does not host an artifact. Capture one first from the list bellow.',
+                            'This village does not host an artifact. Capture one first from the list below.',
                           )}
                     </TableCell>
                     {hasAvailableArtifacts && (
@@ -135,7 +137,7 @@ export const TreasuryArtifacts = () => {
                 <TableRow>
                   <TableCell
                     className="text-left"
-                    colSpan={3}
+                    colSpan={4}
                   >
                     {t('There are no more artifacts to conquer.')}
                   </TableCell>

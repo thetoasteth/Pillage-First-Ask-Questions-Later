@@ -25,6 +25,8 @@ import {
 import { VillageBuildingLink } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/village-building-link';
 import { BuildingFieldContext } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/providers/building-field-context';
 import { useBuildingActions } from 'app/(game)/(village-slug)/(village)/hooks/use-building-actions';
+import { useResourceAffordabilityEta } from 'app/(game)/(village-slug)/(village)/hooks/use-resource-affordability-eta';
+import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { ErrorBag } from 'app/(game)/(village-slug)/components/error-bag';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
@@ -47,7 +49,8 @@ import {
   DialogTitle,
 } from 'app/components/ui/dialog';
 import { useDialog } from 'app/hooks/use-dialog';
-import { formatTime } from 'app/utils/time';
+import { useIntl } from 'app/hooks/use-intl';
+import { formatFutureTimestamp, formatTime } from 'app/utils/time';
 
 type BuildingCardContextState = {
   buildingId: Building['id'];
@@ -159,13 +162,61 @@ export const BuildingOverview = () => {
         </span>
       )}
       {isActualMaxLevel && (
-        <span className="inline-flex text-green-600">
+        <span className="inline-flex text-green-600 dark:text-green-400">
           {t('{{building}} is fully upgraded', {
             building: t(`BUILDINGS.${building.id}.NAME`),
           })}
         </span>
       )}
     </section>
+  );
+};
+
+type AffordabilityEtaTimestampProps = {
+  endsAt: number;
+};
+
+const AffordabilityEtaTimestamp = ({
+  endsAt,
+}: AffordabilityEtaTimestampProps) => {
+  const { t } = useTranslation();
+  const intl = useIntl();
+  const { isToday, formattedDate } = formatFutureTimestamp(
+    endsAt,
+    Date.now(),
+    intl,
+  );
+
+  return (
+    <span>
+      {isToday
+        ? t('(at {{formattedDate}})', { formattedDate })
+        : t('(on {{formattedDate}})', { formattedDate })}
+    </span>
+  );
+};
+
+// The construction error bag also contains an "Enough resources will be available at/on ..." message,
+// which duplicates the countdown shown in the cost section, so we filter it out here.
+const useErrorBagWithoutAffordabilityEta = (errorBag: string[]): string[] => {
+  const { t } = useTranslation();
+  const placeholder = '__FORMATTED_DATE__';
+
+  const templates = [
+    t('Enough resources will be available at {{formattedDate}}.', {
+      formattedDate: placeholder,
+    }),
+    t('Enough resources will be available on {{formattedDate}}.', {
+      formattedDate: placeholder,
+    }),
+  ].map((template) => template.split(placeholder));
+
+  return errorBag.filter(
+    (error) =>
+      !templates.some(
+        ([prefix = '', suffix = '']) =>
+          error.startsWith(prefix) && error.endsWith(suffix),
+      ),
   );
 };
 
@@ -177,6 +228,7 @@ export const BuildingCost = () => {
 
   const { nextLevelBuildingDuration, nextLevelResourceCost, isMaxLevel } =
     getBuildingDataForLevel(buildingId, virtualLevel);
+  const affordabilityEta = useResourceAffordabilityEta(nextLevelResourceCost);
 
   const formattedTime = formatTime(
     buildingDuration * nextLevelBuildingDuration,
@@ -202,6 +254,33 @@ export const BuildingCost = () => {
           {formattedTime}
         </span>
       </div>
+      {affordabilityEta.status === 'waiting' && (
+        <Text className="text-xs text-muted-foreground">
+          {t('Enough resources in')}{' '}
+          <Countdown endsAt={affordabilityEta.endsAt} />{' '}
+          <AffordabilityEtaTimestamp endsAt={affordabilityEta.endsAt} />
+        </Text>
+      )}
+      {affordabilityEta.status === 'needs-warehouse' && (
+        <Text className="text-xs text-destructive">
+          {t('Warehouse upgrade needed')}
+        </Text>
+      )}
+      {affordabilityEta.status === 'needs-granary' && (
+        <Text className="text-xs text-destructive">
+          {t('Granary upgrade needed')}
+        </Text>
+      )}
+      {affordabilityEta.status === 'needs-both-storages' && (
+        <Text className="text-xs text-destructive">
+          {t('Warehouse and Granary upgrade needed')}
+        </Text>
+      )}
+      {affordabilityEta.status === 'insufficient-production' && (
+        <Text className="text-xs text-muted-foreground">
+          {t('Insufficient hourly production to reach required resources')}
+        </Text>
+      )}
     </section>
   );
 };
@@ -302,12 +381,92 @@ type BuildingBenefitProps = {
   isMaxLevel: boolean;
 };
 
+const baseProductionEffects = new Set<Effect['id']>([
+  'woodProduction',
+  'clayProduction',
+  'ironProduction',
+  'wheatProduction',
+]);
+
+const trainingDurationEffects = new Set<Effect['id']>([
+  'barracksTrainingDuration',
+  'greatBarracksTrainingDuration',
+  'stableTrainingDuration',
+  'greatStableTrainingDuration',
+  'workshopTrainingDuration',
+  'hospitalTrainingDuration',
+  'residenceTrainingDuration',
+]);
+
+const storageCapacityEffects = new Set<Effect['id']>([
+  'warehouseCapacity',
+  'granaryCapacity',
+  'crannyCapacity',
+]);
+
+const useBenefitLabel = (effect: CalculatedCumulativeEffect): string => {
+  const { t } = useTranslation();
+  const { effectId, type } = effect;
+
+  if (baseProductionEffects.has(effectId)) {
+    return type === 'base' ? t('Production') : t('Production bonus');
+  }
+
+  if (storageCapacityEffects.has(effectId)) {
+    return t('Capacity');
+  }
+
+  if (trainingDurationEffects.has(effectId)) {
+    return t('Training time');
+  }
+
+  if (effectId === 'buildingDuration') {
+    return t('Construction time');
+  }
+
+  if (effectId === 'unitResearchDuration') {
+    return t('Research time');
+  }
+
+  if (effectId === 'unitImprovementDuration') {
+    return t('Improvement time');
+  }
+
+  return t(`ICONS.${effectId}`);
+};
+
+type BuildingBenefitItemProps = PropsWithChildren<{
+  label: string;
+}>;
+
+const BuildingBenefitItem = ({
+  label,
+  children,
+}: BuildingBenefitItemProps) => {
+  return (
+    <span className="flex flex-col gap-0.5 rounded-md border border-border px-2 py-1">
+      <span className="text-xs text-muted-foreground whitespace-nowrap">
+        {label}
+      </span>
+      <span className="flex gap-2 items-center whitespace-nowrap">
+        {children}
+      </span>
+    </span>
+  );
+};
+
 const BuildingBenefit = ({ effect, isMaxLevel }: BuildingBenefitProps) => {
+  const { t } = useTranslation();
   const { serverEffectValueByEffectId } = use(BuildingFieldContext);
   const serverEffectValue = serverEffectValueByEffectId.get(effect.effectId);
   const formattingFn = effect.type === 'base' ? formatNumber : formatPercentage;
+  const label = useBenefitLabel(effect);
 
   const isIncreasing = increasingPercentageBuildingEffects.has(effect.effectId);
+  const isHourlyProduction =
+    effect.type === 'base' && baseProductionEffects.has(effect.effectId);
+  const hasChange =
+    !isMaxLevel && effect.currentLevelValue !== effect.nextLevelValue;
 
   const effectModifier =
     effect.type === 'base' && serverEffectValue !== undefined
@@ -315,21 +474,18 @@ const BuildingBenefit = ({ effect, isMaxLevel }: BuildingBenefitProps) => {
       : 1;
 
   return (
-    <span
-      key={effect.effectId}
-      className="flex gap-2"
-    >
+    <BuildingBenefitItem label={label}>
       <Icon
         type={effect.effectId}
         className="size-6"
-        {...(!isMaxLevel && {
+        {...(hasChange && {
           subIcon: effect.areEffectValuesRising
             ? 'positiveChange'
             : 'negativeChange',
         })}
       />
       <span>
-        {!isMaxLevel && effect.currentLevelValue !== effect.nextLevelValue && (
+        {hasChange && (
           <span>
             {formattingFn(
               Math.abs(effect.currentLevelValue * effectModifier),
@@ -348,8 +504,11 @@ const BuildingBenefit = ({ effect, isMaxLevel }: BuildingBenefitProps) => {
             isIncreasing,
           )}
         </span>
+        {isHourlyProduction && (
+          <span className="text-muted-foreground">{t('/h')}</span>
+        )}
       </span>
-    </span>
+    </BuildingBenefitItem>
   );
 };
 
@@ -357,8 +516,7 @@ export const BuildingBenefits = () => {
   const { t } = useTranslation();
   const { building, buildingId } = use(BuildingCardContext);
   const tribe = useTribe();
-  const { actualLevel, virtualLevel, doesBuildingExist } =
-    use(BuildingFieldContext);
+  const { virtualLevel, doesBuildingExist } = use(BuildingFieldContext);
 
   const {
     isMaxLevel,
@@ -370,7 +528,7 @@ export const BuildingBenefits = () => {
 
   const cumulativeEffects = calculateBuildingEffectValues(
     building,
-    actualLevel,
+    virtualLevel,
     tribe,
   );
 
@@ -423,17 +581,18 @@ export const BuildingBenefits = () => {
         {isMaxLevel
           ? t('Benefits')
           : t('Benefits at level {{level}}', {
-              level: doesBuildingExist ? actualLevel + 1 : 1,
+              level: doesBuildingExist ? virtualLevel + 1 : 1,
             })}
       </Text>
-      <div className="flex flex-wrap gap-2">
-        <span className="flex gap-2">
+      <div className="flex flex-wrap gap-3">
+        <BuildingBenefitItem label={t('Population')}>
           <Icon
             type="population"
             className="size-6"
-            {...(!isMaxLevel && {
-              subIcon: 'positiveChange',
-            })}
+            {...(!isMaxLevel &&
+              population !== nextLevelPopulation && {
+                subIcon: 'positiveChange',
+              })}
           />
           <span>
             <span>{population}</span>
@@ -444,14 +603,15 @@ export const BuildingBenefits = () => {
               </span>
             )}
           </span>
-        </span>
-        <span className="flex gap-2">
+        </BuildingBenefitItem>
+        <BuildingBenefitItem label={t('Culture points')}>
           <Icon
             type="culturePoints"
             className="size-6"
-            {...(!isMaxLevel && {
-              subIcon: 'positiveChange',
-            })}
+            {...(!isMaxLevel &&
+              culturePoints !== nextLevelCulturePoints && {
+                subIcon: 'positiveChange',
+              })}
           />
           <span>
             <span>{culturePoints}</span>
@@ -462,7 +622,7 @@ export const BuildingBenefits = () => {
               </span>
             )}
           </span>
-        </span>
+        </BuildingBenefitItem>
         {effectsToShow.map((effect) => (
           <BuildingBenefit
             key={effect.effectId}
@@ -599,6 +759,7 @@ const BuildingCardActionsConstruction = ({
     buildingFieldId,
   );
   const isScheduling = getBuildingEventQueue(buildingFieldId).length > 0;
+  const visibleErrorBag = useErrorBagWithoutAffordabilityEta(errorBag);
 
   return (
     <>
@@ -611,7 +772,7 @@ const BuildingCardActionsConstruction = ({
       >
         {t(isScheduling ? 'Schedule' : 'Construct')}
       </Button>
-      <ErrorBag errorBag={errorBag} />
+      <ErrorBag errorBag={visibleErrorBag} />
     </>
   );
 };
@@ -627,15 +788,16 @@ const BuildingCardActionsUpgrade = ({
 }: BuildingCardActionsUpgradeProps) => {
   const { t } = useTranslation();
   const { buildingId } = use(BuildingCardContext);
-  const { actualLevel, buildingFieldId } = use(BuildingFieldContext);
+  const { buildingFieldId } = use(BuildingFieldContext);
   const { getBuildingEventQueue } = use(CurrentVillageBuildingQueueContext);
 
   const { errorBag } = useBuildingConstructionErrorBag(
     buildingId,
-    actualLevel,
+    buildingLevel,
     buildingFieldId,
   );
   const isScheduling = getBuildingEventQueue(buildingFieldId).length > 0;
+  const visibleErrorBag = useErrorBagWithoutAffordabilityEta(errorBag);
 
   return (
     <>
@@ -647,10 +809,12 @@ const BuildingCardActionsUpgrade = ({
         disabled={errorBag.length > 0}
       >
         {isScheduling
-          ? t('Schedule')
+          ? t('Schedule upgrade to level {{level}}', {
+              level: buildingLevel + 1,
+            })
           : t('Upgrade to level {{level}}', { level: buildingLevel + 1 })}
       </Button>
-      <ErrorBag errorBag={errorBag} />
+      <ErrorBag errorBag={visibleErrorBag} />
     </>
   );
 };

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { getBuildingDataForLevel } from '@pillage-first/game-assets/utils/buildings';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
 import { useBuildingVirtualLevel } from 'app/(game)/(village-slug)/(village)/hooks/use-building-virtual-level';
+import { useResourceAffordabilityEta } from 'app/(game)/(village-slug)/(village)/hooks/use-resource-affordability-eta';
+import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
 import { useComputedEffect } from 'app/(game)/(village-slug)/hooks/use-computed-effect';
 import { CurrentVillageLiveResourcesSnapshotContext } from 'app/(game)/(village-slug)/providers/current-village-live-resources-context';
@@ -28,6 +30,7 @@ export const BuildingFieldTooltip = ({
 
   const { nextLevelBuildingDuration, nextLevelResourceCost, isMaxLevel } =
     getBuildingDataForLevel(buildingId, upgradingToLevel);
+  const affordabilityEta = useResourceAffordabilityEta(nextLevelResourceCost);
 
   const title = `${t(`BUILDINGS.${buildingId}.NAME`)} - ${t('level {{level}}', { level })}`;
   const formattedTime = formatTime(
@@ -79,6 +82,32 @@ export const BuildingFieldTooltip = ({
             />
             {formattedTime}
           </span>
+          {affordabilityEta.status === 'waiting' && (
+            <span className="text-muted-foreground">
+              {t('Enough resources in')}{' '}
+              <Countdown endsAt={affordabilityEta.endsAt} />
+            </span>
+          )}
+          {affordabilityEta.status === 'needs-warehouse' && (
+            <span className="text-destructive">
+              {t('Warehouse upgrade needed')}
+            </span>
+          )}
+          {affordabilityEta.status === 'needs-granary' && (
+            <span className="text-destructive">
+              {t('Granary upgrade needed')}
+            </span>
+          )}
+          {affordabilityEta.status === 'needs-both-storages' && (
+            <span className="text-destructive">
+              {t('Warehouse and Granary upgrade needed')}
+            </span>
+          )}
+          {affordabilityEta.status === 'insufficient-production' && (
+            <span className="text-muted-foreground">
+              {t('Insufficient hourly production')}
+            </span>
+          )}
         </>
       )}
     </div>

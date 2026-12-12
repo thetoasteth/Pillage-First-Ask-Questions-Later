@@ -16,6 +16,7 @@ type BorderIndicatorProps = {
   variant?: BorderIndicatorBorderVariant;
   backgroundVariant?: BorderIndicatorBackgroundVariant;
   isOrbiting?: boolean;
+  size?: 'default' | 'compact';
 } & HTMLProps<HTMLDivElement>;
 
 const borderVariantToClassNameMap: Record<
@@ -46,17 +47,23 @@ export const BorderIndicator = (
     variant = 'gray',
     backgroundVariant = 'white',
     isOrbiting = false,
+    size = 'default',
     className,
     children,
     ...rest
   } = props;
+
+  const isCompact = size === 'compact';
 
   return (
     <span
       className={clsx(
         className,
         borderVariantToClassNameMap[variant],
-        'relative inline-flex items-center justify-center rounded-full bg-linear-to-t p-1 scale-75 md:scale-100 shadow-sm',
+        'relative inline-flex items-center justify-center rounded-full bg-linear-to-t shadow-sm',
+        isCompact
+          ? 'p-[2.5px] scale-85 md:scale-100'
+          : 'p-1 scale-75 md:scale-100',
       )}
       {...rest}
     >
@@ -69,10 +76,10 @@ export const BorderIndicator = (
           <circle
             cx="18"
             cy="18"
-            r="15.75"
+            r={isCompact ? 16.2 : 15.75}
             fill="none"
             stroke="#fef9c3"
-            strokeWidth="3.5"
+            strokeWidth={isCompact ? 3.2 : 3.5}
             strokeLinecap="round"
             strokeDasharray="24 76"
             opacity="0.92"
@@ -84,7 +91,10 @@ export const BorderIndicator = (
           backgroundVariant
             ? backgroundVariantToClassNameMap[backgroundVariant]
             : 'bg-background',
-          'relative inline-flex size-5 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
+          'relative inline-flex items-center justify-center rounded-full tabular-nums',
+          isCompact
+            ? 'size-4.5 text-[10px] leading-none font-bold'
+            : 'size-5 text-xs font-semibold',
           !isOrbiting && 'outline outline-white/50 dark:outline-transparent',
         )}
       >

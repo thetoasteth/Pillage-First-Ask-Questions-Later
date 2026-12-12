@@ -12,7 +12,9 @@ import {
   FormLabel,
 } from 'app/components/ui/form';
 import { Slider } from 'app/components/ui/slider';
+import { formatTime } from 'app/utils/time';
 import { useSendResourcesForm } from '../hooks/use-send-resources-form';
+import { getTotalResources } from '../utils/resources';
 import type { VillageOption } from '../utils/villages';
 import { ResourceTransferConfirmationContent } from './confirmation-modal';
 import { ResourceSelector } from './resource-selector';
@@ -46,14 +48,43 @@ export const SendResourcesFormContent = ({
     availableMerchantAmount,
     availableResources,
     canSubmit,
+    duration,
     form,
     marketplaceLevel,
     merchant,
+    merchantAmount,
     onFormSubmit,
     selectedResources,
+    targetVillage,
     targetVillages,
     totalCapacity,
   } = formState;
+
+  const totalSelectedResources = getTotalResources(selectedResources);
+
+  const disabledReason = (() => {
+    if (canSubmit) {
+      return null;
+    }
+
+    if (availableMerchantAmount === 0) {
+      return t('No free merchants available.');
+    }
+
+    if (totalSelectedResources === 0) {
+      return t('Select resources to send.');
+    }
+
+    if (totalSelectedResources > totalCapacity) {
+      return t('Selected resources exceed available merchant capacity.');
+    }
+
+    if (!targetVillage) {
+      return t('Select a target village.');
+    }
+
+    return t('Check resource amounts and try again.');
+  })();
 
   return (
     <>
@@ -76,7 +107,32 @@ export const SendResourcesFormContent = ({
             totalCapacity={totalCapacity}
           />
 
-          <div className="flex gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs tabular-nums">
+            <span>
+              <span className="text-muted-foreground">{t('Selected')}: </span>
+              <strong className="font-medium">
+                {formatNumber(totalSelectedResources)} /{' '}
+                {formatNumber(totalCapacity)}
+              </strong>
+            </span>
+            <span>
+              <span className="text-muted-foreground">{t('Merchants')}: </span>
+              <strong className="font-medium">
+                {formatNumber(merchantAmount)} /{' '}
+                {formatNumber(availableMerchantAmount)}
+              </strong>
+            </span>
+            {targetVillage && duration > 0 && (
+              <span>
+                <span className="text-muted-foreground">
+                  {t('Travel time')}:{' '}
+                </span>
+                <strong className="font-medium">{formatTime(duration)}</strong>
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row">
             <TargetVillageSelector
               disabled={isTargetVillageSelectorDisabled}
               targetVillages={targetVillages}
@@ -112,6 +168,12 @@ export const SendResourcesFormContent = ({
             />
           </div>
 
+          {disabledReason && (
+            <Text className="text-xs text-muted-foreground">
+              {disabledReason}
+            </Text>
+          )}
+
           <DialogFooter>
             {onCancel ? (
               <Button
@@ -137,22 +199,15 @@ export const SendResourcesFormContent = ({
 
 type SendResourcesConfirmationStepProps = {
   formState: SendResourcesFormState;
-  onConfirm?: () => void;
 };
 
 export const SendResourcesConfirmationStep = ({
   formState,
-  onConfirm,
 }: SendResourcesConfirmationStepProps) => {
-  const confirmResourceTransfer = () => {
-    formState.onConfirm();
-    onConfirm?.();
-  };
-
   return (
     <ResourceTransferConfirmationContent
       onBack={formState.closeConfirmationStep}
-      onConfirm={confirmResourceTransfer}
+      onConfirm={() => formState.onConfirm()}
       targetVillage={formState.targetVillage}
       resources={formState.selectedResources}
       repeatCount={formState.repeatCount}

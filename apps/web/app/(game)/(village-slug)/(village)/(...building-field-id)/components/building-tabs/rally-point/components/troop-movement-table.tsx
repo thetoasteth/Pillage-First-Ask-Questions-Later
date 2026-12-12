@@ -20,7 +20,7 @@ const getMovementBackground = (category: TroopMovementFilterType): string => {
   switch (category) {
     case 'deploymentOutgoing':
     case 'offensiveMovementOutgoing': {
-      return 'bg-yellow-100 dark:bg-yellow-400/40';
+      return 'bg-yellow-100 dark:bg-amber-950/75';
     }
     case 'offensiveMovementIncoming': {
       return 'bg-red-100 dark:bg-red-950';

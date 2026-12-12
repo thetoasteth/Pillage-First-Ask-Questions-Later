@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import {
   type PropsWithChildren,
   type PointerEvent as ReactPointerEvent,
+  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -67,6 +68,37 @@ export const OverflowContainer = ({ children }: PropsWithChildren) => {
   const dragStateRef = useRef<DragScrollState | null>(null);
   const shouldBlockClickRef = useRef<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [canScroll, setCanScroll] = useState<boolean>(false);
+
+  useEffect(() => {
+    const container = containerRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    const updateCanScroll = () => {
+      setCanScroll(container.scrollWidth > container.clientWidth + 1);
+    };
+
+    updateCanScroll();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const resizeObserver = new ResizeObserver(updateCanScroll);
+    resizeObserver.observe(container);
+
+    const firstChild = container.firstElementChild;
+    if (firstChild) {
+      resizeObserver.observe(firstChild);
+    }
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, []);
 
   const stopDragging = (event: ReactPointerEvent<HTMLDivElement>) => {
     const dragState = dragStateRef.current;
@@ -91,8 +123,8 @@ export const OverflowContainer = ({ children }: PropsWithChildren) => {
     <div
       ref={containerRef}
       className={clsx(
-        'overflow-x-scroll scrollbar-hidden',
-        'md:cursor-grab md:active:cursor-grabbing',
+        'w-full max-w-full overflow-x-auto scrollbar-hidden rounded-lg',
+        canScroll && 'md:cursor-grab md:active:cursor-grabbing',
         isDragging && 'select-none',
       )}
       onClickCapture={(event) => {

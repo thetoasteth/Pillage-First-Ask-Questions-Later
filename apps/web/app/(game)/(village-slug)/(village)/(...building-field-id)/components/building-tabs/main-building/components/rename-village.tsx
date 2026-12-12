@@ -55,7 +55,7 @@ export const RenameVillage = () => {
     reset({ name: currentVillage.name });
   }, [currentVillage.name, reset]);
 
-  const { mutate: renameVillage } = useMutation<
+  const { mutate: renameVillage, isPending } = useMutation<
     void,
     Error,
     z.infer<typeof formSchema>
@@ -106,10 +106,22 @@ export const RenameVillage = () => {
               name="name"
               render={({ field }) => (
                 <FormItem className="space-y-2">
-                  <FormLabel>{t('Village name')}</FormLabel>
+                  <div className="flex items-center justify-between gap-2">
+                    <FormLabel>{t('Village name')}</FormLabel>
+                    <span
+                      className={
+                        field.value.length > 30
+                          ? 'text-xs tabular-nums text-destructive'
+                          : 'text-xs tabular-nums text-muted-foreground'
+                      }
+                    >
+                      {field.value.length}/30
+                    </span>
+                  </div>
                   <FormControl>
                     <Input
                       placeholder={t('Village name')}
+                      maxLength={30}
                       {...field}
                     />
                   </FormControl>
@@ -120,6 +132,7 @@ export const RenameVillage = () => {
             <Button
               size="fit"
               type="submit"
+              disabled={!form.formState.isDirty || isPending}
             >
               {t('Update village name')}
             </Button>

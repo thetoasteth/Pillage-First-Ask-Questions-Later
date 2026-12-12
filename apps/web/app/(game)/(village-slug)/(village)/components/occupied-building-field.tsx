@@ -26,18 +26,59 @@ const getOccupiedFieldSizeClassName = (
 ): string => {
   if (buildingFieldId <= 18) {
     // Larger feathered watercolor biome zones on the Resources valley
-    return 'group relative size-20 lg:size-34 non-selectable';
+    return 'group relative pointer-events-none size-16 sm:size-20 lg:size-34 non-selectable';
   }
   if (buildingFieldId === 40) {
     // Compact gatehouse wall crest sitting directly on the perimeter gatehouse
-    return 'group relative size-12 lg:size-18 non-selectable';
+    return 'group relative pointer-events-none size-10 sm:size-12 lg:size-18 non-selectable';
   }
   if (buildingId === 'MAIN_BUILDING') {
     // Main Building stands prominently as the village centerpiece
-    return 'group relative size-23 lg:size-40 non-selectable';
+    return 'group relative pointer-events-none size-18 sm:size-23 lg:size-40 non-selectable';
   }
   // Proportional illustrated village buildings inside the courtyard
-  return 'group relative size-14 lg:size-24 non-selectable';
+  return 'group relative pointer-events-none size-11 sm:size-14 lg:size-24 non-selectable';
+};
+
+const getLinkHitboxClassName = (
+  buildingFieldId: number,
+  buildingId: BuildingFieldType['buildingId'],
+): string => {
+  if (buildingFieldId === 40) {
+    return 'absolute inset-0 rounded-full pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
+  }
+  if (buildingFieldId <= 18) {
+    return 'absolute inset-[10%] rounded-full pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
+  }
+  if (buildingId === 'MAIN_BUILDING') {
+    // Keep clickable hitbox on the castle silhouette so upper-corner sky never blocks adjacent plots
+    return 'absolute inset-x-[15%] top-[18%] bottom-[8%] rounded-3xl pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
+  }
+  return 'absolute inset-x-[8%] top-[10%] bottom-[4%] rounded-2xl pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
+};
+
+const getBadgePositionClassName = (
+  buildingFieldId: number,
+  buildingId: BuildingFieldType['buildingId'],
+): string => {
+  if (buildingFieldId === 40) {
+    // Keep wall level centered directly on the compact gatehouse crest
+    return 'absolute absolute-centering pointer-events-none z-20';
+  }
+  if (buildingFieldId <= 18) {
+    // Anchor on the lower-right edge of each resource patch without spilling into neighbors
+    return 'absolute right-3.5 bottom-3.5 lg:right-7 lg:bottom-7 pointer-events-none z-20';
+  }
+  if (buildingId === 'MAIN_BUILDING') {
+    // Sit beside the lower-right turret base so slot 36's roof never clips the badge
+    return 'absolute right-2.5 bottom-7.5 lg:right-4.5 lg:bottom-13 pointer-events-none z-20';
+  }
+  if (buildingId === 'CRANNY') {
+    // Rest on the right grassy mound slope so the cellar entrance stays unobstructed
+    return 'absolute right-1.5 bottom-2.5 lg:right-2.5 lg:bottom-4 pointer-events-none z-20';
+  }
+  // Anchor cleanly at the bottom-right base of village buildings
+  return 'absolute right-1.5 bottom-1.5 lg:right-2.5 lg:bottom-2.5 pointer-events-none z-20';
 };
 
 const noop = () => {};
@@ -69,32 +110,37 @@ const OccupiedBuildingFieldContent = ({
   const { t } = useTranslation();
 
   const { id: buildingFieldId, buildingId, level } = buildingField;
+  const buildingName = t(`BUILDINGS.${buildingId}.NAME`);
 
   return (
     <div
-      data-building-field-id={buildingFieldId}
       className={getOccupiedFieldSizeClassName(buildingFieldId, buildingId)}
       {...props}
     >
+      <BuildingIllustration
+        buildingId={buildingId}
+        level={level}
+        fieldId={buildingFieldId}
+        className={
+          buildingFieldId <= 18
+            ? 'pointer-events-none size-full transition-[filter] duration-200 group-hover:brightness-[1.08]'
+            : 'pointer-events-none size-full transition-[filter] duration-200 group-hover:brightness-[1.06] group-hover:drop-shadow-[0_0_8px_rgba(254,243,199,0.4)]'
+        }
+      />
       <Link
         to={{
           pathname: `${buildingFieldId}`,
           search: `tab=${tab}`,
         }}
+        data-building-field-id={buildingFieldId}
         aria-label={t('View {{building}} details', {
-          building: t(`BUILDINGS.${buildingId}.NAME`),
+          building: buildingName,
         })}
-        className="absolute inset-0 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-ring"
+        className={getLinkHitboxClassName(buildingFieldId, buildingId)}
         {...linkProps}
-      >
-        <BuildingIllustration
-          buildingId={buildingId}
-          level={level}
-          fieldId={buildingFieldId}
-          className="size-full transition-transform duration-200 group-hover:scale-105"
-        />
-      </Link>
-      <div className="absolute absolute-centering pointer-events-none z-20">
+      />
+      {/* Building/resource name labels are intentionally omitted on illustrated map views; names appear in hover tooltips. */}
+      <div className={getBadgePositionClassName(buildingFieldId, buildingId)}>
         <BuildingUpgradeIndicator
           isHovered={isHovered}
           buildingField={buildingField}

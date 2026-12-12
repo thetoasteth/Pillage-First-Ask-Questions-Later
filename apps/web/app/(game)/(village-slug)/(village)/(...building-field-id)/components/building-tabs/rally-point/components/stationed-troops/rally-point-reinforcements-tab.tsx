@@ -163,8 +163,12 @@ export const RallyPointReinforcementsTab = () => {
                       </span>
                       <div className="flex gap-2">
                         <Button
+                          type="button"
                           variant="outline"
                           size="sm"
+                          aria-label={t('Return reinforcements from {{villageName}}', {
+                            villageName: sourceVillageName,
+                          })}
                           data-tooltip-id="general-tooltip"
                           data-tooltip-content={t('Return reinforcements')}
                           onClick={() =>
@@ -172,11 +176,17 @@ export const RallyPointReinforcementsTab = () => {
                           }
                         >
                           <IoReturnUpForwardOutline className="size-4" />
+                          <span className="hidden sm:inline">{t('Return')}</span>
                         </Button>
                         {canRelocate && (
                           <Button
+                            type="button"
                             variant="outline"
                             size="sm"
+                            aria-label={t(
+                              'Convert reinforcements from {{villageName}} to relocated troops',
+                              { villageName: sourceVillageName },
+                            )}
                             data-tooltip-id="general-tooltip"
                             data-tooltip-content={t(
                               'Convert reinforcements to relocated troops',
@@ -186,6 +196,9 @@ export const RallyPointReinforcementsTab = () => {
                             }
                           >
                             <TbMapPinDown className="size-4" />
+                            <span className="hidden sm:inline">
+                              {t('Relocate')}
+                            </span>
                           </Button>
                         )}
                       </div>

@@ -1,33 +1,20 @@
 import { memo, type ReactNode } from 'react';
 import type { BuildingId } from '@pillage-first/types/models/building';
+import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
 
 type BuildingIllustrationProps = {
   buildingId: BuildingId;
   level: number;
   fieldId?: number;
+  highRes?: boolean;
   className?: string;
 };
 
 /* ============================================================
- * RESOURCE BIOME ZONES — Soft watercolor feathered terrain PNGs
+ * ILLUSTRATED SPRITES — Transparent PNGs for biomes & buildings
  * ============================================================ */
 
-const ResourceBiomePatch = ({ href }: { href: string }) => (
-  <image
-    href={href}
-    x="0"
-    y="0"
-    width="100"
-    height="100"
-    preserveAspectRatio="xMidYMid meet"
-  />
-);
-
-/* ============================================================
- * VILLAGE BUILDING SPRITES — Illustrated transparent PNGs
- * ============================================================ */
-
-const PaintedBuildingSprite = ({ href }: { href: string }) => (
+const IllustratedSprite = ({ href }: { href: string }) => (
   <image
     href={href}
     x="0"
@@ -69,159 +56,15 @@ const GatehouseWallMarker = ({ level }: { level: number }) => (
 const renderBuildingArtwork = (
   buildingId: BuildingId,
   level: number,
+  highRes = false,
 ): ReactNode => {
-  const isResourceField =
-    buildingId === 'WOODCUTTER' ||
-    buildingId === 'CLAY_PIT' ||
-    buildingId === 'IRON_MINE' ||
-    buildingId === 'WHEAT_FIELD';
+  const src = getBuildingIllustrationSrc(buildingId, { level, highRes });
 
-  const isWall =
-    buildingId === 'ROMAN_WALL' ||
-    buildingId === 'GAUL_WALL' ||
-    buildingId === 'TEUTONIC_WALL' ||
-    buildingId === 'HUN_WALL' ||
-    buildingId === 'EGYPTIAN_WALL' ||
-    buildingId === 'SPARTAN_WALL' ||
-    buildingId === 'NATURE_WALL' ||
-    buildingId === 'NATAR_WALL';
-
-  if (isWall) {
+  if (!src) {
     return <GatehouseWallMarker level={level} />;
   }
 
-  if (!isResourceField && level === 0) {
-    return (
-      <PaintedBuildingSprite href="/illustrations/building-scaffolding.png" />
-    );
-  }
-
-  switch (buildingId) {
-    case 'WOODCUTTER':
-      return <ResourceBiomePatch href="/illustrations/biome-wood.png" />;
-    case 'CLAY_PIT':
-      return <ResourceBiomePatch href="/illustrations/biome-clay.png" />;
-    case 'IRON_MINE':
-      return <ResourceBiomePatch href="/illustrations/biome-iron.png" />;
-    case 'WHEAT_FIELD':
-      return <ResourceBiomePatch href="/illustrations/biome-wheat.png" />;
-    case 'MAIN_BUILDING':
-      return <PaintedBuildingSprite href="/illustrations/building-main.png" />;
-    case 'WAREHOUSE':
-    case 'GREAT_WAREHOUSE':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-warehouse.png" />
-      );
-    case 'GRANARY':
-    case 'GREAT_GRANARY':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-granary.png" />
-      );
-    case 'BARRACKS':
-    case 'GREAT_BARRACKS':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-barracks.png" />
-      );
-    case 'STABLE':
-    case 'GREAT_STABLE':
-    case 'HORSE_DRINKING_TROUGH':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-stable.png" />
-      );
-    case 'MARKETPLACE':
-    case 'TRADE_OFFICE':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-marketplace.png" />
-      );
-    case 'RALLY_POINT':
-    case 'TOURNAMENT_SQUARE':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-rally-point.png" />
-      );
-    case 'WORKSHOP':
-    case 'STONEMASON':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-workshop.png" />
-      );
-    case 'ACADEMY':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-academy.png" />
-      );
-    case 'SMITHY':
-    case 'IRON_FOUNDRY':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-smithy.png" />
-      );
-    case 'BAKERY':
-    case 'BRICKYARD':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-bakery.png" />
-      );
-    case 'RESIDENCE':
-    case 'COMMAND_CENTER':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-residence.png" />
-      );
-    case 'HEROS_MANSION':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-heros-mansion.png" />
-      );
-    case 'GATHERERS_HUT':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-gatherers-hut.png" />
-      );
-    case 'SAWMILL':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-sawmill.png" />
-      );
-    case 'HUNTERS_LODGE':
-    case 'TRAPPER':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-hunters-lodge.png" />
-      );
-    case 'GRAIN_MILL':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-grain-mill.png" />
-      );
-    case 'CRANNY':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-cranny.png" />
-      );
-    case 'ROMAN_WALL':
-    case 'GAUL_WALL':
-    case 'TEUTONIC_WALL':
-    case 'HUN_WALL':
-    case 'EGYPTIAN_WALL':
-    case 'SPARTAN_WALL':
-    case 'NATURE_WALL':
-    case 'NATAR_WALL':
-      return <GatehouseWallMarker level={level} />;
-    case 'HOSPITAL':
-    case 'ASCLEPEION':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-hospital.png" />
-      );
-    case 'WATERWORKS':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-waterworks.png" />
-      );
-    case 'BREWERY':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-brewery.png" />
-      );
-    case 'TREASURY':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-treasury.png" />
-      );
-    case 'EMBASSY':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-embassy.png" />
-      );
-    case 'TOWN_HALL':
-      return (
-        <PaintedBuildingSprite href="/illustrations/building-town-hall.png" />
-      );
-  }
+  return <IllustratedSprite href={src} />;
 };
 
 // Explicit horizontal mirroring for resource slots so lighting and hillsides match the valley
@@ -229,7 +72,13 @@ const renderBuildingArtwork = (
 const MIRRORED_RESOURCE_FIELD_IDS = new Set([2, 3, 4, 6, 8, 12, 14]);
 
 export const BuildingIllustration = memo(
-  ({ buildingId, level, fieldId, className }: BuildingIllustrationProps) => {
+  ({
+    buildingId,
+    level,
+    fieldId,
+    highRes = false,
+    className,
+  }: BuildingIllustrationProps) => {
     const shouldMirror =
       fieldId !== undefined && MIRRORED_RESOURCE_FIELD_IDS.has(fieldId);
 
@@ -245,7 +94,7 @@ export const BuildingIllustration = memo(
             shouldMirror ? 'translate(100, 0) scale(-1, 1)' : undefined
           }
         >
-          {renderBuildingArtwork(buildingId, level)}
+          {renderBuildingArtwork(buildingId, level, highRes)}
         </g>
       </svg>
     );

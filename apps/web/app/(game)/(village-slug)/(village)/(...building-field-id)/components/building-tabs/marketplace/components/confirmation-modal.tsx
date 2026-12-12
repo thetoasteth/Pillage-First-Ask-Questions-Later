@@ -55,6 +55,24 @@ export const ResourceTransferConfirmationContent = ({
           />
         </div>
 
+        {repeatCount > 1 && (
+          <div className="space-y-1.5">
+            <Text className="text-xs font-medium text-muted-foreground">
+              {t('Total (×{{count}})', { count: repeatCount })}
+            </Text>
+            <div className="flex flex-wrap gap-3">
+              <Resources
+                resources={[
+                  resources.wood * repeatCount,
+                  resources.clay * repeatCount,
+                  resources.iron * repeatCount,
+                  resources.wheat * repeatCount,
+                ]}
+              />
+            </div>
+          </div>
+        )}
+
         <Separator orientation="horizontal" />
 
         <div className="space-y-2">

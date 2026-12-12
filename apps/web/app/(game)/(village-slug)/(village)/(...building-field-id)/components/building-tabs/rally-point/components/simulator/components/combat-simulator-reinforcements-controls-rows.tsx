@@ -31,7 +31,7 @@ export const CombatSimulatorReinforcementsControlsRows = () => {
       {state.defender.reinforcements.map((reinforcement) => (
         <div
           key={reinforcement.id}
-          className="flex flex-col"
+          className="flex flex-col overflow-hidden rounded-lg border border-border bg-card [&_[data-simulator-unit-table]>div]:rounded-none [&_[data-simulator-unit-table]>div]:border-x-0 [&_[data-simulator-unit-table]>div]:border-b-0"
         >
           <CombatSimulatorParticipantControlsTable>
             <thead>
@@ -109,26 +109,28 @@ export const CombatSimulatorReinforcementsControlsRows = () => {
               </tr>
             </thead>
           </CombatSimulatorParticipantControlsTable>
-          <UnitTable
-            includeHero={false}
-            tribe={reinforcement.tribe}
-          >
-            <CombatSimulatorTroopControlsRows
-              id={reinforcement.id}
+          <div data-simulator-unit-table="">
+            <UnitTable
+              includeHero={false}
               tribe={reinforcement.tribe}
-              troops={reinforcement.troops}
-              onTroopsChange={(troops) =>
-                setDefenderReinforcementTroops(reinforcement.id, troops)
-              }
-              onSmithyImprovementLevelChange={(unitId, level) =>
-                setDefenderReinforcementSmithyImprovementLevel(
-                  reinforcement.id,
-                  unitId,
-                  level,
-                )
-              }
-            />
-          </UnitTable>
+            >
+              <CombatSimulatorTroopControlsRows
+                id={reinforcement.id}
+                tribe={reinforcement.tribe}
+                troops={reinforcement.troops}
+                onTroopsChange={(troops) =>
+                  setDefenderReinforcementTroops(reinforcement.id, troops)
+                }
+                onSmithyImprovementLevelChange={(unitId, level) =>
+                  setDefenderReinforcementSmithyImprovementLevel(
+                    reinforcement.id,
+                    unitId,
+                    level,
+                  )
+                }
+              />
+            </UnitTable>
+          </div>
         </div>
       ))}
     </>

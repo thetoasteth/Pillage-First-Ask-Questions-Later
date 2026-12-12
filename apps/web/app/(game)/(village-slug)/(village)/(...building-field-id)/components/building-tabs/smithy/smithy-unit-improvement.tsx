@@ -45,7 +45,7 @@ export const SmithyUnitImprovement = () => {
         {upgradableUnits.map(({ id }) => (
           <div
             key={id}
-            className="p-2 border border-border"
+            className="rounded-lg border border-border bg-card p-3"
           >
             <UnitCard unitId={id}>
               <UnitOverview showUnitLevel />

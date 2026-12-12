@@ -25,11 +25,13 @@ export const troopMovementFilterTypes = [
 export type TroopMovementFilterType = (typeof troopMovementFilterTypes)[number];
 
 type TroopMovementFiltersProps = {
+  countByCategory?: Partial<Record<TroopMovementFilterType, number>>;
   troopMovementFilters: TroopMovementFilterType[];
   onChange: (filters: TroopMovementFilterType[]) => void;
 };
 
 export const TroopMovementFilters = ({
+  countByCategory,
   troopMovementFilters,
   onChange,
 }: TroopMovementFiltersProps) => {
@@ -85,12 +87,22 @@ export const TroopMovementFilters = ({
                     onCheckedChange={(checked) => updateFilter(filter, checked)}
                   />
                   <Label
-                    className="min-w-0 flex-1 cursor-pointer justify-between gap-3"
+                    className="min-w-0 flex-1 cursor-pointer justify-between gap-2"
                     htmlFor={id}
                   >
                     <span className="truncate">{t(`ICONS.${filter}`)}</span>
-                    <span className="text-muted-foreground grayscale">
-                      <Icon className="size-4" />
+                    <span className="flex shrink-0 items-center gap-2">
+                      {countByCategory !== undefined && (
+                        <Badge
+                          variant="secondary"
+                          className="tabular-nums text-xs"
+                        >
+                          {countByCategory[filter] ?? 0}
+                        </Badge>
+                      )}
+                      <span className="text-muted-foreground grayscale">
+                        <Icon className="size-4" />
+                      </span>
                     </span>
                   </Label>
                 </div>

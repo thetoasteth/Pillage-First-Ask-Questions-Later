@@ -30,6 +30,8 @@ import { Button } from 'app/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from 'app/components/ui/dialog';
@@ -59,6 +61,7 @@ import { useMarketplaceMerchants } from './hooks/use-marketplace-merchants';
 import {
   emptyResources,
   getMerchantAmount,
+  getTotalResources,
   resourceTypes,
 } from './utils/resources';
 import {
@@ -120,6 +123,32 @@ const MarketplaceTradeRouteForm = ({
 }: MarketplaceTradeRouteFormProps) => {
   const { t } = useTranslation();
   const selectedResources = form.watch('resources');
+  const targetVillageId = form.watch('targetVillageId');
+  const totalSelected = getTotalResources(selectedResources);
+
+  const disabledReason = (() => {
+    if (form.formState.isValid || isSubmitting) {
+      return null;
+    }
+
+    if (targetVillages.length === 0) {
+      return t('You need another village to schedule a trade route.');
+    }
+
+    if (totalCapacity === 0) {
+      return t('Upgrade your Marketplace to schedule trade routes.');
+    }
+
+    if (totalSelected === 0) {
+      return t('Select at least one resource amount to send.');
+    }
+
+    if (!targetVillageId) {
+      return t('Select a target village.');
+    }
+
+    return t('Complete all required trade route fields to continue.');
+  })();
 
   return (
     <Form {...form}>
@@ -143,6 +172,12 @@ const MarketplaceTradeRouteForm = ({
         </div>
 
         <TradeRouteAdvancedOptions marketplaceLevel={marketplaceLevel} />
+
+        {disabledReason && (
+          <Text className="text-xs text-muted-foreground">
+            {disabledReason}
+          </Text>
+        )}
 
         <div className="flex justify-end">
           {onCancel ? (
@@ -186,6 +221,7 @@ const SavedTradeRoutes = ({
   const { apiClient } = use(ApiContext);
   const { currentVillage } = useCurrentVillage();
   const { playerVillages } = usePlayerVillageListing();
+  const [routeToDelete, setRouteToDelete] = useState<TradeRoute | null>(null);
 
   const villageById = useMemo(() => {
     return new Map(playerVillages.map((village) => [village.id, village]));
@@ -439,7 +475,7 @@ const SavedTradeRoutes = ({
                                     size="sm"
                                     className="justify-start text-destructive"
                                     disabled={isPending || isPausePending}
-                                    onClick={() => deleteTradeRoute(route.id)}
+                                    onClick={() => setRouteToDelete(route)}
                                   >
                                     {t('Delete')}
                                   </Button>
@@ -457,6 +493,49 @@ const SavedTradeRoutes = ({
           </div>
         ),
       )}
+
+      <Dialog
+        open={routeToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRouteToDelete(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('Delete trade route')}</DialogTitle>
+            <DialogDescription>
+              {t(
+                'Are you sure you want to delete this trade route? Scheduled future transfers will stop immediately.',
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => setRouteToDelete(null)}
+            >
+              {t('Cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isPending}
+              onClick={() => {
+                if (routeToDelete) {
+                  deleteTradeRoute(routeToDelete.id);
+                }
+                setRouteToDelete(null);
+              }}
+            >
+              {t('Delete')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -467,6 +546,7 @@ export const MarketplaceTradeRoutes = () => {
   const { apiClient } = use(ApiContext);
   const { currentVillage } = useCurrentVillage();
   const { playerVillages } = usePlayerVillageListing();
+  const [routeToDelete, setRouteToDelete] = useState<TradeRoute | null>(null);
   const { merchant, marketplaceLevel } = useMarketplaceMerchants();
   const createFormSectionRef = useRef<HTMLDivElement>(null);
   const { data: tradeRoutes } = useSuspenseQuery({

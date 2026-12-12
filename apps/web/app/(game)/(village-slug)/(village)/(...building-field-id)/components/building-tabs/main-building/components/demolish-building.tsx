@@ -18,6 +18,7 @@ import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-villa
 import { usePreferences } from 'app/(game)/(village-slug)/hooks/use-preferences';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Text } from 'app/components/text';
+import { Alert } from 'app/components/ui/alert';
 import { Button } from 'app/components/ui/button';
 import {
   Dialog,
@@ -82,6 +83,17 @@ export const DemolishBuilding = () => {
     `BUILDINGS.${buildingFieldToDemolish.buildingId}.NAME`,
   );
   const isDemolishCompletely = targetLevel === 0;
+  const activeErrorBag = isDemolishCompletely
+    ? demolishBuildingErrorBag
+    : buildingDowngradeErrorBag;
+
+  const buildingCountById = new Map<BuildingField['buildingId'], number>();
+  for (const field of demolishableBuildings) {
+    buildingCountById.set(
+      field.buildingId,
+      (buildingCountById.get(field.buildingId) ?? 0) + 1,
+    );
+  }
   const currentLevelPopulation = calculateTotalPopulationForLevel(
     buildingFieldToDemolish.buildingId,
     buildingFieldToDemolish.level,
@@ -205,6 +217,16 @@ export const DemolishBuilding = () => {
       </SectionContent>
       <SectionContent>
         <MainBuildingDemolitionTable />
+        {!canDemolishBuildings && (
+          <Alert variant="info">
+            {t(
+              'Upgrade {{mainBuilding}} to level 10 to downgrade or demolish buildings.',
+              {
+                mainBuilding: t('BUILDINGS.MAIN_BUILDING.NAME'),
+              },
+            )}
+          </Alert>
+        )}
       </SectionContent>
       <SectionContent>
         <div className="flex gap-2 flex-wrap">
@@ -219,15 +241,21 @@ export const DemolishBuilding = () => {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {demolishableBuildings.map((buildingField) => (
-                  <SelectItem
-                    key={buildingField.id}
-                    value={`${buildingField.id}`}
-                  >
-                    {t(`BUILDINGS.${buildingField.buildingId}.NAME`)} -{' '}
-                    {t('level {{level}}', { level: buildingField.level })}
-                  </SelectItem>
-                ))}
+                {demolishableBuildings.map((buildingField) => {
+                  const hasDuplicateType =
+                    (buildingCountById.get(buildingField.buildingId) ?? 0) > 1;
+
+                  return (
+                    <SelectItem
+                      key={buildingField.id}
+                      value={`${buildingField.id}`}
+                    >
+                      {t(`BUILDINGS.${buildingField.buildingId}.NAME`)}
+                      {hasDuplicateType ? ` (#${buildingField.id})` : ''} -{' '}
+                      {t('level {{level}}', { level: buildingField.level })}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </SelectGroup>
           </Select>
@@ -261,17 +289,11 @@ export const DemolishBuilding = () => {
         </div>
       </SectionContent>
       <SectionContent>
-        <ErrorBag
-          errorBag={[...buildingDowngradeErrorBag, ...demolishBuildingErrorBag]}
-        />
+        <ErrorBag errorBag={activeErrorBag} />
         <div className="flex gap-2 flex-wrap">
           <Button
             size="fit"
-            disabled={
-              !canDemolishBuildings ||
-              buildingDowngradeErrorBag.length > 0 ||
-              demolishBuildingErrorBag.length > 0
-            }
+            disabled={!canDemolishBuildings || activeErrorBag.length > 0}
             onClick={() => openModal('DOWNGRADE')}
           >
             {isDemolishCompletely
@@ -306,7 +328,12 @@ export const DemolishBuilding = () => {
               >
                 {t('Cancel')}
               </Button>
-              <Button onClick={onConfirm}>{t('Confirm')}</Button>
+              <Button
+                variant="destructive"
+                onClick={onConfirm}
+              >
+                {t('Confirm')}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

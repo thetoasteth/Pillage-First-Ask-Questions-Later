@@ -19,10 +19,16 @@ export const useFarmLists = () => {
   });
 
   const { mutate: createFarmList } = useMutation({
-    mutationFn: async (name: string) => {
+    mutationFn: async ({
+      name,
+      villageId = currentVillage.id,
+    }: {
+      name: string;
+      villageId?: number;
+    }) => {
       await apiClient.post('/villages/:villageId/farm-lists', {
         path: {
-          villageId: currentVillage.id,
+          villageId,
         },
         body: { name },
       });

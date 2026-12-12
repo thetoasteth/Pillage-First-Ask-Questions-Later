@@ -1,5 +1,7 @@
 import { type JSX, type LazyExoticComponent, Suspense, use } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuArrowLeft } from 'react-icons/lu';
+import { Link } from 'react-router';
 import type { Building } from '@pillage-first/types/models/building';
 import {
   BuildingActions,
@@ -370,7 +372,7 @@ const BuildingIllustrationPreview = ({
           </button>
         }
       />
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl!">
         <DialogHeader className="pr-8">
           <DialogTitle>
             {buildingName} - {t('level {{level}}', { level })}
@@ -383,7 +385,8 @@ const BuildingIllustrationPreview = ({
           <BuildingIllustration
             buildingId={buildingId}
             level={level}
-            className="size-72 sm:size-96 max-w-full drop-shadow-[0_12px_28px_rgba(45,35,20,0.18)] dark:drop-shadow-[0_12px_30px_rgba(0,0,0,0.55)] select-none pointer-events-none"
+            highRes
+            className="size-[min(82vw,68vh,580px)] max-w-full drop-shadow-[0_12px_28px_rgba(45,35,20,0.18)] dark:drop-shadow-[0_12px_30px_rgba(0,0,0,0.55)] select-none pointer-events-none"
           />
         </div>
       </DialogContent>
@@ -393,7 +396,8 @@ const BuildingIllustrationPreview = ({
 
 export const BuildingDetails = () => {
   const { t } = useTranslation();
-  const { buildingField, actualLevel } = use(BuildingFieldContext);
+  const { buildingField, buildingFieldId, actualLevel } =
+    use(BuildingFieldContext);
 
   const { buildingId } = buildingField!;
 
@@ -426,10 +430,22 @@ export const BuildingDetails = () => {
           )}
         </Text>
       </InformationPopover>
-      <Text as="h1">
-        {t(`BUILDINGS.${buildingId}.NAME`)} -{' '}
-        {t('level {{level}}', { level: actualLevel })}
-      </Text>
+      <div className="flex flex-col gap-1">
+        <Link
+          to=".."
+          relative="path"
+          className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        >
+          <LuArrowLeft className="size-3.5" />
+          {buildingFieldId <= 18
+            ? t('Back to Resources')
+            : t('Back to Village')}
+        </Link>
+        <Text as="h1">
+          {t(`BUILDINGS.${buildingId}.NAME`)} -{' '}
+          {t('level {{level}}', { level: actualLevel })}
+        </Text>
+      </div>
       <div className="flex flex-col gap-2">
         <Tabs
           value={tabs[tabIndex] ?? 'default'}

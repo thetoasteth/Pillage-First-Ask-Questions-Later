@@ -21,6 +21,14 @@ import {
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from 'app/components/ui/dialog';
+import {
   Table,
   TableBody,
   TableCell,
@@ -29,6 +37,7 @@ import {
   TableRow,
 } from 'app/components/ui/table';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
+import { useDialog } from 'app/hooks/use-dialog';
 
 const tabs = ['occupied-oasis', 'oasis-within-reach'];
 
@@ -95,6 +104,7 @@ type OccupiedOasisSlotProps = {
 const OccupiedOasisSlot = ({ occupiedOasis }: OccupiedOasisSlotProps) => {
   const { t } = useTranslation();
   const { abandonOasis } = useOccupiableOasisInRange();
+  const { isOpen, openModal, closeModal } = useDialog();
 
   const { x, y } = occupiedOasis.oasis.coordinates;
 
@@ -112,11 +122,48 @@ const OccupiedOasisSlot = ({ occupiedOasis }: OccupiedOasisSlotProps) => {
       </TableCell>
       <TableCell>
         <Button
+          type="button"
+          variant="destructive"
           size="fit"
-          onClick={() => abandonOasis({ oasisTileId: occupiedOasis.oasis.id })}
+          onClick={() => openModal()}
         >
           {t('Abandon oasis')}
         </Button>
+        <Dialog
+          open={isOpen}
+          onOpenChange={(open) => !open && closeModal()}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('Abandon oasis')}</DialogTitle>
+              <DialogDescription>
+                {t(
+                  'Are you sure you want to abandon the oasis at ({{x}} | {{y}})? You will immediately lose its resource production bonus.',
+                  { x, y },
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={closeModal}
+              >
+                {t('Cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => {
+                  abandonOasis({ oasisTileId: occupiedOasis.oasis.id });
+                  closeModal();
+                }}
+              >
+                {t('Abandon oasis')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </TableCell>
     </TableRow>
   );
@@ -294,12 +341,8 @@ export const HerosMansionOasis = () => {
         }}
       >
         <TabList>
-          <Tab value="occupied-oasis">
-            <Text>{t('Occupied oasis')}</Text>
-          </Tab>
-          <Tab value="oasis-within-reach">
-            <Text>{t('Oasis within reach')}</Text>
-          </Tab>
+          <Tab value="occupied-oasis">{t('Occupied oasis')}</Tab>
+          <Tab value="oasis-within-reach">{t('Oasis within reach')}</Tab>
         </TabList>
         <TabPanel value="occupied-oasis">
           <SectionContent>
@@ -391,13 +434,24 @@ export const HerosMansionOasis = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {occupiableOasisInRange.map((occupiableOasis) => (
-                    <OccupiableOasisSlot
-                      key={occupiableOasis.oasis.id}
-                      freeSlots={freeSlots}
-                      occupiableOasis={occupiableOasis}
-                    />
-                  ))}
+                  {occupiableOasisInRange.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        className="text-left text-muted-foreground"
+                        colSpan={5}
+                      >
+                        {t('No oases are within reach of this village.')}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    occupiableOasisInRange.map((occupiableOasis) => (
+                      <OccupiableOasisSlot
+                        key={occupiableOasis.oasis.id}
+                        freeSlots={freeSlots}
+                        occupiableOasis={occupiableOasis}
+                      />
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </OverflowContainer>

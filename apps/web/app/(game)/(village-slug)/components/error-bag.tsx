@@ -15,7 +15,7 @@ export const ErrorBag = ({ errorBag }: ErrorBagProps) => {
     <ul className="flex flex-col ml-4 gap-1 list-disc">
       {errors.map((error) => (
         <li
-          className="text-red-500 text-sm font-medium"
+          className="text-destructive text-sm font-medium"
           key={isValidElement(error) ? error.key : String(error)}
         >
           {error}

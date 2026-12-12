@@ -119,7 +119,7 @@ const ActiveGatheringPartyTable = ({
               <TableRow key={event.id}>
                 <TableCell>{formatNumber(troopAmount)}</TableCell>
                 <TableCell>
-                  <span className="inline-flex gap-2">
+                  <span className="inline-flex flex-wrap gap-2">
                     <Resources
                       resources={calculateGatherersHutGatheringResources(
                         troopAmount,
@@ -191,11 +191,11 @@ const GatheringExpeditionConfirmationModal = ({
                   {formatTime(formData.duration)}
                 </Text>
               </div>
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <Text className="text-muted-foreground">
                   {t('Expected resources')}:
                 </Text>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Resources resources={formData.expectedResources} />
                 </div>
               </div>
@@ -435,14 +435,17 @@ export const GatherersHutExpedition = () => {
                       {t('Party size')}: {formatNumber(selectedTroopAmount)} /{' '}
                       {formatNumber(maxPartySize)}
                     </Text>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Text className="text-sm text-muted-foreground">
                         {t('Expected resources')}:
                       </Text>
-                      <Resources resources={expectedResources} />
+                      <Resources
+                        className="flex-wrap"
+                        resources={expectedResources}
+                      />
                     </div>
                   </div>
-                  <div className="flex w-full justify-between gap-4">
+                  <div className="flex w-full md:w-auto flex-wrap items-center justify-between gap-4">
                     <UnitSelectionActions
                       disabledUnitTiers={['hero']}
                       maxTotalUnits={maxPartySize}

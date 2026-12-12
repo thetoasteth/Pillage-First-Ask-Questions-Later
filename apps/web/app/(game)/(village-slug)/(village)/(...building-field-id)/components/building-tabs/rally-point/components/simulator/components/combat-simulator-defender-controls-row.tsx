@@ -56,7 +56,7 @@ export const CombatSimulatorDefenderControlsRow = ({
   const trapCountLabel = t('Trap count');
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card [&_[data-simulator-unit-table]>div]:rounded-none [&_[data-simulator-unit-table]>div]:border-x-0 [&_[data-simulator-unit-table]>div]:border-b-0">
       <CombatSimulatorParticipantControlsTable>
         <thead>
           <tr className="bg-blue-400 text-white dark:bg-blue-800/60 dark:text-blue-50">
@@ -70,6 +70,7 @@ export const CombatSimulatorDefenderControlsRow = ({
                   {canSetHero && (
                     <Button
                       aria-label={t('Swap roles')}
+                      className="text-foreground"
                       data-tooltip-content={t('Swap roles')}
                       data-tooltip-id="general-tooltip"
                       size="icon"
@@ -81,19 +82,21 @@ export const CombatSimulatorDefenderControlsRow = ({
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button
-                    aria-label={t('Add defender')}
-                    className="text-foreground"
-                    data-tooltip-content={t('Add defender')}
-                    data-tooltip-id="general-tooltip"
-                    size="icon"
-                    variant="outline"
-                    onClick={() => {
-                      addDefenderReinforcement();
-                    }}
-                  >
-                    <LuShieldPlus />
-                  </Button>
+                  {!isOasis && (
+                    <Button
+                      aria-label={t('Add defender')}
+                      className="text-foreground"
+                      data-tooltip-content={t('Add defender')}
+                      data-tooltip-id="general-tooltip"
+                      size="icon"
+                      variant="outline"
+                      onClick={() => {
+                        addDefenderReinforcement();
+                      }}
+                    >
+                      <LuShieldPlus />
+                    </Button>
+                  )}
                   {canSetHero && <CombatSimulatorLoadTroopsButton />}
                   <Button
                     aria-label={t('Clear')}
@@ -193,19 +196,21 @@ export const CombatSimulatorDefenderControlsRow = ({
           </tr>
         </thead>
       </CombatSimulatorParticipantControlsTable>
-      <UnitTable
-        includeHero={canSetHero}
-        tribe={state.defender.tribe}
-      >
-        <CombatSimulatorTroopControlsRows
-          id="defender"
-          tribe={state.defender.tribe}
+      <div data-simulator-unit-table="">
+        <UnitTable
           includeHero={canSetHero}
-          troops={state.defender.troops}
-          onTroopsChange={setDefenderTroops}
-          onSmithyImprovementLevelChange={setDefenderSmithyImprovementLevel}
-        />
-      </UnitTable>
+          tribe={state.defender.tribe}
+        >
+          <CombatSimulatorTroopControlsRows
+            id="defender"
+            tribe={state.defender.tribe}
+            includeHero={canSetHero}
+            troops={state.defender.troops}
+            onTroopsChange={setDefenderTroops}
+            onSmithyImprovementLevelChange={setDefenderSmithyImprovementLevel}
+          />
+        </UnitTable>
+      </div>
       {canSetHero && (
         <CombatSimulatorHeroStatsControlsRow
           participantRole="defender"

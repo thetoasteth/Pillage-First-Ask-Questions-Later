@@ -16,6 +16,7 @@ import {
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
+import { ErrorBag } from 'app/(game)/(village-slug)/components/error-bag';
 import { useCreateEvent } from 'app/(game)/(village-slug)/hooks/use-create-event';
 import { useDeveloperSettings } from 'app/(game)/(village-slug)/hooks/use-developer-settings';
 import { useEventsByType } from 'app/(game)/(village-slug)/hooks/use-events-by-type';
@@ -236,6 +237,8 @@ const ActiveHuntingPartyTable = ({ events }: ActiveHuntingPartyTableProps) => {
 export const HuntersLodgeHuntingParty = () => {
   const { t } = useTranslation();
   const { buildingField } = use(BuildingFieldContext);
+  const currentResources = use(CurrentVillageLiveResourcesSnapshotContext);
+  const { developerSettings } = useDeveloperSettings();
   const { eventsByType } = useEventsByType('huntersLodgeHunt');
   const { createEvent: createHuntersLodgeHunt } =
     useCreateEvent('huntersLodgeHunt');
@@ -245,6 +248,19 @@ export const HuntersLodgeHuntingParty = () => {
 
   const level = buildingField?.level ?? 0;
   const isHuntingPartyActive = eventsByType.length > 0;
+  const selectedWheatCost =
+    selectedPartyLevel === null || developerSettings.isFreeHuntingPartiesEnabled
+      ? 0
+      : calculateHuntersLodgeHuntCost(selectedPartyLevel)[3];
+  const hasNotEnoughWheat =
+    selectedPartyLevel !== null && currentResources.wheat < selectedWheatCost;
+  const errorBag = hasNotEnoughWheat
+    ? [
+        t('Not enough wheat to start this hunting party. Required: {{amount}}.', {
+          amount: formatNumber(selectedWheatCost),
+        }),
+      ]
+    : [];
 
   return (
     <Section>
@@ -270,12 +286,13 @@ export const HuntersLodgeHuntingParty = () => {
               selectedPartyLevel={selectedPartyLevel}
               onSelectPartyLevel={setSelectedPartyLevel}
             />
+            <ErrorBag errorBag={errorBag} />
             <Button
-              disabled={selectedPartyLevel === null}
+              disabled={selectedPartyLevel === null || hasNotEnoughWheat}
               size="fit"
               className="self-end"
               onClick={() => {
-                if (selectedPartyLevel === null) {
+                if (selectedPartyLevel === null || hasNotEnoughWheat) {
                   return;
                 }
 

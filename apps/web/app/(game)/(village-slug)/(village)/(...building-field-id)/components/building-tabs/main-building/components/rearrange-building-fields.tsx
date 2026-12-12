@@ -1,6 +1,7 @@
 import { clsx } from 'clsx';
 import { type DragEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuLock } from 'react-icons/lu';
 import { useNavigate } from 'react-router';
 import type { Building } from '@pillage-first/types/models/building';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
@@ -11,6 +12,11 @@ import {
   villageViewBuildingFieldIds,
 } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/main-building/components/utils/building-field-rearrangement';
 import buildingFieldStyles from 'app/(game)/(village-slug)/(village)/components/building-field.module.scss';
+import { BuildingIllustration } from 'app/(game)/(village-slug)/(village)/components/building-illustration';
+import {
+  isWallBuilding,
+  VillageBackdrop,
+} from 'app/(game)/(village-slug)/(village)/components/village-backdrop';
 import {
   Section,
   SectionContent,
@@ -23,6 +29,7 @@ import { Button } from 'app/components/ui/button';
 
 type BuildingFieldSlot = {
   buildingId: Building['id'];
+  level: number;
   sourceBuildingFieldId: BuildingField['id'];
 } | null;
 type BuildingFieldSlots = Partial<
@@ -56,6 +63,7 @@ const getBuildingFieldSlots = (
         buildingField
           ? {
               buildingId: buildingField.buildingId,
+              level: buildingField.level,
               sourceBuildingFieldId: buildingField.id,
             }
           : null,
@@ -281,6 +289,18 @@ export const RearrangeBuildingFields = () => {
     }
   };
 
+  const wallLevel = useMemo(() => {
+    const wallField = currentVillage.buildingFields.find((field) =>
+      isWallBuilding(field.buildingId),
+    );
+    return wallField?.level ?? 0;
+  }, [currentVillage.buildingFields]);
+
+  const selectedSlot =
+    selectedBuildingFieldId !== null
+      ? buildingFieldSlots[selectedBuildingFieldId]
+      : null;
+
   return (
     <Section>
       <SectionContent>
@@ -292,10 +312,41 @@ export const RearrangeBuildingFields = () => {
         <Text as="h2">{t('Rearrange buildings')}</Text>
       </SectionContent>
       <SectionContent>
-        <div className="relative aspect-16/10 w-full max-w-full lg:max-w-5xl overflow-hidden non-selectable">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+          <span>
+            {selectedSlot !== null && selectedSlot !== undefined
+              ? t(
+                  'Selected: {{building}} — click another unlocked slot to swap',
+                  {
+                    building: t(`BUILDINGS.${selectedSlot.buildingId}.NAME`),
+                  },
+                )
+              : t(
+                  'Drag or click two slots to swap. Locked slots (Main Building, Rally Point, Wall) cannot be moved.',
+                )}
+          </span>
+          {selectedBuildingFieldId !== null && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-xs"
+              onClick={() =>
+                setInteraction((state) => ({
+                  ...state,
+                  selectedBuildingFieldId: null,
+                }))
+              }
+            >
+              {t('Clear selection')}
+            </Button>
+          )}
+        </div>
+        <div className="relative isolate aspect-16/10 w-full max-w-full lg:max-w-5xl overflow-hidden rounded-lg border border-border non-selectable">
+          <VillageBackdrop wallLevel={wallLevel} />
           {villageViewBuildingFieldIds.map((buildingFieldId) => {
-            const buildingId =
-              buildingFieldSlots[buildingFieldId]?.buildingId ?? null;
+            const slot = buildingFieldSlots[buildingFieldId] ?? null;
+            const buildingId = slot?.buildingId ?? null;
             const isLocked = isLockedBuildingField(buildingFieldId);
             const isDragged = draggedBuildingFieldId === buildingFieldId;
             const isDragOver = dragOverBuildingFieldId === buildingFieldId;
@@ -308,7 +359,7 @@ export const RearrangeBuildingFields = () => {
                 key={buildingFieldId}
                 className={clsx(
                   positioningStyles,
-                  'absolute non-selectable -translate-x-1/2 -translate-y-1/2 flex items-center justify-center',
+                  'absolute non-selectable -translate-x-1/2 -translate-y-1/2 flex items-center justify-center hover:z-100 focus-within:z-100',
                 )}
               >
                 <button
@@ -334,27 +385,50 @@ export const RearrangeBuildingFields = () => {
                   data-building-field-id={buildingFieldId}
                   aria-label={
                     buildingId !== null
-                      ? t(`BUILDINGS.${buildingId}.NAME`)
-                      : t('Building site')
+                      ? isLocked
+                        ? t('{{building}} (locked)', {
+                            building: t(`BUILDINGS.${buildingId}.NAME`),
+                          })
+                        : t(`BUILDINGS.${buildingId}.NAME`)
+                      : isLocked
+                        ? t('Locked building site')
+                        : t('Building site')
                   }
                   aria-disabled={isLocked || isRearrangingBuildingFields}
                   aria-pressed={isSelected}
                   className={clsx(
-                    'touch-manipulation non-selectable',
+                    'touch-manipulation non-selectable relative flex items-center justify-center transition-transform',
                     buildingId !== null
-                      ? 'relative size-8 lg:size-12 rounded-full focus:outline-hidden focus:ring-2 focus:ring-black/80 dark:focus:ring-ring border border-black/10 dark:border-border'
-                      : 'w-8 lg:w-16 h-4 lg:h-10 [clip-path:ellipse(50%_50%_at_50%_50%)] bg-green-900/50 hover:bg-green-800/70 cursor-pointer',
+                      ? 'size-9 sm:size-11 lg:size-16 rounded-full bg-background/80 backdrop-blur-[2px] shadow-sm focus:outline-hidden focus:ring-2 focus:ring-ring border border-border'
+                      : 'w-8 sm:w-10 lg:w-14 h-5 sm:h-6 lg:h-8 rounded-full bg-stone-900/45 border border-amber-100/50 hover:bg-stone-900/65 cursor-pointer',
                     buildingId !== null &&
                       !isLocked &&
                       !isRearrangingBuildingFields &&
-                      'cursor-grab active:cursor-grabbing',
-                    isLocked && 'cursor-not-allowed opacity-70',
+                      'cursor-grab active:cursor-grabbing hover:scale-105',
+                    isLocked && 'cursor-not-allowed opacity-80',
                     isDragged && 'opacity-40',
-                    (isDragOver || isSelected) && 'ring-2 ring-ring bg-accent',
+                    (isDragOver || isSelected) &&
+                      'ring-2 ring-ring scale-105 bg-accent/80',
                   )}
                 >
+                  {slot !== null && (
+                    <BuildingIllustration
+                      buildingId={slot.buildingId}
+                      level={slot.level}
+                      fieldId={buildingFieldId}
+                      className="pointer-events-none size-[85%] select-none"
+                    />
+                  )}
+                  {isLocked && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-1 -right-1 z-20 inline-flex size-4 items-center justify-center rounded-full border border-border bg-background/95 text-muted-foreground shadow-xs"
+                    >
+                      <LuLock className="size-2.5" />
+                    </span>
+                  )}
                   {buildingId !== null && (
-                    <span className="inline-flex non-selectable flex-col lg:flex-row text-center text-3xs md:text-2xs px-0.5 md:px-1 z-10 bg-background border border-border rounded-xs whitespace-nowrap absolute left-1/2 -translate-x-1/2 -translate-y-1/2 top-[calc(50%+20px)] lg:top-[calc(50%+25px)]">
+                    <span className="pointer-events-none inline-block non-selectable max-w-18 sm:max-w-24 truncate text-center text-[9px] sm:text-[10px] leading-tight px-1 py-0.5 z-10 bg-stone-950/80 text-amber-50 border border-white/20 rounded-full whitespace-nowrap absolute left-1/2 -translate-x-1/2 top-[calc(100%-2px)] shadow-xs">
                       {t(`BUILDINGS.${buildingId}.NAME`)}
                     </span>
                   )}
