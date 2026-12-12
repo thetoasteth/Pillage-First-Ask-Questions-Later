@@ -1,0 +1,38 @@
+# Changes
+
+- Pocketize existing project
+- Adapt web client and remote API into a single non-root Pocket container with /data persistence and /health endpoint
+- Use node:24-alpine base image in Containerfile for cached Pocket builds
+- Add Getting Started guide page under Resources navigation
+- Refine color theme, display typography, in-game HUD, resource bars, and village view polish
+- Replace flat circles and ovals on Village and Resources screens with illustrated map backdrops, terrain tiles, building artwork, and cleared build plots
+- Add gentle orbiting golden ring around actively upgrading resource fields and village buildings
+- Replace SVG wheat field graphic with painterly illustrated base and upgraded wheat field artwork
+- Replace resource field graphics with cohesive side-view transparent PNG sprites for Wheat Field, Woodcutter, Clay Pit, and Iron Mine
+- Unify Resources and Village views in a clean minimalist faceted art style with rolling valley terrain, miniature center village, and blended resource/building illustrations
+- Add hand-painted 16:10 valley and village backdrops paired with cleaner matching transparent resource sprites
+- Align all village slots inside courtyard walls, integrate City Wall into perimeter backdrop & gatehouse, add painted starter buildings, and replace resource saucers with seamless feathered biome zones
+- Rename feathered resource biome PNGs to bust immutable browser cache and improve bottom-center slot spacing
+- Place forest on northern valley ridge, move top wheat field to southern farmland, and prevent resource tiles from overlapping badges or labels
+- Fix opaque theme-aware hover tooltips and keep game artwork untouched by dark mode filters
+- Show unwalled grassy center village on Resources view when Wall is level 0
+- Persist game worlds server-side in /data with Node SQLite worker threads, SSE updates, and browser save migration
+- Fix event scheduler stalling at 0:00:00 after sleep by slicing wall-clock timers, flushing overdue events on wake/RPC, and resyncing UI on resume
+- Add expandable troop training queue HUD card showing active and queued unit batches with live countdowns
+- Combine building names and level badges into inline pills, move top woodcutter to bottom-right, flip eastern iron mine, and refine Village badge placement
+- Fix top woodcutter label spacing, remove Village pill icon, and restore click-to-upgrade on level badges across all viewports
+- Lower upper woodcutters, restore bold hover-scale upgrade arrow, and sharpen green vs yellow badge contrast
+- Tighten name ribbon border with full-size proud level circle and switch upgrade hover arrow to pure CSS so badge clicks never drop
+- Center Village label at the castle base and shift the lower-middle wheat field down and right
+- Remove building and resource name labels on map views so only level number badges are shown
+- Remove center Village label and hover ring on Resources view and show village summary info on hover
+- Make Main Building 30% larger in Village view
+- Add past adventures log table to the Hero Adventures screen showing outcomes, loot, health, XP, and links to reports
+- Center level badges on fields/buildings, scale Main Building 30% larger and lock it to center slot 38, and replace the upgrade ring with a breathing opacity pulse
+- Replace upgrade breathing with an orbiting gold badge border, y-sort building layers so lower buildings stay in front, and remove oval ground shadows
+- Simplify orbiting upgrade badge animation to a single clean arc without overlapping amber trail or inner white outline
+- Show projected resource readiness warnings on scheduled upgrades in the construction queue and village overview table
+- Add Open in simulator button on unoccupied oasis popups that pre-fills oasis animals into the Rally Point simulator
+- Display resource and building illustrations on the right side of the building Overview card
+- Document UI and gameplay improvements in docs/UI_GAMEPLAY_IMPROVEMENTS.md
+- Instruct future sessions in AGENTS.md to keep docs/UI_GAMEPLAY_IMPROVEMENTS.md updated with meaningful UX and gameplay improvements

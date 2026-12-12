@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
+import { env } from '@pillage-first/utils/env';
 import { CreateNewGameWorldForm } from 'app/(public)/(game-worlds)/(create)/components/create-new-game-world-form';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
 import { PageContents } from 'app/components/page-contents';
@@ -52,8 +53,9 @@ const CreateNewGameWorldPage = () => {
             {t('Create a new game world')}
           </Text>
           <Text>
-            Game world states are stored in your browser's persistent memory.
-            You can safely close the tab or browser at any time.
+            {env.SERVER_WORLD_STORAGE
+              ? 'Game world states are stored in your Pocket persistent data volume (/data). You can safely close the tab or switch devices at any time.'
+              : "Game world states are stored in your browser's persistent memory. You can safely close the tab or browser at any time."}
           </Text>
 
           <CreateNewGameWorldForm />

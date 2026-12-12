@@ -3,6 +3,7 @@
 node_modules/
 coverage/
 build/
+pocket/build/
 dist/
 .DS_Store
 .env

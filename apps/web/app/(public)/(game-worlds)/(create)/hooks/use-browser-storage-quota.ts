@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { env } from '@pillage-first/utils/env';
 import { reportError } from 'app/instrumentation/report-error';
 
 const closeWritable = async (
@@ -73,6 +74,10 @@ export const useBrowserStorageQuota = () => {
     useState<boolean>(false);
 
   const checkStorageQuota = useCallback(async (): Promise<boolean> => {
+    if (env.SERVER_WORLD_STORAGE) {
+      return false;
+    }
+
     setIsCheckingStorageQuota(true);
 
     try {

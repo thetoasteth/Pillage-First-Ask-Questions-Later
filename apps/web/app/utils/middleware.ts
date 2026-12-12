@@ -1,9 +1,15 @@
 import type { RouterContextProvider } from 'react-router';
+import { env } from '@pillage-first/utils/env';
+import { fetchServerWorldExists } from 'app/utils/server-worlds-api';
 
 export const isGameWorldLocked = async (
   context: Readonly<RouterContextProvider>,
   serverSlug: string,
 ): Promise<boolean> => {
+  if (env.SERVER_WORLD_STORAGE) {
+    return false;
+  }
+
   const { sessionContext } = await import('app/context/session');
 
   const { sessionId } = context.get(sessionContext);
@@ -30,6 +36,10 @@ export const isGameWorldLocked = async (
 export const doesGameWorldExist = async (
   serverSlug: string,
 ): Promise<boolean> => {
+  if (env.SERVER_WORLD_STORAGE) {
+    return fetchServerWorldExists(serverSlug);
+  }
+
   try {
     const root = await navigator.storage.getDirectory();
     const rootHandle = await root.getDirectoryHandle(

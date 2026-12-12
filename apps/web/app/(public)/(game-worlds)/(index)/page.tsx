@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaSortAlphaDown } from 'react-icons/fa';
 import { Link, useLocation } from 'react-router';
+import { env } from '@pillage-first/utils/env';
+import { BrowserWorldMigrationBanner } from 'app/(public)/(game-worlds)/(index)/components/browser-world-migration-banner';
 import {
   type GameWorldFilterSelection,
   GameWorldFilters,
@@ -72,7 +74,7 @@ const matchesFilter = (selected: string[], value: string | number) =>
 const MyGameWorldsPage = () => {
   const { t } = useTranslation('public');
   const { pathname } = useLocation();
-  const { gameWorldListing } = useGameWorldListing();
+  const { gameWorldListing, isGameWorldListingLoading } = useGameWorldListing();
   const [sortOrder, setSortOrder] = useState<SortOrder>('lastOpenedDesc');
   const [filters, setFilters] = useState<GameWorldFilterSelection>({
     mapSize: [],
@@ -116,10 +118,15 @@ const MyGameWorldsPage = () => {
             {t('Your game worlds')}
           </Text>
           <Text>
-            Your current game worlds are listed below. To prevent data
-            corruptions, each game world may only be opened in a single browser
-            window or tab simultaneously.
+            {env.SERVER_WORLD_STORAGE
+              ? 'Your game worlds are persisted in your Pocket server volume (/data) and can be opened across browsers, tabs, and devices.'
+              : 'Your current game worlds are listed below. To prevent data corruptions, each game world may only be opened in a single browser window or tab simultaneously.'}
           </Text>
+
+          <BrowserWorldMigrationBanner
+            serverWorlds={gameWorldListing}
+            isServerWorldsLoading={isGameWorldListingLoading}
+          />
 
           {gameWorldListing.length > 0 && (
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -159,7 +166,7 @@ const MyGameWorldsPage = () => {
             {gameWorldListing.length > 0 && visibleWorlds.length === 0 && (
               <Alert variant="info">No game worlds match your filters.</Alert>
             )}
-            {gameWorldListing.length === 0 && (
+            {!isGameWorldListingLoading && gameWorldListing.length === 0 && (
               <Alert variant="info">
                 You don't have any existing game worlds. You may create your
                 first one by clicking on the link above.

@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { Server } from '@pillage-first/types/models/server';
+import { env } from '@pillage-first/utils/env';
 import { isFileSystemLockError } from '@pillage-first/utils/opfs-lock-retry';
 import type {
   ImportGameWorldWorkerPayload,
@@ -17,6 +18,11 @@ import {
 } from 'app/instrumentation/product-events';
 import { reportError } from 'app/instrumentation/report-error';
 import { invalidateQueries } from 'app/utils/react-query';
+import {
+  deleteServerWorld,
+  duplicateServerWorld,
+  exportServerWorldDatabase,
+} from 'app/utils/server-worlds-api';
 import { workerFactory } from 'app/utils/workers';
 
 const getRootHandle = async (): Promise<FileSystemDirectoryHandle> => {
@@ -104,12 +110,12 @@ const reportMissingServerDatabaseIfNeeded = async (
   reportMissingServerDatabase(server, serverStorageStatus);
 };
 
-export const exportGameWorldDatabase = async (
-  server: Server,
+export const exportBrowserGameWorldDatabase = async (
+  serverSlug: string,
 ): Promise<ArrayBuffer> => {
   const result = await workerFactory<ExportServerWorkerReturn>(
     ExportServerWorker,
-    server.slug,
+    serverSlug,
   );
 
   if (!result.resolved) {
@@ -117,6 +123,16 @@ export const exportGameWorldDatabase = async (
   }
 
   return result.databaseBuffer;
+};
+
+export const exportGameWorldDatabase = async (
+  server: Server,
+): Promise<ArrayBuffer> => {
+  if (env.SERVER_WORLD_STORAGE) {
+    return exportServerWorldDatabase(server.slug);
+  }
+
+  return exportBrowserGameWorldDatabase(server.slug);
 };
 
 const importGameWorldDatabase = async (
@@ -170,6 +186,10 @@ export const useGameWorldActions = () => {
     { server: Server }
   >({
     mutationFn: async ({ server }) => {
+      if (env.SERVER_WORLD_STORAGE) {
+        return;
+      }
+
       addAvailableServer(server);
     },
     onSuccess: async (_data, _vars, _onMutateResult, context) => {
@@ -217,12 +237,18 @@ export const useGameWorldActions = () => {
   const { mutate: duplicateGameWorld, isPending: isDuplicateGameWorldPending } =
     useMutation<Server, Error, { server: Server }>({
       mutationFn: async ({ server }) => {
+        if (env.SERVER_WORLD_STORAGE) {
+          return duplicateServerWorld(server.slug);
+        }
+
         const databaseBuffer = await exportGameWorldDatabase(server);
 
         return importGameWorldDatabase(databaseBuffer);
       },
       onSuccess: async (duplicatedServer, _vars, _onMutateResult, context) => {
-        addAvailableServer(duplicatedServer);
+        if (!env.SERVER_WORLD_STORAGE) {
+          addAvailableServer(duplicatedServer);
+        }
         pushGameWorldDuplicated(duplicatedServer);
         await invalidateQueries(context, [[availableServerCacheKey]]);
         toast.success('Game world duplicated');
@@ -247,15 +273,18 @@ export const useGameWorldActions = () => {
     { server: Server }
   >({
     mutationFn: async ({ server }) => {
+      if (env.SERVER_WORLD_STORAGE) {
+        await deleteServerWorld(server.slug);
+        return null;
+      }
+
       const rootHandle = await getRootHandle();
       return deleteServerData(rootHandle, server);
     },
     onSuccess: async (updatedServers, _vars, _onMutateResult, context) => {
-      if (!updatedServers) {
-        return;
+      if (updatedServers) {
+        context.client.setQueryData([availableServerCacheKey], updatedServers);
       }
-
-      context.client.setQueryData([availableServerCacheKey], updatedServers);
       await invalidateQueries(context, [[availableServerCacheKey]]);
     },
     onError: (error) => {
@@ -268,6 +297,11 @@ export const useGameWorldActions = () => {
   const { mutate: deleteGameWorld, isPending: isDeleteGameWorldPending } =
     useMutation<Server[] | null, Error, { server: Server }>({
       mutationFn: async ({ server }) => {
+        if (env.SERVER_WORLD_STORAGE) {
+          await deleteServerWorld(server.slug);
+          return [];
+        }
+
         const rootHandle = await getRootHandle();
         await reportMissingServerDatabaseIfNeeded(rootHandle, server);
 
@@ -284,7 +318,9 @@ export const useGameWorldActions = () => {
         }
 
         pushGameWorldDeleted(server);
-        context.client.setQueryData([availableServerCacheKey], updatedServers);
+        if (!env.SERVER_WORLD_STORAGE) {
+          context.client.setQueryData([availableServerCacheKey], updatedServers);
+        }
         await invalidateQueries(context, [[availableServerCacheKey]]);
       },
       onError: (error) => {

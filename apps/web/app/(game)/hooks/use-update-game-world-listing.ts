@@ -45,6 +45,10 @@ const updateGameWorldListing = (serverSlug: Server['slug']): void => {
 
 export const useUpdateGameWorldListing = (serverSlug: Server['slug']): void => {
   useEffect(() => {
+    if (env.SERVER_WORLD_STORAGE) {
+      return;
+    }
+
     updateGameWorldListing(serverSlug);
   }, [serverSlug]);
 };

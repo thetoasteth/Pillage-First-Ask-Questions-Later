@@ -1,15 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
-import { getGameWorldListing } from 'app/(public)/(game-worlds)/utils/game-world-listing';
+import { env } from '@pillage-first/utils/env';
+import {
+  getBrowserGameWorldListing,
+  getGameWorldListing,
+} from 'app/(public)/(game-worlds)/utils/game-world-listing';
 import { availableServerCacheKey } from 'app/(public)/constants/query-keys';
 
 export const useGameWorldListing = () => {
-  const { data: gameWorldListing } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: [availableServerCacheKey],
     queryFn: getGameWorldListing,
-    initialData: [],
+    ...(env.SERVER_WORLD_STORAGE
+      ? {}
+      : { initialData: getBrowserGameWorldListing }),
   });
 
   return {
-    gameWorldListing,
+    gameWorldListing: data ?? [],
+    isGameWorldListingLoading: isLoading,
   };
 };

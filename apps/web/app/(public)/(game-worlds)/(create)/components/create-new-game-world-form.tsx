@@ -45,6 +45,7 @@ import {
 import { pushGameWorldCreated } from 'app/instrumentation/product-events';
 import { reportError } from 'app/instrumentation/report-error';
 import { invalidateQueries } from 'app/utils/react-query';
+import { createServerWorld } from 'app/utils/server-worlds-api';
 
 const createServerFormSchema = z.strictObject({
   seed: z.string().min(1, { error: 'Seed is required' }),
@@ -128,9 +129,17 @@ export const CreateNewGameWorldForm = () => {
     error,
     isPending,
     isSuccess,
-  } = useMutation<void, Error, MutateArgs>({
+  } = useMutation<Server, Error, MutateArgs>({
     mutationFn: async ({ server }) => {
-      return new Promise<void>((resolve, reject) => {
+      if (env.SERVER_WORLD_STORAGE) {
+        const created = await createServerWorld(server, () => {
+          setCurrentStepIndex((currentIndex) => currentIndex + 1);
+        });
+        setCurrentStepIndex(steps.length);
+        return created;
+      }
+
+      return new Promise<Server>((resolve, reject) => {
         const worker = new Worker(CreateNewGameWorldWorker, { type: 'module' });
         const channel = new MessageChannel();
 
@@ -155,7 +164,7 @@ export const CreateNewGameWorldForm = () => {
               setCurrentStepIndex(steps.length);
               worker.terminate();
               channel.port1.close();
-              resolve();
+              resolve(server);
             } else if (data.type === 'error') {
               const error = new Error(data.message);
               if (data.stack) {
@@ -185,15 +194,17 @@ export const CreateNewGameWorldForm = () => {
     onMutate: () => {
       setCurrentStepIndex(0);
     },
-    onSuccess: async (_, { server }, _onMutateResult, context) => {
-      pushGameWorldCreated(server);
+    onSuccess: async (createdServer, _vars, _onMutateResult, context) => {
+      pushGameWorldCreated(createdServer);
 
-      await createGameWorld({ server });
+      await createGameWorld({ server: createdServer });
       await invalidateQueries(context, [[availableServerCacheKey]]);
-      await navigate(`/game/${server.slug}/v-1/resources`);
+      await navigate(`/game/${createdServer.slug}/v-1/resources`);
     },
     onError: (_, { server }) => {
-      deleteGameWorldData({ server });
+      if (!env.SERVER_WORLD_STORAGE) {
+        deleteGameWorldData({ server });
+      }
     },
   });
 
@@ -217,10 +228,12 @@ export const CreateNewGameWorldForm = () => {
   });
 
   const onSubmit = async (values: CreateServerFormValues) => {
-    const isStorageUnavailable = await checkStorageQuota();
+    if (!env.SERVER_WORLD_STORAGE) {
+      const isStorageUnavailable = await checkStorageQuota();
 
-    if (isStorageUnavailable) {
-      return;
+      if (isStorageUnavailable) {
+        return;
+      }
     }
 
     const server = createServerFromFormValues(values);
@@ -258,7 +271,8 @@ export const CreateNewGameWorldForm = () => {
       <div
         className={clsx(
           'flex flex-col gap-2 p-2 shadow-xl rounded-md border border-border',
-          (isPending || hasUnavailableStorageQuota) &&
+          (isPending ||
+            (!env.SERVER_WORLD_STORAGE && hasUnavailableStorageQuota)) &&
             'blur-sm pointer-events-none',
         )}
       >
@@ -494,8 +508,8 @@ export const CreateNewGameWorldForm = () => {
                   isPending ||
                   isSuccess ||
                   isError ||
-                  isCheckingStorageQuota ||
-                  hasUnavailableStorageQuota
+                  (!env.SERVER_WORLD_STORAGE &&
+                    (isCheckingStorageQuota || hasUnavailableStorageQuota))
                 }
                 type="submit"
               >
@@ -505,7 +519,7 @@ export const CreateNewGameWorldForm = () => {
           </form>
         </Form>
       </div>
-      {hasUnavailableStorageQuota && (
+      {!env.SERVER_WORLD_STORAGE && hasUnavailableStorageQuota && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-xs z-10 rounded-md">
           <div className="flex flex-col gap-4 p-4 shadow-2xl rounded-lg border border-border bg-background max-w-sm w-full mx-4">
             <div className="flex flex-col gap-2">

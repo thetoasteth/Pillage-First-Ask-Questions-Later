@@ -7,6 +7,7 @@ declare global {
     readonly GRAPHICS_VERSION: string;
     readonly VITE_FARO_INGEST_ENDPOINT: string;
     readonly VITE_API_URL: string;
+    readonly VITE_SERVER_STORAGE?: string;
     // Injected by Netlify, not available during dev
     readonly URL: string;
     readonly DEPLOY_URL: string;
@@ -26,6 +27,11 @@ declare global {
   }
 }
 
+const getBrowserOrigin = (): string => {
+  const { location } = globalThis as { location?: { origin?: string } };
+  return typeof location?.origin === 'string' ? location.origin : '';
+};
+
 export const env = {
   PROD: import.meta.env.PROD,
   DEV: import.meta.env.DEV,
@@ -34,7 +40,13 @@ export const env = {
   BUILD_ID: import.meta.env.BUILD_ID,
   GRAPHICS_VERSION: import.meta.env.GRAPHICS_VERSION,
   VITE_FARO_INGEST_ENDPOINT: import.meta.env.VITE_FARO_INGEST_ENDPOINT,
-  VITE_API_URL: import.meta.env.VITE_API_URL,
+  VITE_API_URL:
+    import.meta.env.VITE_API_URL === 'same-origin'
+      ? getBrowserOrigin()
+      : import.meta.env.VITE_API_URL,
+  SERVER_WORLD_STORAGE:
+    import.meta.env.VITE_SERVER_STORAGE === 'true' ||
+    import.meta.env.VITE_API_URL === 'same-origin',
   URL: import.meta.env.URL,
   DEPLOY_URL: import.meta.env.DEPLOY_URL,
   DEPLOY_PRIME_URL: import.meta.env.DEPLOY_PRIME_URL,

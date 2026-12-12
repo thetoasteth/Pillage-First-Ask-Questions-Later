@@ -12,6 +12,7 @@ import {
 } from 'react-router';
 import type { ToasterProps } from 'sonner';
 import type { Route } from '@react-router/types/app/(game)/+types/layout';
+import { env } from '@pillage-first/utils/env';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { GameStartupSplash } from 'app/(game)/components/game-startup-splash';
 import { Notifier } from 'app/(game)/components/notifier';
@@ -28,8 +29,11 @@ import { CookieProvider } from 'app/providers/cookie-provider';
 
 export { ErrorBoundary } from 'app/(game)/error-boundary';
 
-const addGameWorldAttributesToFaro = (serverSlug: string): void => {
-  const gameWorld = getGameWorldListing().find(({ slug }) => {
+const addGameWorldAttributesToFaro = async (
+  serverSlug: string,
+): Promise<void> => {
+  const worlds = await getGameWorldListing();
+  const gameWorld = worlds.find(({ slug }) => {
     return slug === serverSlug;
   });
 
@@ -67,7 +71,7 @@ export const clientLoader = async ({
   const { sessionContext } = sessionModule;
   const { sessionId } = context.get(sessionContext);
 
-  addGameWorldAttributesToFaro(serverSlug);
+  void addGameWorldAttributesToFaro(serverSlug);
 
   return {
     sessionId,
@@ -113,6 +117,10 @@ const LayoutContent = memo<Route.ComponentProps>(
       : 'top-right';
 
     useEffect(() => {
+      if (env.SERVER_WORLD_STORAGE) {
+        return;
+      }
+
       let release: (() => void) | undefined;
 
       navigator.locks.request(

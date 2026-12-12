@@ -1,19 +1,33 @@
 import ApiWorker from '@pillage-first/api?worker&url';
+import type { RequestContext } from '@pillage-first/types/api-request';
 import type { Server } from '@pillage-first/types/models/server';
+import { env } from '@pillage-first/utils/env';
 import { deserializeError } from '@pillage-first/utils/errors';
 import {
   isDatabaseInitializationErrorNotificationMessageEvent,
   isDatabaseInitializationSuccessNotificationMessageEvent,
 } from 'app/(game)/providers/guards/api-notification-event-guards';
+import {
+  createWorkerFetcher,
+  type Fetcher,
+} from 'app/(game)/providers/utils/worker-fetch';
+import {
+  createServerWorldEventsSource,
+  openServerWorld,
+  rpcServerWorld,
+} from 'app/utils/server-worlds-api';
 
 type WorkerNotificationListener = (event: MessageEvent) => void;
 
 export type ApiWorkerHandle = {
-  apiWorker: Worker;
+  apiWorker: Worker | null;
   closeApiWorker: () => Promise<void>;
+  createFetcher: (context: RequestContext) => Fetcher;
   subscribeToApiWorkerNotifications: (
     listener: WorkerNotificationListener,
   ) => () => void;
+  subscribeToResync: (listener: () => void) => () => void;
+  wakeWorld: () => Promise<void>;
 };
 
 const apiWorkerHandles = new Map<Server['slug'], Promise<ApiWorkerHandle>>();
@@ -80,7 +94,125 @@ const createApiWorkerHandle = (
   return {
     apiWorker: worker,
     closeApiWorker,
+    createFetcher: (context) => createWorkerFetcher(worker, context),
     subscribeToApiWorkerNotifications,
+    subscribeToResync: () => () => {},
+    wakeWorld: async () => {
+      if (!isClosed) {
+        worker.postMessage({ type: 'WORKER_WAKE' });
+      }
+    },
+  };
+};
+
+const createServerApiHandle = async (
+  serverSlug: Server['slug'],
+): Promise<ApiWorkerHandle> => {
+  await openServerWorld(serverSlug);
+
+  const listeners = new Set<WorkerNotificationListener>();
+  const resyncListeners = new Set<() => void>();
+  let eventSource: EventSource | null = null;
+  let isClosed = false;
+
+  const ensureEventSource = () => {
+    if (isClosed || eventSource) {
+      return;
+    }
+
+    let hasConnectedOnce = false;
+    let needsResyncOnOpen = false;
+
+    const source = createServerWorldEventsSource(serverSlug);
+    source.addEventListener('open', () => {
+      if (hasConnectedOnce && needsResyncOnOpen) {
+        needsResyncOnOpen = false;
+        for (const listener of resyncListeners) {
+          listener();
+        }
+      }
+      hasConnectedOnce = true;
+    });
+    source.addEventListener('error', () => {
+      if (hasConnectedOnce) {
+        needsResyncOnOpen = true;
+      }
+    });
+    source.addEventListener('message', (event: MessageEvent) => {
+      try {
+        const parsed = JSON.parse(String(event.data));
+        const synthetic = new MessageEvent('message', { data: parsed });
+        for (const listener of listeners) {
+          listener(synthetic);
+        }
+      } catch {
+        // Ignore malformed SSE frames.
+      }
+    });
+    eventSource = source;
+  };
+
+  const subscribeToApiWorkerNotifications = (
+    listener: WorkerNotificationListener,
+  ) => {
+    listeners.add(listener);
+    ensureEventSource();
+
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0 && eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+    };
+  };
+
+  const subscribeToResync = (listener: () => void) => {
+    resyncListeners.add(listener);
+
+    return () => {
+      resyncListeners.delete(listener);
+    };
+  };
+
+  const wakeWorld = async () => {
+    if (isClosed) {
+      return;
+    }
+    await openServerWorld(serverSlug);
+  };
+
+  const closeApiWorker = async () => {
+    if (isClosed) {
+      return;
+    }
+    isClosed = true;
+    listeners.clear();
+    resyncListeners.clear();
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
+    apiWorkerHandles.delete(serverSlug);
+  };
+
+  const createFetcher = (context: RequestContext): Fetcher => {
+    return (url, init) =>
+      rpcServerWorld(serverSlug, {
+        body: init?.body,
+        context,
+        method: init?.method ?? 'GET',
+        url,
+      });
+  };
+
+  return {
+    apiWorker: null,
+    closeApiWorker,
+    createFetcher,
+    subscribeToApiWorkerNotifications,
+    subscribeToResync,
+    wakeWorld,
   };
 };
 
@@ -132,7 +264,11 @@ export const getApiWorkerHandle = async (
     return existingHandle;
   }
 
-  const handle = createWorkerWithReadySignal(serverSlug).catch((error) => {
+  const createHandle = env.SERVER_WORLD_STORAGE
+    ? createServerApiHandle
+    : createWorkerWithReadySignal;
+
+  const handle = createHandle(serverSlug).catch((error) => {
     apiWorkerHandles.delete(serverSlug);
     throw error;
   });

@@ -13,7 +13,6 @@ import {
 import { cachesToClearOnResolve } from 'app/(game)/providers/constants/caches-to-clear-on-resolve';
 import { isEventResolvedSuccessfullyNotificationMessageEvent } from 'app/(game)/providers/guards/api-notification-event-guards';
 import { createTypedApiClient } from 'app/(game)/providers/utils/typed-api-client';
-import { createWorkerFetcher } from 'app/(game)/providers/utils/worker-fetch';
 import { reportError } from 'app/instrumentation/report-error';
 
 type ApiProviderProps = {
@@ -25,16 +24,17 @@ export const ApiProvider = ({
   serverSlug,
 }: PropsWithChildren<ApiProviderProps>) => {
   const queryClient = useQueryClient();
-  const { apiWorker, subscribeToApiWorkerNotifications } =
-    useApiWorker(serverSlug);
+  const {
+    apiWorker,
+    createFetcher,
+    subscribeToApiWorkerNotifications,
+    subscribeToResync,
+    wakeWorld,
+  } = useApiWorker(serverSlug);
 
   useUpdateGameWorldListing(serverSlug);
 
   useEffect(() => {
-    if (!apiWorker) {
-      return;
-    }
-
     const DEBOUNCE_MS = 150;
     const debouncedInvalidators = new Map<
       string,
@@ -95,16 +95,87 @@ export const ApiProvider = ({
       }
       debouncedInvalidators.clear();
     };
-  }, [queryClient, subscribeToApiWorkerNotifications, apiWorker]);
+  }, [queryClient, subscribeToApiWorkerNotifications]);
+
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    let lastResyncAt = Date.now();
+    let resyncInFlight = false;
+
+    const invalidateWorldQueries = async () => {
+      try {
+        await queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] !== 'api-worker',
+        });
+      } catch (error) {
+        reportError(error, 'Failed to resync world queries', {
+          source: 'ApiProvider',
+        });
+      }
+    };
+
+    const runWakeAndResync = async () => {
+      if (resyncInFlight) {
+        return;
+      }
+      resyncInFlight = true;
+      lastResyncAt = Date.now();
+      try {
+        await wakeWorld();
+        await invalidateWorldQueries();
+      } catch (error) {
+        reportError(error, 'Failed to wake world after resume', {
+          source: 'ApiProvider',
+        });
+      } finally {
+        resyncInFlight = false;
+      }
+    };
+
+    const unsubscribeResync = subscribeToResync(() => {
+      void invalidateWorldQueries();
+    });
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+
+      if (document.visibilityState === 'visible') {
+        const now = Date.now();
+        const awayMs = hiddenAt === null ? now - lastResyncAt : now - hiddenAt;
+        hiddenAt = null;
+        if (awayMs >= 3_000) {
+          void runWakeAndResync();
+        }
+      }
+    };
+
+    const handleFocus = () => {
+      if (Date.now() - lastResyncAt >= 30_000) {
+        void runWakeAndResync();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      unsubscribeResync();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [queryClient, subscribeToResync, wakeWorld]);
 
   const value: ApiContextReturn = useMemo(() => {
-    const fetcher = createWorkerFetcher(apiWorker, { playerId: PLAYER_ID });
+    const fetcher = createFetcher({ playerId: PLAYER_ID });
 
     return {
       apiWorker,
       apiClient: createTypedApiClient(fetcher),
     };
-  }, [apiWorker]);
+  }, [apiWorker, createFetcher]);
 
   return <ApiContext value={value}>{children}</ApiContext>;
 };

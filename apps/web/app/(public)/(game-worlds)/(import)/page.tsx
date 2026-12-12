@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { env } from '@pillage-first/utils/env';
 import type {
   ImportGameWorldWorkerPayload,
   ImportGameWorldWorkerResponse,
@@ -37,6 +38,7 @@ import {
   getSharedWorldPreview,
   type TransferProgress,
 } from 'app/utils/remote-api';
+import { importServerWorld } from 'app/utils/server-worlds-api';
 import { workerFactory } from 'app/utils/workers';
 
 type ImportGameWorldSuccess = Extract<
@@ -52,6 +54,14 @@ type WorldDownload = {
 const importDatabase = async (
   databaseBuffer: ArrayBuffer,
 ): Promise<ImportGameWorldSuccess> => {
+  if (env.SERVER_WORLD_STORAGE) {
+    const { server } = await importServerWorld(databaseBuffer);
+    return {
+      resolved: true,
+      server,
+    };
+  }
+
   const payload: ImportGameWorldWorkerPayload = { databaseBuffer };
   const result = await workerFactory<ImportGameWorldWorkerResponse>(
     ImportGameWorldWorker,

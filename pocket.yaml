@@ -1,0 +1,36 @@
+apiVersion: pockets.dev/v1alpha1
+kind: Pocket
+metadata:
+  id: pillage-first-ask-questions-later
+  name: "Pillage First Ask Questions Later"
+  version: "0.1.0"
+  description: Single-player Travian-inspired strategy game with server-side /data world persistence, world sharing, and bug reports.
+runtime:
+  image: localhost/pockets-pillage-first-ask-questions-later:local
+  architectures: [arm64, amd64]
+web:
+  port: 8080
+  healthcheck: /health
+storage:
+  name: data
+  path: /data
+previewApis:
+  - host: discord.com
+    name: Discord Invite API
+    purpose: Fetches the public member count for the community Discord invite badge.
+runtimeVariables:
+  - name: API_TOKEN
+    kind: secret
+    purpose: Admin sign-in token (32+ characters) for managing bug reports and statistics at /bugs. Auto-generated and persisted in DATA_DIR when unset.
+  - name: UPLOAD_URL_SECRET
+    kind: secret
+    purpose: Signing secret (32+ characters) for chunked game-world upload URLs. Auto-generated and persisted in DATA_DIR when unset.
+  - name: PUBLIC_BASE_URL
+    kind: plain
+    purpose: Optional external origin used when generating signed upload URLs behind a custom proxy. Derived from each request automatically when unset.
+  - name: ALLOWED_ORIGIN
+    kind: plain
+    purpose: Optional comma-separated list of additional browser origins allowed to call /api/* via CORS.
+  - name: UPLOAD_LINK_TTL_MINUTES
+    kind: plain
+    purpose: Optional upload authorization lifetime in minutes (default 1440; set to 0 to disable expiry).

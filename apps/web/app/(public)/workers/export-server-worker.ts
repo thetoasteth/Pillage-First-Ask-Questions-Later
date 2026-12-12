@@ -1,4 +1,4 @@
-import type { SAHPoolUtil } from '@sqlite.org/sqlite-wasm';
+import type { OpfsSAHPoolDatabase, SAHPoolUtil } from '@sqlite.org/sqlite-wasm';
 import type { OpfsSahPoolOptions } from '@pillage-first/utils/facades/database';
 import { toTransferableArrayBuffer } from 'app/(public)/workers/utils/array-buffer';
 
@@ -16,6 +16,7 @@ globalThis.addEventListener(
   'message',
   async ({ data: serverSlug }: MessageEvent<string>) => {
     let opfsSahPool: SAHPoolUtil | null = null;
+    let database: OpfsSAHPoolDatabase | null = null;
 
     try {
       const { default: sqlite3InitModule } = await import(
@@ -30,7 +31,26 @@ globalThis.addEventListener(
 
       opfsSahPool = await sqlite3.installOpfsSAHPoolVfs(opfsSahPoolOptions);
 
-      const exportedDb = await opfsSahPool.exportFile(`/${serverSlug}.sqlite3`);
+      const databasePath = `/${serverSlug}.sqlite3`;
+      const fileNames = opfsSahPool.getFileNames();
+
+      if (!fileNames.includes(databasePath)) {
+        throw new Error(
+          `Database file ${databasePath} was not found in browser storage.`,
+        );
+      }
+
+      // Checkpoint any pending WAL pages so the exported .sqlite3 snapshot is complete.
+      database = new opfsSahPool.OpfsSAHPoolDb(databasePath);
+      try {
+        database.selectValue('PRAGMA main.wal_checkpoint(TRUNCATE)');
+      } catch {
+        // Non-WAL databases can skip checkpointing.
+      }
+      database.close();
+      database = null;
+
+      const exportedDb = await opfsSahPool.exportFile(databasePath);
 
       const buffer = toTransferableArrayBuffer(exportedDb);
 
@@ -47,6 +67,9 @@ globalThis.addEventListener(
         error: error instanceof Error ? error.message : 'Unknown error',
       } satisfies ExportServerWorkerReturn);
     } finally {
+      try {
+        database?.close();
+      } catch {}
       opfsSahPool?.pauseVfs();
       globalThis.close();
     }

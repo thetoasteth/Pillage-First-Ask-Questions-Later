@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { LuCopy } from 'react-icons/lu';
 import { toast } from 'sonner';
 import type { Server } from '@pillage-first/types/models/server';
+import { env } from '@pillage-first/utils/env';
 import { GameWorldTransferProgress } from 'app/(public)/(game-worlds)/components/transfer-progress';
 import { exportGameWorldDatabase } from 'app/(public)/(game-worlds)/hooks/use-game-world-actions';
 import { Button } from 'app/components/ui/button';
@@ -99,8 +100,9 @@ export const ShareGameWorldDialog = ({
               </>
             ) : (
               <>
-                Upload game world to continue on another device. Close any open
-                instance of this world before uploading.
+                {env.SERVER_WORLD_STORAGE
+                  ? 'Upload a temporary share link for this game world so someone else (or another Pocket) can import it.'
+                  : 'Upload game world to continue on another device. Close any open instance of this world before uploading.'}
               </>
             )}
           </DialogDescription>

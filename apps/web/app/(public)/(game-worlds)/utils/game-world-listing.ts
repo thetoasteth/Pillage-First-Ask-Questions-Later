@@ -1,9 +1,11 @@
 import type { Server } from '@pillage-first/types/models/server';
+import { env } from '@pillage-first/utils/env';
 import { availableServerCacheKey } from 'app/(public)/constants/query-keys';
+import { fetchServerWorlds } from 'app/utils/server-worlds-api';
 
 export type GameWorldListingEntry = Server & { lastOpenedAt?: number };
 
-export const getGameWorldListing = (): GameWorldListingEntry[] => {
+export const getBrowserGameWorldListing = (): GameWorldListingEntry[] => {
   if (typeof window === 'undefined') {
     return [];
   }
@@ -15,4 +17,18 @@ export const getGameWorldListing = (): GameWorldListingEntry[] => {
   } catch {
     return [];
   }
+};
+
+export const getGameWorldListing = async (): Promise<
+  GameWorldListingEntry[]
+> => {
+  if (typeof window === 'undefined') {
+    return [];
+  }
+
+  if (env.SERVER_WORLD_STORAGE) {
+    return fetchServerWorlds();
+  }
+
+  return getBrowserGameWorldListing();
 };
