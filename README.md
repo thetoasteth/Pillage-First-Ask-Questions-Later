@@ -1,11 +1,11 @@
 > [!NOTE]
-> **Pockets Edition (`pockets-integration`)** — This fork packages **Pillage First!** for [Pockets](https://github.com/runpockets/pockets) with server-side `/data` persistence, hand-painted valley & village artwork (all 25 buildings + 4 resource biomes), and UX/HUD improvements while staying compatible with upstream saves.
+> **Pockets Edition (`pockets-integration`)** — This fork packages **Pillage First!** for [Pockets](https://github.com/runpockets/pockets) with server-side `/data` persistence, illustrated valley & village artwork (all 25 buildings + 4 resource biomes), and UX/HUD improvements while staying compatible with upstream saves.
 >
 > **Run in Pockets:** Use **New pocket → GitHub** (`thetoasteth/Pillage-First-Ask-Questions-Later`), run `pockets add thetoasteth/Pillage-First-Ask-Questions-Later`, or clone and run `pockets link .`.
 >
 > **Full details:** See [POCKETS_README.md](./POCKETS_README.md) (artwork gallery & runtime config) and [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md).
 
-| Hand-Painted Resources Valley | Hand-Painted Village Courtyard |
+| Illustrated Resources Valley | Illustrated Village Courtyard |
 | :---: | :---: |
 | ![Resources Valley](./apps/web/public/illustrations/valley-backdrop.jpg) | ![Village Courtyard](./apps/web/public/illustrations/village-backdrop.jpg) |
 

@@ -24,7 +24,7 @@ const ResourceBiomePatch = ({ href }: { href: string }) => (
 );
 
 /* ============================================================
- * VILLAGE BUILDING SPRITES — Hand-painted transparent PNGs
+ * VILLAGE BUILDING SPRITES — Illustrated transparent PNGs
  * ============================================================ */
 
 const PaintedBuildingSprite = ({ href }: { href: string }) => (

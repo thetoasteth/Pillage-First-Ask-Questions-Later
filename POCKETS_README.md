@@ -1,6 +1,6 @@
 # Pillage First! (Ask Questions Later) — Pockets Edition
 
-This branch (`pockets-integration`) packages [**Pillage First! (Ask Questions Later)**](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later) as a self-hosted [**Pockets**](https://github.com/runpockets/pockets) app with server-side `/data` persistence, hand-painted village & valley artwork, and quality-of-life HUD improvements — while keeping upstream's `README.md` content (below the top Pockets banner), core game mechanics, and SQLite save schema intact for clean upstream collaboration.
+This branch (`pockets-integration`) packages [**Pillage First! (Ask Questions Later)**](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later) as a self-hosted [**Pockets**](https://github.com/runpockets/pockets) app with server-side `/data` persistence, illustrated village & valley artwork, and quality-of-life HUD improvements — while keeping upstream's `README.md` content (below the top Pockets banner), core game mechanics, and SQLite save schema intact for clean upstream collaboration.
 
 > For upstream project info, motivation, and community links, see the original [README.md](./README.md).  
 > For detailed UX and gameplay feature notes, see [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md).
@@ -40,7 +40,7 @@ Install [Pockets](https://github.com/runpockets/pockets), then add this Pocket u
 
 ### Illustrated Valley & Village Backdrops
 
-Flat circular placeholders on the **Resources** and **Village** views have been replaced with hand-painted 16:10 backdrops that dynamically reflect whether your City Wall is built (`level 0` vs `level 1+`), with y-sorted building layers, theme-aware opaque tooltips, and dark-mode-safe artwork.
+Flat circular placeholders on the **Resources** and **Village** views have been replaced with illustrated 16:10 backdrops in a storybook watercolor style that dynamically reflect whether your City Wall is built (`level 0` vs `level 1+`), with y-sorted building layers, theme-aware opaque tooltips, and dark-mode-safe artwork.
 
 | Resources Valley (Walled) | Resources Valley (Unwalled) |
 | :---: | :---: |
@@ -52,7 +52,7 @@ Flat circular placeholders on the **Resources** and **Village** views have been 
 
 ### Feathered Resource Biomes & Village Buildings
 
-Resource fields use feathered watercolor biome artwork (`Woodcutter`, `Clay Pit`, `Iron Mine`, `Wheat Field`) and every village building has a matching hand-painted transparent sprite (no SVG fallbacks remaining), with an orbiting golden progress arc while actively upgrading and a click-to-enlarge modal preview in the building **Overview** tab.
+Resource fields use feathered watercolor-style biome artwork (`Woodcutter`, `Clay Pit`, `Iron Mine`, `Wheat Field`) and every village building has a matching transparent illustrated sprite (no SVG fallbacks remaining), with an orbiting golden progress arc while actively upgrading and a click-to-enlarge modal preview in the building **Overview** tab.
 
 | Woodcutter | Clay Pit | Iron Mine | Wheat Field |
 | :---: | :---: | :---: | :---: |
@@ -85,7 +85,7 @@ All additions focus on planning visibility and interaction ergonomics without al
 - **Projected Resource Readiness Warnings:** Projects village production (including negative wheat), storage caps, build durations, and Roman dual-queue lanes forward to warn before a scheduled building upgrade—or chained higher-level upgrades on the same field—would auto-cancel for lacking resources.
 - **Open in Simulator from Unoccupied Oases:** One-click **Actions → Open in simulator** link in oasis popups that pre-fills Nature animals into the Rally Point Simulator.
 - **Past Adventures Log:** Paginated adventure history table right on the **Hero → Adventures** tab showing outcome, loot with item tooltips, HP before → after, XP earned, and report links (`GET /me/hero/adventures/reports`).
-- **Direct One-Click Upgrades & Center Village Summary:** Click level badges directly to upgrade across viewports, and hover the miniature center village on the Resources view for population, slots, wall level, storage, and queue status.
+- **Center Village Hover Summary:** Hover the miniature center village on the Resources view for population, slots, wall level, storage, and queue status.
 - **Main Building Anchored to Center Slot 38:** Keeps the oversized centerpiece castle anchored at slot `38` during construction and rearrangement.
 - **Getting Started Guide:** Added `/getting-started` under Resources navigation for new players.
 

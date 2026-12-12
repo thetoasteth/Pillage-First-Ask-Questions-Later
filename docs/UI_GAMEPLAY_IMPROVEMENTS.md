@@ -56,12 +56,6 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ## Resources & Village Views
 
-### Direct One-Click Upgrade from Level Badges
-- **What changed:** Made field and building level badges directly clickable to trigger upgrades across viewports, with hover tooltips surfacing full building/resource details so map views stay uncluttered.
-- **Key files:**
-  - `apps/web/app/(game)/(village-slug)/(village)/components/occupied-building-field.tsx`
-  - `apps/web/app/(game)/(village-slug)/(village)/components/building-upgrade-indicator.tsx`
-
 ### Center Village Hover Summary Tooltip
 - **What changed:** Hovering the miniature center village on the Resources view now displays a summary tooltip with village name, coordinates, population, built slots, wall level, Warehouse/Granary capacity, and active construction queue count.
 - **Key files:**

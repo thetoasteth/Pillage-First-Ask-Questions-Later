@@ -42,3 +42,5 @@
 - Showcase all 25 village building illustrations in POCKETS_README.md
 - Instruct future sessions in AGENTS.md to keep POCKETS_README.md updated with relevant changes
 - Add Pockets Edition top banner and artwork preview to README.md while preserving upstream content below
+- Remove overstated level-badge click upgrade entry from UI improvements docs since upstream already supports it
+- Replace hand-painted artwork wording with illustrated descriptions across docs and comments

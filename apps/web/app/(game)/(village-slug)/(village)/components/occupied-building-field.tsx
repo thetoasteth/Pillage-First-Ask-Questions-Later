@@ -36,7 +36,7 @@ const getOccupiedFieldSizeClassName = (
     // Main Building stands prominently as the village centerpiece
     return 'group relative size-23 lg:size-40 non-selectable';
   }
-  // Proportional hand-painted village buildings inside the courtyard
+  // Proportional illustrated village buildings inside the courtyard
   return 'group relative size-14 lg:size-24 non-selectable';
 };
 
