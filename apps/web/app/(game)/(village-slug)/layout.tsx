@@ -58,7 +58,7 @@ import { parseResourcesFromRFC } from '@pillage-first/utils/map';
 import type { Route } from '@react-router/types/app/(game)/(village-slug)/+types/layout';
 import { ConstructionQueue } from 'app/(game)/(village-slug)/components/construction-queue';
 import { DeveloperToolsButton } from 'app/(game)/(village-slug)/components/developer-tools-button';
-import { PocketSyncIndicator } from 'app/(game)/(village-slug)/components/pocket-sync-indicator';
+import { PocketSyncStatusDot } from 'app/(game)/(village-slug)/components/pocket-sync-indicator';
 import { PreferencesUpdater } from 'app/(game)/(village-slug)/components/preferences-updater';
 import { ResourceCounter } from 'app/(game)/(village-slug)/components/resource-counter';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
@@ -965,7 +965,6 @@ const TopNavigation = ({
                   className="hidden xl:inline-block h-3.5 w-px bg-border"
                 />
                 <UpstreamAttributionLink className="hidden xl:inline-flex" />
-                <PocketSyncIndicator />
               </div>
               <ul className="flex items-center gap-1">
                 {preferences.isDeveloperToolsConsoleEnabled && (
@@ -1032,10 +1031,14 @@ const TopNavigation = ({
                     data-tooltip-class-name="hidden lg:flex"
                     data-tooltip-content={t('Preferences')}
                     className={({ isActive }) =>
-                      getDesktopTopRowItemClassName(isActive)
+                      clsx(
+                        'relative',
+                        getDesktopTopRowItemClassName(isActive),
+                      )
                     }
                   >
                     <MdSettings className="text-xl" />
+                    <PocketSyncStatusDot />
                   </NavLink>
                 </li>
                 <li>
@@ -1139,6 +1142,7 @@ const MobileMoreNavigation = () => {
       >
         <NavigationSideItem>
           <TbDotsVertical className="text-2xl" />
+          <PocketSyncStatusDot />
         </NavigationSideItem>
       </PopoverTrigger>
       <PopoverContent
@@ -1222,9 +1226,6 @@ const MobileMoreNavigation = () => {
             orientation="horizontal"
             className="my-1"
           />
-          <div className="flex justify-center px-1 py-1">
-            <PocketSyncIndicator />
-          </div>
           <PopoverClose
             nativeButton={false}
             render={

@@ -73,3 +73,4 @@
 - Zoom in mobile Resources/Village views with drag panning and edge arrows, and declutter mobile header, resource bar, and corner drawers
 - Persist preloaded assets (including full-res illustrations) in Cache Storage and serve illustrations via local blob URLs for instant view switching
 - Convert all 58 regular and full-res building/resource illustrations from PNG to WebP (29 MB -> 4.8 MB) for 6x smaller downloads
+- Move Pocket sync and local play controls into top of Preferences and fix separator and button styling

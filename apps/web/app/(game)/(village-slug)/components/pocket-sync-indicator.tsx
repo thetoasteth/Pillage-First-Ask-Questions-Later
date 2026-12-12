@@ -17,14 +17,12 @@ import {
 } from 'react-icons/lu';
 import { toast } from 'sonner';
 import { env } from '@pillage-first/utils/env';
+import { SectionContent } from 'app/(game)/(village-slug)/components/building-layout';
 import { ApiContext } from 'app/(game)/providers/api-context';
 import { closeApiWorker } from 'app/(game)/providers/utils/api-worker-manager';
+import { Text } from 'app/components/text';
+import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from 'app/components/ui/popover';
 import { Separator } from 'app/components/ui/separator';
 import { clearPreloadedAssetsMarker } from 'app/utils/pocket-asset-preloader';
 import {
@@ -38,7 +36,10 @@ import {
   subscribePocketSyncState,
 } from 'app/utils/pocket-sync';
 
-const formatRelativeSyncTime = (timestamp: number | null, now: number): string => {
+const formatRelativeSyncTime = (
+  timestamp: number | null,
+  now: number,
+): string => {
   if (!timestamp) {
     return 'not yet synced';
   }
@@ -72,21 +73,84 @@ const triggerSqliteDownload = (bytes: Uint8Array, slug: string): void => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-export const PocketSyncIndicator = () => {
+/**
+ * Unobtrusive alert dot rendered on the Preferences icon only when sync is
+ * offline or in conflict, plus a one-time toast notification if a conflict
+ * happens mid-session.
+ */
+export const PocketSyncStatusDot = () => {
   if (!env.SERVER_WORLD_STORAGE) {
     return null;
   }
 
-  return <PocketSyncIndicatorInner />;
+  return <PocketSyncStatusDotInner />;
 };
 
-const PocketSyncIndicatorInner = () => {
+const PocketSyncStatusDotInner = () => {
+  const { serverSlug } = use(ApiContext);
+  const notifiedConflictRef = useRef(false);
+
+  const syncState = useSyncExternalStore(
+    (onStoreChange) => subscribePocketSyncState(serverSlug, onStoreChange),
+    () => getPocketSyncState(serverSlug),
+    () => getPocketSyncState(serverSlug),
+  );
+
+  useEffect(() => {
+    if (syncState.status === 'conflict' && !notifiedConflictRef.current) {
+      notifiedConflictRef.current = true;
+      toast.error('World sync conflict', {
+        description: syncState.conflictLease?.deviceName
+          ? `${syncState.conflictLease.deviceName} took over this world. Open Preferences to resolve.`
+          : 'Another device modified this world. Open Preferences to resolve.',
+      });
+    } else if (syncState.status !== 'conflict') {
+      notifiedConflictRef.current = false;
+    }
+  }, [syncState.conflictLease?.deviceName, syncState.status]);
+
+  if (syncState.status === 'conflict') {
+    return (
+      <span
+        aria-label="Sync conflict"
+        className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-destructive ring-2 ring-card"
+      />
+    );
+  }
+
+  if (syncState.status === 'offline') {
+    return (
+      <span
+        aria-label="Sync offline"
+        className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-amber-500 ring-2 ring-card"
+      />
+    );
+  }
+
+  return null;
+};
+
+/**
+ * Full Pocket sync & local-play controls rendered at the top of Preferences.
+ */
+export const PocketSyncSettingsSection = () => {
+  if (!env.SERVER_WORLD_STORAGE) {
+    return null;
+  }
+
+  return (
+    <>
+      <PocketSyncSettingsSectionInner />
+      <Separator orientation="horizontal" />
+    </>
+  );
+};
+
+const PocketSyncSettingsSectionInner = () => {
   const { exportLocalBackup, serverSlug, syncNow } = use(ApiContext);
   const queryClient = useQueryClient();
-  const [isOpen, setIsOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const notifiedConflictRef = useRef(false);
 
   const syncState = useSyncExternalStore(
     (onStoreChange) => subscribePocketSyncState(serverSlug, onStoreChange),
@@ -104,20 +168,6 @@ const PocketSyncIndicatorInner = () => {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    if (syncState.status === 'conflict' && !notifiedConflictRef.current) {
-      notifiedConflictRef.current = true;
-      toast.error('World sync conflict', {
-        description:
-          syncState.conflictLease?.deviceName
-            ? `${syncState.conflictLease.deviceName} took over this world. Click the sync status pill to resolve.`
-            : 'Another device modified this world. Click the sync status pill to resolve.',
-      });
-    } else if (syncState.status !== 'conflict') {
-      notifiedConflictRef.current = false;
-    }
-  }, [syncState.conflictLease?.deviceName, syncState.status]);
 
   const localSupported = isBrowserLocalPlaySupported();
 
@@ -175,7 +225,6 @@ const PocketSyncIndicatorInner = () => {
       return;
     }
     setIsBusy(true);
-    setIsOpen(false);
     try {
       setPendingWorldOpenAction(serverSlug, {
         forceCheckout: true,
@@ -208,7 +257,6 @@ const PocketSyncIndicatorInner = () => {
     }
 
     setIsBusy(true);
-    setIsOpen(false);
     try {
       if (targetMode) {
         setPendingWorldOpenAction(serverSlug, {
@@ -228,54 +276,46 @@ const PocketSyncIndicatorInner = () => {
     }
   };
 
-  const pill = (() => {
+  const statusBadge = (() => {
     switch (syncState.status) {
       case 'conflict':
         return {
           className:
-            'border-destructive/60 bg-destructive/15 text-destructive hover:bg-destructive/20',
+            'border-destructive/50 bg-destructive/15 text-destructive',
           icon: <LuTriangleAlert className="size-3.5 shrink-0" />,
           label: 'Sync conflict',
         };
       case 'offline':
         return {
           className:
-            'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15',
+            'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300',
           icon: <LuCloudOff className="size-3.5 shrink-0" />,
-          label: 'Offline',
+          label: 'Offline · retrying',
         };
       case 'syncing':
         return {
           className:
-            'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/15',
+            'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
           icon: <LuRefreshCw className="size-3.5 shrink-0 animate-spin" />,
           label: 'Syncing…',
         };
       case 'dirty':
         return {
           className:
-            'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15',
+            'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
           icon: <LuLaptop className="size-3.5 shrink-0" />,
           label: 'Local · pending sync',
         };
       case 'synced':
         return {
           className:
-            'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15',
+            'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
           icon: <LuLaptop className="size-3.5 shrink-0" />,
-          label: `Local · ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}`,
-        };
-      case 'initializing':
-        return {
-          className:
-            'border-border bg-card text-muted-foreground hover:bg-accent',
-          icon: <LuRefreshCw className="size-3.5 shrink-0 animate-spin" />,
-          label: 'Loading…',
+          label: `Local · synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}`,
         };
       default:
         return {
-          className:
-            'border-border bg-card/80 text-muted-foreground hover:bg-accent hover:text-foreground',
+          className: 'border-border bg-muted text-muted-foreground',
           icon: <LuCloud className="size-3.5 shrink-0" />,
           label: 'Pocket server',
         };
@@ -283,197 +323,187 @@ const PocketSyncIndicatorInner = () => {
   })();
 
   return (
-    <Popover
-      open={isOpen}
-      onOpenChange={setIsOpen}
-    >
-      <PopoverTrigger
-        render={
-          <button
-            type="button"
+    <SectionContent>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Text
+          as="h2"
+          className="transition-colors"
+        >
+          Pocket sync &amp; local play
+        </Text>
+        <div className="flex items-center gap-1.5">
+          <span
             className={clsx(
-              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors',
-              pill.className,
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+              statusBadge.className,
             )}
           >
-            {pill.icon}
-            <span className="truncate max-w-44">{pill.label}</span>
-          </button>
-        }
-      />
-      <PopoverContent
-        align="start"
-        className="w-80 rounded-lg p-3 shadow-xl"
-        side="bottom"
-      >
-        <div className="flex flex-col gap-2.5 text-xs">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="font-semibold text-foreground">
-                {syncState.mode === 'local'
-                  ? 'Playing locally on this device'
-                  : 'Playing live on Pocket server'}
-              </div>
-              <div className="text-muted-foreground mt-0.5">
-                {syncState.mode === 'local'
-                  ? `Syncs to Pocket every 2 min · last synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}`
-                  : 'Every action runs directly on your Pocket server.'}
-              </div>
-            </div>
-            {syncState.version !== null && (
-              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
-                v{syncState.version}
-              </span>
-            )}
+            {statusBadge.icon}
+            <span>{statusBadge.label}</span>
+          </span>
+          {syncState.version !== null && (
+            <Badge
+              variant="secondary"
+              className="font-mono text-2xs"
+            >
+              v{syncState.version}
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      <Text className="text-sm text-muted-foreground">
+        {syncState.mode === 'local'
+          ? `Playing locally on this device and syncing snapshots to your Pocket every 2 minutes (last synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}).`
+          : 'Playing directly on your Pocket server.'}
+        {syncState.latencyMs !== null && (
+          <>
+            {' '}
+            Measured Pocket latency:{' '}
+            <span className="font-mono text-foreground">
+              {syncState.latencyMs} ms
+            </span>
+            .
+          </>
+        )}
+      </Text>
+
+      {syncState.status === 'conflict' && (
+        <div className="flex flex-col gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          <div className="font-semibold text-destructive">
+            Another device took over this world
           </div>
-
-          {syncState.latencyMs !== null && (
-            <div className="text-muted-foreground">
-              Pocket latency: <span className="font-mono">{syncState.latencyMs} ms</span>
-            </div>
-          )}
-
-          {syncState.status === 'conflict' && (
-            <div className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-destructive">
-              <div className="font-semibold">Another device took over</div>
-              <p className="text-foreground/90">
-                {syncState.conflictLease?.deviceName
-                  ? `${syncState.conflictLease.deviceName} is now editing this world`
-                  : 'A newer snapshot exists on the Pocket server'}
-                {syncState.conflictServerVersion
-                  ? ` (server v${syncState.conflictServerVersion}).`
-                  : '.'}{' '}
-                Your local progress is still safe in this browser.
-              </p>
-              <div className="flex flex-col gap-1.5">
-                {exportLocalBackup && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isBusy}
-                    onClick={handleDownloadBackup}
-                  >
-                    <LuDownload className="size-3.5" />
-                    Download local backup (.sqlite3)
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  disabled={isBusy}
-                  onClick={handleForceUpload}
-                >
-                  Overwrite server with this session
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={handleReloadFromServer}
-                >
-                  Reload latest from server
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {syncState.status === 'offline' && syncState.lastError && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-amber-800 dark:text-amber-200">
-              Sync paused ({syncState.lastError}). You can keep playing — progress
-              is saved locally and will sync automatically when reconnected.
-            </div>
-          )}
-
-          {syncState.mode === 'local' && syncState.status !== 'conflict' && (
-            <div className="flex flex-wrap gap-1.5">
-              {syncNow && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="flex-1"
-                  disabled={isBusy || syncState.status === 'syncing'}
-                  onClick={handleManualSync}
-                >
-                  <LuRefreshCw
-                    className={clsx(
-                      'size-3.5',
-                      (isBusy || syncState.status === 'syncing') && 'animate-spin',
-                    )}
-                  />
-                  Sync now
-                </Button>
-              )}
-              {exportLocalBackup && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={handleDownloadBackup}
-                  title="Download a local .sqlite3 backup"
-                >
-                  <LuDownload className="size-3.5" />
-                  Backup
-                </Button>
-              )}
+          <p className="text-foreground/90 text-xs">
+            {syncState.conflictLease?.deviceName
+              ? `${syncState.conflictLease.deviceName} is now editing this world`
+              : 'A newer snapshot exists on the Pocket server'}
+            {syncState.conflictServerVersion
+              ? ` (server v${syncState.conflictServerVersion}).`
+              : '.'}{' '}
+            Your local progress is still safe in this browser.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {exportLocalBackup && (
               <Button
                 size="sm"
-                variant="ghost"
-                className="w-full text-muted-foreground"
+                variant="outline"
                 disabled={isBusy}
-                onClick={() => {
-                  clearPreloadedAssetsMarker();
-                  window.location.reload();
-                }}
+                onClick={handleDownloadBackup}
               >
-                Re-download local assets
+                <LuDownload className="size-3.5" />
+                Download local backup
               </Button>
-            </div>
-          )}
-
-          <Separator />
-
-          <div className="flex flex-col gap-1.5">
-            <div className="font-medium text-foreground">
-              Play mode on this browser
-            </div>
-            <div className="grid grid-cols-3 gap-1">
-              {(
-                [
-                  { id: 'auto', label: 'Auto' },
-                  { id: 'local', label: 'This device' },
-                  { id: 'server', label: 'Server' },
-                ] as const
-              ).map(({ id, label }) => {
-                const disabled =
-                  isBusy || (id === 'local' && !localSupported);
-                const selected = modePreference === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => void handleSwitchMode(id)}
-                    className={clsx(
-                      'rounded-md border px-2 py-1 text-center text-xs font-medium transition-colors',
-                      selected
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-background text-foreground hover:bg-accent',
-                      disabled && 'opacity-50 cursor-not-allowed',
-                    )}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-            {!localSupported && (
-              <div className="text-muted-foreground">
-                Local play requires HTTPS (secure browser storage).
-              </div>
             )}
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={isBusy}
+              onClick={handleForceUpload}
+            >
+              Overwrite server with this session
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={handleReloadFromServer}
+            >
+              Reload latest from server
+            </Button>
           </div>
         </div>
-      </PopoverContent>
-    </Popover>
+      )}
+
+      {syncState.status === 'offline' && syncState.lastError && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+          Sync paused ({syncState.lastError}). You can keep playing — progress
+          is saved locally and will sync automatically once reconnected.
+        </div>
+      )}
+
+      {syncState.mode === 'local' && syncState.status !== 'conflict' && (
+        <div className="flex flex-wrap gap-2">
+          {syncNow && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isBusy || syncState.status === 'syncing'}
+              onClick={handleManualSync}
+            >
+              <LuRefreshCw
+                className={clsx(
+                  'size-3.5',
+                  (isBusy || syncState.status === 'syncing') && 'animate-spin',
+                )}
+              />
+              Sync now
+            </Button>
+          )}
+          {exportLocalBackup && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={handleDownloadBackup}
+            >
+              <LuDownload className="size-3.5" />
+              Download backup
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isBusy}
+            onClick={() => {
+              clearPreloadedAssetsMarker();
+              window.location.reload();
+            }}
+          >
+            <LuRefreshCw className="size-3.5" />
+            Re-download local assets
+          </Button>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-1.5 pt-1">
+        <div className="text-sm font-semibold text-foreground">
+          Play mode on this browser
+        </div>
+        <div className="grid max-w-sm grid-cols-3 gap-1.5">
+          {(
+            [
+              { id: 'auto', label: 'Auto' },
+              { id: 'local', label: 'This device' },
+              { id: 'server', label: 'Server' },
+            ] as const
+          ).map(({ id, label }) => {
+            const disabled = isBusy || (id === 'local' && !localSupported);
+            const selected = modePreference === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={disabled}
+                onClick={() => void handleSwitchMode(id)}
+                className={clsx(
+                  'rounded-md border px-2.5 py-1.5 text-center text-xs font-medium transition-colors',
+                  selected
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-background text-foreground hover:bg-accent',
+                  disabled && 'opacity-50 cursor-not-allowed',
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {!localSupported && (
+          <div className="text-xs text-muted-foreground">
+            Local play requires HTTPS (secure browser storage).
+          </div>
+        )}
+      </div>
+    </SectionContent>
   );
 };

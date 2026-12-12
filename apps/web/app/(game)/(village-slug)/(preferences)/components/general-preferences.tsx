@@ -8,6 +8,7 @@ import {
   Section,
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
+import { PocketSyncSettingsSection } from 'app/(game)/(village-slug)/components/pocket-sync-indicator';
 import { usePreferences } from 'app/(game)/(village-slug)/hooks/use-preferences';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
@@ -45,6 +46,7 @@ export const GeneralPreferences = () => {
 
   return (
     <Section>
+      <PocketSyncSettingsSection />
       <SectionContent>
         <Text
           as="h2"
