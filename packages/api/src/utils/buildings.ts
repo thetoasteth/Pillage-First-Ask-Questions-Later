@@ -453,6 +453,15 @@ export const assertBuildingConstructionRequirementsAreMet = (
     excludedScheduledBuildingUpgradeId?: number;
   } = {},
 ): void => {
+  if (options.buildingFieldId !== undefined) {
+    if (buildingId === 'MAIN_BUILDING' && options.buildingFieldId !== 38) {
+      throw new Error('Main building can only be placed in the center slot');
+    }
+    if (options.buildingFieldId === 38 && buildingId !== 'MAIN_BUILDING') {
+      throw new Error('Only the main building can be placed in the center slot');
+    }
+  }
+
   const { canBuild } = assessBuildingConstructionRequirements(
     database,
     villageId,

@@ -23,10 +23,10 @@ export const rearrangeBuildingFieldsDtoSchema = z
         buildingId,
         sourceBuildingFieldId,
       } of updates) {
-        // Rearrangement ignores resource fields, the rally point, and the wall.
+        // Rearrangement ignores resource fields, the main building, the rally point, and the wall.
         if (
           buildingFieldId < 19 ||
-          buildingFieldId > 38 ||
+          buildingFieldId > 37 ||
           buildingId === null ||
           sourceBuildingFieldId === null
         ) {

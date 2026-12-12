@@ -12,8 +12,9 @@ export const villageViewBuildingFieldIds = Array.from(
   (_, index) => index + 19,
 );
 
+// Slots 19-37 are swappable; Main Building (38), Rally Point (39), and Wall (40) are locked in place.
 const swappableBuildingFieldIds = new Set<BuildingField['id']>(
-  villageViewBuildingFieldIds.slice(0, 20),
+  villageViewBuildingFieldIds.slice(0, 19),
 );
 
 export const isSwappableBuildingField = (

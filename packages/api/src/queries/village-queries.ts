@@ -191,7 +191,7 @@ export const createRearrangeSourceFieldsTableQuery = `
       JOIN building_ids bi ON bi.id = bf.building_id
   WHERE
     bf.village_id = $village_id
-    AND bf.field_id BETWEEN 19 AND 38
+    AND bf.field_id BETWEEN 19 AND 37
     AND bf.building_id IS NOT NULL;
 `;
 
@@ -207,7 +207,7 @@ export const selectInvalidRearrangeSourceFieldCountQuery = `
     SELECT ur.field_id, bi.id AS building_id, ur.source_field_id
     FROM updates_raw ur
     LEFT JOIN building_ids bi ON bi.building = ur.building_text
-    WHERE ur.field_id BETWEEN 19 AND 38
+    WHERE ur.field_id BETWEEN 19 AND 37
   )
   SELECT COUNT(*)
   FROM updates u
@@ -233,7 +233,7 @@ export const deleteRearrangedBuildingFieldsQuery = `
   updates AS (
     SELECT ur.field_id
     FROM updates_raw ur
-    WHERE ur.field_id BETWEEN 19 AND 38
+    WHERE ur.field_id BETWEEN 19 AND 37
   )
   DELETE
   FROM
@@ -259,7 +259,7 @@ export const insertRearrangedBuildingFieldsQuery = `
     SELECT ur.field_id, bi.id AS building_id, ur.source_field_id
     FROM updates_raw ur
     LEFT JOIN building_ids bi ON bi.building = ur.building_text
-    WHERE ur.field_id BETWEEN 19 AND 38
+    WHERE ur.field_id BETWEEN 19 AND 37
   ),
   new_occupied_state AS (
     SELECT
@@ -312,7 +312,7 @@ export const updateRearrangedBuildingFieldEventsQuery = `
       value ->> '$.buildingId',
       CAST(value ->> '$.sourceBuildingFieldId' AS INTEGER)
     FROM JSON_EACH($updates)
-    WHERE CAST(value ->> '$.buildingFieldId' AS INTEGER) BETWEEN 19 AND 38
+    WHERE CAST(value ->> '$.buildingFieldId' AS INTEGER) BETWEEN 19 AND 37
   )
   UPDATE events
   SET
@@ -339,7 +339,7 @@ export const updateRearrangedScheduledBuildingUpgradesQuery = `
       value ->> '$.buildingId',
       CAST(value ->> '$.sourceBuildingFieldId' AS INTEGER)
     FROM JSON_EACH($updates)
-    WHERE CAST(value ->> '$.buildingFieldId' AS INTEGER) BETWEEN 19 AND 38
+    WHERE CAST(value ->> '$.buildingFieldId' AS INTEGER) BETWEEN 19 AND 37
   )
   UPDATE scheduled_building_upgrades
   SET building_field_id = ur.field_id
@@ -370,7 +370,7 @@ export const updateRearrangedBuildingFieldEffectsQuery = `
     SELECT ur.field_id, bi.id AS building_id, ur.source_field_id
     FROM updates_raw ur
     LEFT JOIN building_ids bi ON bi.building = ur.building_text
-    WHERE ur.field_id BETWEEN 19 AND 38
+    WHERE ur.field_id BETWEEN 19 AND 37
   ),
   moved_fields AS (
     SELECT

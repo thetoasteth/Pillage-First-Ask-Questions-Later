@@ -71,6 +71,14 @@ const BuildingConstructionList = ({
 
   const availableBuildings = useMemo(() => {
     return buildingsByCategory.filter((building) => {
+      if (buildingFieldId === 38) {
+        if (building.id !== 'MAIN_BUILDING') {
+          return false;
+        }
+      } else if (building.id === 'MAIN_BUILDING') {
+        return false;
+      }
+
       const buildingConstructionReadinessAssessment = assessments.get(
         building.id,
       )!;
@@ -92,7 +100,7 @@ const BuildingConstructionList = ({
 
       return true;
     });
-  }, [buildingsByCategory, assessments, tribe]);
+  }, [buildingsByCategory, buildingFieldId, assessments, tribe]);
 
   const sortedAvailableBuildings = useMemo(() => {
     const [buildableBuildings, nonBuildableBuildings] = partition(
