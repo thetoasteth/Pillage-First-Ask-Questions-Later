@@ -470,6 +470,43 @@ export const selectAdventureReportQuery = `
   ;
 `;
 
+export const selectAdventureReportsQuery = `
+  SELECT
+    r.id,
+    r.village_id,
+    r.timestamp,
+    rty.report_type AS type,
+    roi.report_outcome AS outcome,
+    COALESCE((
+      SELECT json_group_array(rti.tag)
+      FROM report_tags rt
+      JOIN report_tag_ids rti ON rti.id = rt.report_tag_id
+      WHERE rt.report_id = r.id
+    ), '[]') AS tags_json,
+    ar.adventure_id,
+    ar.item_id,
+    ar.item_amount,
+    ar.health_before,
+    ar.health_after,
+    p.name AS adventure_origin_player_name,
+    p.slug AS adventure_origin_player_slug,
+    v.name AS adventure_origin_village_name,
+    t.x AS adventure_origin_x,
+    t.y AS adventure_origin_y,
+    ti.tribe AS adventure_origin_tribe
+  FROM reports r
+  JOIN report_type_ids rty ON rty.id = r.type_id
+  JOIN report_outcome_ids roi ON roi.id = r.report_outcome_id
+  JOIN hero_adventure_reports ar ON ar.report_id = r.id
+  JOIN villages v ON v.id = r.village_id
+  JOIN players p ON p.id = v.player_id
+  JOIN tiles t ON t.id = v.tile_id
+  JOIN tribe_ids ti ON ti.id = p.tribe_id
+  WHERE v.player_id = $player_id
+    AND rty.report_type = 'adventure'
+  ORDER BY r.timestamp DESC, r.id DESC;
+`;
+
 export const selectMovementReportQuery = `
   ${reportCte}
   SELECT

@@ -110,6 +110,7 @@ import {
 } from './controllers/quest-controllers';
 import {
   deleteReports,
+  getAdventureReports,
   getReport,
   getReports,
   getTileReports,
@@ -290,6 +291,7 @@ export const apiRoutes = [
   createRoute(getReportGenerationSettings),
   createRoute(updateReportGenerationSettings),
   createRoute(getReports),
+  createRoute(getAdventureReports),
   createRoute(getTileReports),
   createRoute(getUnreadReportCount),
   createRoute(getReport),

@@ -46,7 +46,7 @@ const battleDtoSchema = z.strictObject({
   ...reportStateDtoSchema.shape,
 });
 
-const adventureDtoSchema = z.strictObject({
+export const adventureReportDtoSchema = z.strictObject({
   ...adventureReportSchema.omit({ tags: true }).shape,
   ...reportStateDtoSchema.shape,
 });
@@ -100,7 +100,7 @@ export const battleReportSummaryDtoSchema = battleDtoSchema.omit({
   battle: true,
 });
 
-export const adventureReportSummaryDtoSchema = adventureDtoSchema.omit({
+export const adventureReportSummaryDtoSchema = adventureReportDtoSchema.omit({
   adventureId: true,
   itemId: true,
   itemAmount: true,
@@ -132,7 +132,7 @@ export const reportListingDtoSchema = z.discriminatedUnion('type', [
 
 export const reportDtoSchema = z.discriminatedUnion('type', [
   battleDtoSchema,
-  adventureDtoSchema,
+  adventureReportDtoSchema,
   tradeDtoSchema,
   movementDtoSchema,
   huntingPartyDtoSchema,
@@ -144,6 +144,7 @@ export const reportDtoSchema = z.discriminatedUnion('type', [
   scheduledConstructionCancellationDtoSchema,
 ]);
 
+export type AdventureReportDto = z.infer<typeof adventureReportDtoSchema>;
 export type ReportDto = z.infer<typeof reportDtoSchema>;
 export type ReportListingDto = z.infer<typeof reportListingDtoSchema>;
 export type ReportListingFilter = z.infer<typeof reportListingFilterSchema>;

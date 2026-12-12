@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { unitsMap } from '@pillage-first/game-assets/units';
 import { getUnitsByTribeWithHero } from '@pillage-first/game-assets/utils/units';
 import {
+  adventureReportDtoSchema,
   reportDtoSchema,
   reportListingDtoSchema,
 } from '@pillage-first/types/dtos/report';
@@ -388,7 +389,7 @@ export const mapBattleReportRowToDto = (
 };
 
 export const mapAdventureReportRowToDto = (row: AdventureReportRow) =>
-  reportDtoSchema.parse({
+  adventureReportDtoSchema.parse({
     ...mapBaseReportRowToDto(row),
     type: 'adventure',
     summary: mapAdventureReportRowToSummaryDto(row),

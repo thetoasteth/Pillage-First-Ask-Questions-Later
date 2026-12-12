@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
+  type AdventureReportDto,
   type ReportDto,
   type ReportListingDto,
+  adventureReportDtoSchema,
   reportDtoSchema,
   reportFilterNameByScope,
   reportListingDtoSchema,
@@ -17,6 +19,7 @@ import {
   deleteReportTagsQuery,
   insertReportTagsQuery,
   selectAdventureReportQuery,
+  selectAdventureReportsQuery,
   selectBattleReportQuery,
   selectBattleReportSiegeResultsQuery,
   selectGatheringExpeditionReportQuery,
@@ -90,6 +93,24 @@ export const getReports = createController('/reports', {
   });
 
   return rows.map(mapReportListingRowToDto);
+});
+
+export const getAdventureReports = createController(
+  '/me/hero/adventures/reports',
+  {
+    summary: 'Get player adventure reports',
+    response: z.array(adventureReportDtoSchema),
+  },
+)(({ database, context: { playerId } }): AdventureReportDto[] => {
+  const rows = database.selectObjects({
+    sql: selectAdventureReportsQuery,
+    bind: {
+      $player_id: playerId,
+    },
+    schema: adventureReportRowSchema,
+  });
+
+  return rows.map(mapAdventureReportRowToDto);
 });
 
 export const getUnreadReportCount = createController('/reports/unread-count', {

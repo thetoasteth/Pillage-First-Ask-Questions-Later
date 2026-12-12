@@ -1,19 +1,39 @@
+import { clsx } from 'clsx';
+import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { prngMulberry32 } from 'ts-seedrandom';
 import { getAdventurePointTimings } from '@pillage-first/game-assets/utils/adventures';
+import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
+import { formatNumber } from '@pillage-first/utils/format';
 import { seededRandomIntFromInterval } from '@pillage-first/utils/random';
 import { useAdventuresActionsErrorBag } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-adventures-actions-error-bag';
+import { useHeroAdventureReports } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-hero-adventure-reports';
+import { ItemTooltip } from 'app/(game)/(village-slug)/(hero)/components/item-tooltip';
 import {
+  OverflowContainer,
   Section,
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { ErrorBag } from 'app/(game)/(village-slug)/components/error-bag';
 import { useHeroAdventures } from 'app/(game)/(village-slug)/hooks/use-hero-adventures';
+import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
+import { Pagination } from 'app/components/ui/pagination';
+import { Separator } from 'app/components/ui/separator';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from 'app/components/ui/table';
 import { useIntl } from 'app/hooks/use-intl';
 import {
   type FormatDurationOptions,
@@ -28,6 +48,134 @@ const ageFormatOptions: FormatDurationOptions = {
 const intervalFormatOptions: FormatDurationOptions = {
   largestUnit: 'hours',
   omitZeroSeconds: true,
+};
+
+const HeroAdventureLog = () => {
+  const { t } = useTranslation();
+  const intl = useIntl();
+  const { adventureReports } = useHeroAdventureReports();
+  const pagination = usePagination(adventureReports, 10);
+
+  return (
+    <SectionContent>
+      <Text as="h3">{t('Past adventures')}</Text>
+      <OverflowContainer>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell className="text-left">
+                {t('Adventure')}
+              </TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Outcome')}
+              </TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Health')}
+              </TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Experience')}
+              </TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Date')}
+              </TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {pagination.currentPageItems.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={5}
+                  className="text-left text-muted-foreground"
+                >
+                  {t('No adventure reports yet.')}
+                </TableCell>
+              </TableRow>
+            ) : (
+              pagination.currentPageItems.map((report) => {
+                const {
+                  id,
+                  adventureId,
+                  healthBefore,
+                  healthAfter,
+                  itemId,
+                  itemAmount,
+                  outcome,
+                  timestamp,
+                  isRead,
+                } = report;
+                const healthDifference = healthAfter - healthBefore;
+                const formattedHealthDifference = `${healthDifference > 0 ? '+' : ''}${healthDifference}%`;
+                const hasHeroDied = healthAfter === 0;
+                const experienceGained = hasHeroDied ? 0 : adventureId * 10;
+                const item =
+                  itemId !== null ? getItemDefinition(itemId) : null;
+
+                return (
+                  <TableRow key={id}>
+                    <TableCell className="text-left tabular-nums">
+                      <Link
+                        className={clsx(
+                          'inline-flex items-center gap-1.5 hover:underline',
+                          isRead
+                            ? 'text-foreground font-normal'
+                            : 'text-link font-medium',
+                        )}
+                        to={`../reports/${id}`}
+                      >
+                        <Icon
+                          type={outcome}
+                          className="size-4 shrink-0"
+                        />
+                        <span>#{formatNumber(adventureId)}</span>
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-left">
+                      {hasHeroDied ? (
+                        <span className="text-red-500">{t('Hero died.')}</span>
+                      ) : item !== null && itemAmount !== null ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="tabular-nums">
+                            {formatNumber(itemAmount)}x
+                          </span>
+                          <ItemTooltip item={item}>
+                            {t(`ITEMS.${item.name}.NAME`)}
+                          </ItemTooltip>
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {t('Hero found nothing.')}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-left tabular-nums whitespace-nowrap">
+                      {healthBefore}% → {healthAfter}% (
+                      {formattedHealthDifference})
+                    </TableCell>
+                    <TableCell className="text-left tabular-nums whitespace-nowrap">
+                      +{formatNumber(experienceGained)}
+                    </TableCell>
+                    <TableCell className="text-left tabular-nums whitespace-nowrap">
+                      <Link
+                        className="text-muted-foreground hover:text-foreground hover:underline"
+                        to={`../reports/${id}`}
+                      >
+                        {intl.dateTime.format(new Date(timestamp))}
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </OverflowContainer>
+      {adventureReports.length > 10 && (
+        <div className="flex w-full justify-end">
+          <Pagination {...pagination} />
+        </div>
+      )}
+    </SectionContent>
+  );
 };
 
 export const HeroAdventures = () => {
@@ -150,6 +298,10 @@ export const HeroAdventures = () => {
         </Button>
         <ErrorBag errorBag={errorBag} />
       </SectionContent>
+      <Separator orientation="horizontal" />
+      <Suspense fallback={null}>
+        <HeroAdventureLog />
+      </Suspense>
     </Section>
   );
 };
