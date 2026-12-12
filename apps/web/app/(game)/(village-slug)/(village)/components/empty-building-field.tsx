@@ -25,6 +25,7 @@ export const EmptyBuildingField = ({
   if (isWallSlot) {
     return (
       <Link
+        prefetch="intent"
         to={`${buildingFieldId}`}
         relative="route"
         data-building-field-id={buildingFieldId}

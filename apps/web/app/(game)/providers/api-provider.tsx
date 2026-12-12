@@ -39,6 +39,32 @@ export const ApiProvider = ({
 
   useUpdateGameWorldListing(serverSlug);
 
+  // Warm up the most common lazy building-tab chunks in the background while
+  // idle so opening buildings feels instant even on high-latency connections.
+  useEffect(() => {
+    if (playMode !== 'local') {
+      return;
+    }
+
+    const warmup = () => {
+      void import(
+        'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/building-stats/building-stats'
+      );
+      void import(
+        'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/storage/storage'
+      );
+      void import(
+        'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/resource-production/resource-production-overview'
+      );
+      void import(
+        'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/unit-production-buildings/unit-training'
+      );
+    };
+
+    const timer = window.setTimeout(warmup, 1500);
+    return () => window.clearTimeout(timer);
+  }, [playMode]);
+
   useEffect(() => {
     const DEBOUNCE_MS = 150;
     const debouncedInvalidators = new Map<

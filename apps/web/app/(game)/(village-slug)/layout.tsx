@@ -653,6 +653,7 @@ const QuestsNavigationItem = () => {
 
   return (
     <NavLink
+      prefetch="intent"
       to="quests"
       aria-label={t('Quests')}
     >
@@ -682,6 +683,7 @@ const AdventuresNavigationItem = () => {
 
   return (
     <Link
+      prefetch="intent"
       to="hero?tab=adventures"
       aria-label={t('Adventures')}
       aria-current={isActive ? 'page' : undefined}
@@ -710,6 +712,7 @@ const AuctionsNavigationItem = () => {
 
   return (
     <Link
+      prefetch="intent"
       to="hero?tab=auctions"
       aria-label={t('Auctions')}
       aria-current={isActive ? 'page' : undefined}
@@ -729,6 +732,7 @@ const ReportsNavigationItem = () => {
 
   return (
     <NavLink
+      prefetch="intent"
       to="reports"
       aria-label={t('Reports')}
     >
@@ -1049,6 +1053,7 @@ const TopNavigation = ({
                 </li>
                 <li>
                   <NavLink
+                    prefetch="intent"
                     to="statistics"
                     aria-label={t('Statistics')}
                     data-tooltip-id="general-tooltip"
@@ -1064,6 +1069,7 @@ const TopNavigation = ({
                 </li>
                 <li>
                   <NavLink
+                    prefetch="intent"
                     to="preferences"
                     aria-label={t('Preferences')}
                     data-tooltip-id="general-tooltip"

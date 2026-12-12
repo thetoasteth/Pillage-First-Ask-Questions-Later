@@ -68,3 +68,4 @@
 - Raise shared hover tooltips above dropdowns, popovers and dialogs
 - Compress text assets and API responses with Brotli/gzip for faster remote loads
 - Add hybrid local browser play with 2-minute background sync and checkout leases to Pocket
+- Skip blocking server existence middleware on in-game navigations and prefetch routes/tabs for instant switching

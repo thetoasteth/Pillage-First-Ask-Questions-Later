@@ -128,6 +128,7 @@ const OccupiedBuildingFieldContent = ({
         }
       />
       <Link
+        prefetch="intent"
         to={{
           pathname: `${buildingFieldId}`,
           search: `tab=${tab}`,

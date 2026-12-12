@@ -788,6 +788,12 @@ const createBorrowedWorldHandle = async (
   }
 };
 
+export const hasActiveApiWorkerHandle = (
+  serverSlug: Server['slug'],
+): boolean => {
+  return apiWorkerHandles.has(serverSlug);
+};
+
 export const getApiWorkerHandle = async (
   serverSlug: Server['slug'],
   sessionId: string | null = null,

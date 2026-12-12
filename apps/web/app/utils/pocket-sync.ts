@@ -76,7 +76,7 @@ const DEVICE_NAME_STORAGE_KEY = 'pillage-first:pocket-device-name';
 const SYNC_META_KEY_PREFIX = 'pillage-first:pocket-sync:';
 
 /** Auto mode chooses local play whenever measured RTT meets or exceeds this. */
-export const AUTO_LOCAL_PLAY_LATENCY_THRESHOLD_MS = 80;
+export const AUTO_LOCAL_PLAY_LATENCY_THRESHOLD_MS = 50;
 
 /** Background sync interval while playing locally (2 minutes). */
 export const POCKET_LOCAL_SYNC_INTERVAL_MS = 2 * 60 * 1000;

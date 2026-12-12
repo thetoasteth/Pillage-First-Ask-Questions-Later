@@ -612,8 +612,23 @@ export class WorldManager {
       return null;
     }
 
-    const worlds = await this.listWorlds();
-    return worlds.find((world) => world.slug === slug) ?? null;
+    const entry = await this.#ensureIndexEntry(slug);
+    if (!entry) {
+      return null;
+    }
+
+    const active = this.#activeWorlds.get(slug);
+    if (active?.server) {
+      const merged: WorldServerMetadata = {
+        ...active.server,
+        ...(entry.server.lastOpenedAt !== undefined
+          ? { lastOpenedAt: entry.server.lastOpenedAt }
+          : {}),
+      };
+      return this.#attachSyncMetadata(merged, entry);
+    }
+
+    return this.#attachSyncMetadata(entry.server, entry);
   }
 
   #scheduleIdleClose(active: ActiveWorld): void {
