@@ -13,9 +13,10 @@ import {
 import { LuListFilter } from 'react-icons/lu';
 import { PiPantsBold } from 'react-icons/pi';
 import type { HeroItemSlot } from '@pillage-first/types/models/hero-item';
-import type { useAuctionFilters } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-auction-filters';
-import { SectionContent } from 'app/(game)/(village-slug)/components/building-layout';
-import { Text } from 'app/components/text';
+import {
+  ALL_AUCTION_FILTER_SLOTS,
+  type useAuctionFilters,
+} from 'app/(game)/(village-slug)/(hero)/components/hooks/use-auction-filters';
 import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import { Checkbox } from 'app/components/ui/checkbox';
@@ -25,6 +26,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from 'app/components/ui/popover';
+import { Separator } from 'app/components/ui/separator';
 
 type AuctionFiltersProps = Pick<
   ReturnType<typeof useAuctionFilters>,
@@ -72,6 +74,8 @@ export const AuctionFilters = ({
 }: AuctionFiltersProps) => {
   const { t } = useTranslation();
   const activeFilters = new Set(auctionFilters);
+  const totalSlots = ALL_AUCTION_FILTER_SLOTS.length;
+  const isFiltered = auctionFilters.length < totalSlots;
 
   const updateFilter = (filter: HeroItemSlot, isChecked: boolean) => {
     onAuctionFiltersChange(
@@ -82,104 +86,136 @@ export const AuctionFilters = ({
   };
 
   return (
-    <SectionContent>
-      <Text className="font-medium">{t('Filter auction offers')}</Text>
-      <Popover>
-        <PopoverTrigger
-          render={
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label={t('Auction filters')}
+            className="w-fit"
+            size="sm"
+            variant="outline"
+          >
+            <LuListFilter className="size-4" />
+            {t('Slot filters')}
+            {isFiltered && (
+              <Badge
+                variant="secondary"
+                className="tabular-nums"
+              >
+                {auctionFilters.length}/{totalSlots}
+              </Badge>
+            )}
+          </Button>
+        }
+      />
+      <PopoverContent
+        align="start"
+        className="w-72 p-3"
+        disableAnchorTracking
+      >
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-muted-foreground uppercase">
+            {t('Item slots')}
+          </span>
+          <div className="flex items-center gap-1">
             <Button
-              aria-label={t('Auction filters')}
-              className="w-fit"
+              type="button"
               size="sm"
-              variant="outline"
+              variant="ghost"
+              className="h-6 px-2 text-xs"
+              disabled={auctionFilters.length === totalSlots}
+              onClick={() => onAuctionFiltersChange(ALL_AUCTION_FILTER_SLOTS)}
             >
-              <LuListFilter className="size-4" />
-              {t('Auction filters')}
-              <Badge variant="secondary">{auctionFilters.length}</Badge>
+              {t('Select all')}
             </Button>
-          }
-        />
-        <PopoverContent
-          align="start"
-          className="w-72 p-3"
-          disableAnchorTracking
-        >
-          <div className="grid gap-1">
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('head')}
-              label={t('Head')}
-              onCheckedChange={updateFilter}
-              value="head"
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-xs"
+              disabled={auctionFilters.length === 0}
+              onClick={() => onAuctionFiltersChange([])}
             >
-              <GiVikingHelmet className="size-4" />
-            </AuctionFilterCheckbox>
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('torso')}
-              label={t('Torso')}
-              onCheckedChange={updateFilter}
-              value="torso"
-            >
-              <GiChestArmor className="size-4" />
-            </AuctionFilterCheckbox>
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('legs')}
-              label={t('Legs')}
-              onCheckedChange={updateFilter}
-              value="legs"
-            >
-              <PiPantsBold className="size-4" />
-            </AuctionFilterCheckbox>
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('boots')}
-              label={t('Boots')}
-              onCheckedChange={updateFilter}
-              value="boots"
-            >
-              <GiBoots className="size-4" />
-            </AuctionFilterCheckbox>
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('right-hand')}
-              label={t('Right Hand')}
-              onCheckedChange={updateFilter}
-              value="right-hand"
-            >
-              <GiBroadsword className="size-4" />
-            </AuctionFilterCheckbox>
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('left-hand')}
-              label={t('Left Hand')}
-              onCheckedChange={updateFilter}
-              value="left-hand"
-            >
-              <GiShield className="size-4" />
-            </AuctionFilterCheckbox>
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('horse')}
-              label={t('Horse')}
-              onCheckedChange={updateFilter}
-              value="horse"
-            >
-              <GiHorseHead className="size-4" />
-            </AuctionFilterCheckbox>
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('consumable')}
-              label={t('Consumable')}
-              onCheckedChange={updateFilter}
-              value="consumable"
-            >
-              <GiHealthPotion className="size-4" />
-            </AuctionFilterCheckbox>
-            <AuctionFilterCheckbox
-              isChecked={activeFilters.has('non-equipable')}
-              label={t('Artifact')}
-              onCheckedChange={updateFilter}
-              value="non-equipable"
-            >
-              <GiOpenTreasureChest className="size-4" />
-            </AuctionFilterCheckbox>
+              {t('Clear all')}
+            </Button>
           </div>
-        </PopoverContent>
-      </Popover>
-    </SectionContent>
+        </div>
+        <Separator className="mb-2" />
+        <div className="grid gap-1">
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('head')}
+            label={t('Head')}
+            onCheckedChange={updateFilter}
+            value="head"
+          >
+            <GiVikingHelmet className="size-4" />
+          </AuctionFilterCheckbox>
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('torso')}
+            label={t('Torso')}
+            onCheckedChange={updateFilter}
+            value="torso"
+          >
+            <GiChestArmor className="size-4" />
+          </AuctionFilterCheckbox>
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('legs')}
+            label={t('Legs')}
+            onCheckedChange={updateFilter}
+            value="legs"
+          >
+            <PiPantsBold className="size-4" />
+          </AuctionFilterCheckbox>
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('boots')}
+            label={t('Boots')}
+            onCheckedChange={updateFilter}
+            value="boots"
+          >
+            <GiBoots className="size-4" />
+          </AuctionFilterCheckbox>
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('right-hand')}
+            label={t('Right Hand')}
+            onCheckedChange={updateFilter}
+            value="right-hand"
+          >
+            <GiBroadsword className="size-4" />
+          </AuctionFilterCheckbox>
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('left-hand')}
+            label={t('Left Hand')}
+            onCheckedChange={updateFilter}
+            value="left-hand"
+          >
+            <GiShield className="size-4" />
+          </AuctionFilterCheckbox>
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('horse')}
+            label={t('Horse')}
+            onCheckedChange={updateFilter}
+            value="horse"
+          >
+            <GiHorseHead className="size-4" />
+          </AuctionFilterCheckbox>
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('consumable')}
+            label={t('Consumable')}
+            onCheckedChange={updateFilter}
+            value="consumable"
+          >
+            <GiHealthPotion className="size-4" />
+          </AuctionFilterCheckbox>
+          <AuctionFilterCheckbox
+            isChecked={activeFilters.has('non-equipable')}
+            label={t('Artifact')}
+            onCheckedChange={updateFilter}
+            value="non-equipable"
+          >
+            <GiOpenTreasureChest className="size-4" />
+          </AuctionFilterCheckbox>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 };

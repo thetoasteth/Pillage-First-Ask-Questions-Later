@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { usePreferences } from 'app/(game)/(village-slug)/hooks/use-preferences';
 import { Text } from 'app/components/text';
+import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import { Checkbox } from 'app/components/ui/checkbox';
 import { Label } from 'app/components/ui/label';
@@ -8,6 +9,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  VERTICAL_ONLY_COLLISION_AVOIDANCE,
 } from 'app/components/ui/popover';
 
 export const NavigationSettings = () => {
@@ -45,6 +47,10 @@ export const NavigationSettings = () => {
     },
   ] as const;
 
+  const enabledCount = navigationSettings.filter(
+    ({ preferenceName }) => preferences[preferenceName],
+  ).length;
+
   return (
     <Popover>
       <PopoverTrigger
@@ -54,12 +60,20 @@ export const NavigationSettings = () => {
             variant="outline"
           >
             {t('Navigation settings')}
+            <Badge
+              variant="secondary"
+              className="tabular-nums"
+            >
+              {enabledCount}/{navigationSettings.length}
+            </Badge>
           </Button>
         }
       />
       <PopoverContent
-        align="start"
-        className="w-96 max-w-[calc(100vw-2rem)] p-3"
+        align="end"
+        side="bottom"
+        collisionAvoidance={VERTICAL_ONLY_COLLISION_AVOIDANCE}
+        className="w-96 max-h-(--available-height) max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
       >
         <div className="flex flex-col gap-4">
           <Text

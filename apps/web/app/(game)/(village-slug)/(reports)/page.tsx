@@ -1,23 +1,30 @@
 import { useTranslation } from 'react-i18next';
-import type { Route } from '@react-router/types/app/(game)/(village-slug)/(reports)/+types/page';
-import { ReportFilters } from 'app/(game)/(village-slug)/(reports)/components/report-filters';
+import { formatNumber } from '@pillage-first/utils/format';
+import {
+  ALL_REPORT_FILTERS,
+  ReportFilters,
+} from 'app/(game)/(village-slug)/(reports)/components/report-filters';
 import { ReportsList } from 'app/(game)/(village-slug)/(reports)/components/reports-list';
 import { ReportsListHeader } from 'app/(game)/(village-slug)/(reports)/components/reports-list-header';
 import {
   Section,
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
+import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
+import { useUnreadReportCount } from 'app/(game)/(village-slug)/hooks/use-unread-report-count';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
+import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
 import { useFilteredReports } from './hooks/use-filtered-reports';
 
-const ReportsPage = ({ params }: Route.ComponentProps) => {
-  const { serverSlug, villageSlug } = params;
+const ReportsPage = () => {
+  const pageTitleSuffix = useGamePageTitleSuffix();
 
   const { t } = useTranslation();
+  const unreadReportCount = useUnreadReportCount();
   const {
     scope,
     reports,
@@ -33,8 +40,9 @@ const ReportsPage = ({ params }: Route.ComponentProps) => {
   const unreadReportIds = reports
     .filter(({ isRead }) => !isRead)
     .map(({ id }) => id);
+  const isFiltered = reportFilters.length < ALL_REPORT_FILTERS.length;
 
-  const title = `${t('Reports')} | Pillage First! - ${serverSlug} - ${villageSlug}`;
+  const title = `${t('Reports')} | ${pageTitleSuffix}`;
 
   return (
     <PageContents>
@@ -52,11 +60,12 @@ const ReportsPage = ({ params }: Route.ComponentProps) => {
 
       <Section>
         <SectionContent>
-          <Text as="h1">{t('Reports')}</Text>
-          <ReportFilters
-            reportFilters={reportFilters}
-            onChange={onReportFiltersChange}
-          />
+          <Text
+            as="h1"
+            className="pr-12"
+          >
+            {t('Reports')}
+          </Text>
         </SectionContent>
         <SectionContent>
           <Tabs
@@ -65,7 +74,17 @@ const ReportsPage = ({ params }: Route.ComponentProps) => {
           >
             <TabList>
               <Tab value="global">{t('All')}</Tab>
-              <Tab value="unread">{t('Unread')}</Tab>
+              <Tab value="unread">
+                <span>{t('Unread')}</span>
+                {unreadReportCount > 0 && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-1.5 tabular-nums"
+                  >
+                    {formatNumber(unreadReportCount)}
+                  </Badge>
+                )}
+              </Tab>
               <Tab value="archived">{t('Archived')}</Tab>
               <Tab value="village">{t('This village')}</Tab>
             </TabList>
@@ -73,29 +92,41 @@ const ReportsPage = ({ params }: Route.ComponentProps) => {
               <Section>
                 <SectionContent>
                   <ReportsListHeader scope={scope} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ReportFilters
+                      reportFilters={reportFilters}
+                      onChange={onReportFiltersChange}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={unreadReportIds.length === 0}
+                      onClick={() =>
+                        updateReports({
+                          reportIds: unreadReportIds,
+                          tags: { read: true },
+                        })
+                      }
+                    >
+                      {unreadReportIds.length > 0
+                        ? t('Mark all as read ({{count}})', {
+                            count: unreadReportIds.length,
+                          })
+                        : t('Mark all as read')}
+                    </Button>
+                  </div>
                 </SectionContent>
                 <SectionContent>
                   <ReportsList
                     reports={reports}
                     page={page}
+                    isFiltered={isFiltered}
+                    onResetFilters={() =>
+                      onReportFiltersChange(ALL_REPORT_FILTERS)
+                    }
                     updateReports={updateReports}
                     deleteReports={deleteReports}
                     handlePageChange={handlePageChange}
-                    footerActions={
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={unreadReportIds.length === 0}
-                        onClick={() =>
-                          updateReports({
-                            reportIds: unreadReportIds,
-                            tags: { read: true },
-                          })
-                        }
-                      >
-                        {t('Mark all as read')}
-                      </Button>
-                    }
                   />
                 </SectionContent>
               </Section>

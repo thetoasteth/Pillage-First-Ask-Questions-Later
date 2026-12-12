@@ -85,6 +85,8 @@ export const useHeroAuctionBuyListings = () => {
 
 export const useHeroAuctionSellListings = () => {
   const { apiClient } = use(ApiContext);
+  const { t } = useTranslation();
+  const gameToast = useGameToast();
 
   const { data: sellListings } = useSuspenseQuery({
     queryKey: [heroAuctionSellListingsCacheKey],
@@ -109,12 +111,29 @@ export const useHeroAuctionSellListings = () => {
         },
       });
     },
-    onSuccess: async (_, _args, _onMutateResult, context) => {
+    onSuccess: async (_, { itemId, amount, mode }, _onMutateResult, context) => {
       await invalidateQueries(context, [
         [heroAuctionSellListingsCacheKey],
         [heroAuctionHistoryCacheKey],
         [heroInventoryCacheKey],
       ]);
+
+      const item = getItemDefinition(itemId);
+      const itemName = t(`ITEMS.${item.name}.NAME`, { count: amount });
+
+      gameToast(
+        'hero-auction-item-sold',
+        mode === 'instant'
+          ? t('Sold {{count}} {{itemName}} immediately', {
+              count: amount,
+              itemName,
+            })
+          : t('Listed {{count}} {{itemName}} on auction (24h)', {
+              count: amount,
+              itemName,
+            }),
+        { variant: 'success' },
+      );
     },
   });
 

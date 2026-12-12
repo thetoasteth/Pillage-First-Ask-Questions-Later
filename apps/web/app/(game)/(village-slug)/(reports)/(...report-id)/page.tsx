@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuEllipsis } from 'react-icons/lu';
 import { useLocation, useNavigate } from 'react-router';
@@ -31,6 +32,7 @@ import {
   UnitResearchReportTable,
   VillageFoundedReportTable,
 } from 'app/(game)/(village-slug)/components/report';
+import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
@@ -48,11 +50,26 @@ import {
 } from './components/report-navigation';
 import { useReport } from './hooks/use-report';
 
+const isInteractiveElement = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  return (
+    target.isContentEditable ||
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT'
+  );
+};
+
 const ReportPage = ({ params }: Route.ComponentProps) => {
-  const { reportId: reportIdParam, villageSlug, serverSlug } = params;
+  const pageTitleSuffix = useGamePageTitleSuffix();
+  const { reportId: reportIdParam } = params;
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
+  const [isActionsOpen, setIsActionsOpen] = useState(false);
 
   const reportId = Number.parseInt(reportIdParam, 10);
   const { reports, updateReports, deleteReports } = useFilteredReports();
@@ -64,7 +81,45 @@ const ReportPage = ({ params }: Route.ComponentProps) => {
     nextUnreadReportId,
   } = useAdjacentReports(reportId, reports);
 
-  const title = `${t('Report - {{reportId}}', { reportId })}  | Pillage First! - ${serverSlug} - ${villageSlug}`;
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isInteractiveElement(event.target) ||
+        document.querySelector('[role="dialog"]') !== null
+      ) {
+        return;
+      }
+
+      if (event.key === 'ArrowLeft' && previousReportId !== null) {
+        event.preventDefault();
+        navigate({
+          pathname: `../reports/${previousReportId}`,
+          search: location.search,
+        });
+      } else if (event.key === 'ArrowRight' && nextReportId !== null) {
+        event.preventDefault();
+        navigate({
+          pathname: `../reports/${nextReportId}`,
+          search: location.search,
+        });
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        navigate({
+          pathname: '../reports',
+          search: location.search,
+        });
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previousReportId, nextReportId, location.search, navigate]);
+
+  const title = `${t('Report - {{reportId}}', { reportId })} | ${pageTitleSuffix}`;
 
   if (!report) {
     return (
@@ -85,46 +140,66 @@ const ReportPage = ({ params }: Route.ComponentProps) => {
     );
   }
 
+  const handleAfterDelete = () => {
+    const targetReportId = nextReportId ?? previousReportId;
+    navigate({
+      pathname:
+        targetReportId !== null ? `../reports/${targetReportId}` : '../reports',
+      search: location.search,
+    });
+  };
+
+  const actionsPopover = (
+    <Popover
+      open={isActionsOpen}
+      onOpenChange={setIsActionsOpen}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label={t('Actions')}
+            title={t('Actions')}
+            variant="outline"
+            size="sm"
+          >
+            <LuEllipsis />
+          </Button>
+        }
+      />
+      <PopoverContent
+        align="end"
+        className="w-auto rounded-lg p-1 shadow-xl"
+        side="bottom"
+      >
+        <ReportsListActions
+          reports={[report]}
+          updateReports={updateReports}
+          deleteReports={deleteReports}
+          onAction={() => setIsActionsOpen(false)}
+          onDelete={handleAfterDelete}
+          isPopoverActions
+        />
+      </PopoverContent>
+    </Popover>
+  );
+
   return (
     <PageContents>
       <title>{title}</title>
-      <Report report={report}>
-        <ReportHeader
-          actions={
-            <Popover>
-              <PopoverTrigger
-                render={
-                  <Button
-                    aria-label={t('Actions')}
-                    title={t('Actions')}
-                    variant="outline"
-                    size="sm"
-                  >
-                    <LuEllipsis />
-                  </Button>
-                }
-              />
-              <PopoverContent
-                align="end"
-                className="w-auto rounded-lg p-1 shadow-xl"
-                side="bottom"
-              >
-                <ReportsListActions
-                  reports={[report]}
-                  updateReports={updateReports}
-                  deleteReports={deleteReports}
-                  onDelete={() =>
-                    navigate({
-                      pathname: '../reports',
-                      search: location.search,
-                    })
-                  }
-                  isPopoverActions
-                />
-              </PopoverContent>
-            </Popover>
-          }
+      <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
+          <ReportsBackButton />
+        </div>
+        <ReportNavigationButtons
+          previousReportId={previousReportId}
+          nextReportId={nextReportId}
+          previousUnreadReportId={previousUnreadReportId}
+          nextUnreadReportId={nextUnreadReportId}
         />
+        {actionsPopover}
+      </div>
+      <Report report={report}>
+        <ReportHeader />
         {isBattleReport(report) && <BattleReportTables />}
         {isAdventureReport(report) && (
           <>

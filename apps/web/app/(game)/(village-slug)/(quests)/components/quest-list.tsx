@@ -1,12 +1,17 @@
 import { clsx } from 'clsx';
-import { useMemo } from 'react';
+import { use, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuCheck } from 'react-icons/lu';
+import { LuCheck, LuTriangleAlert } from 'react-icons/lu';
 import { getQuestRewards } from '@pillage-first/game-assets/utils/quests';
 import type {
   Quest,
   QuestReward as QuestRewardType,
 } from '@pillage-first/types/models/quest';
+import type {
+  ResourceBundle,
+  Resources as VillageResources,
+} from '@pillage-first/types/models/resource';
+import { formatNumber } from '@pillage-first/utils/format';
 import {
   isHeroExperienceQuestReward,
   isQuestCollectable,
@@ -20,10 +25,21 @@ import {
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
 import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { useQuests } from 'app/(game)/(village-slug)/hooks/use-quests';
+import { CurrentVillageComputedEffectsContext } from 'app/(game)/(village-slug)/providers/current-village-computed-effects-context';
+import { CurrentVillageLiveResourcesSnapshotContext } from 'app/(game)/(village-slug)/providers/current-village-live-resources-context';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Text } from 'app/components/text';
+import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import { Pagination } from 'app/components/ui/pagination';
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from 'app/components/ui/popover';
+
+type QuestStatusFilter = 'all' | 'collectable' | 'in-progress' | 'completed';
 
 type QuestRewardProps = {
   reward: QuestRewardType;
@@ -36,12 +52,16 @@ const QuestReward = ({ reward }: QuestRewardProps) => {
   }
 
   if (isHeroExperienceQuestReward(reward)) {
-    return <span>{reward.amount} XP</span>;
+    return (
+      <span className="tabular-nums">{formatNumber(reward.amount)} XP</span>
+    );
   }
 
   // TODO: Add hero items reward
   if (reward.type === 'culture-points') {
-    return <span>{reward.amount} CP</span>;
+    return (
+      <span className="tabular-nums">{formatNumber(reward.amount)} CP</span>
+    );
   }
 
   return null;
@@ -79,6 +99,7 @@ const questProgressStageStyles: Record<QuestProgressStage, string> = {
 };
 
 const QuestProgressMeter = ({ stages, label }: QuestProgressMeterProps) => {
+  const { t } = useTranslation();
   const totalQuests = stages.length;
 
   if (totalQuests === 0) {
@@ -89,15 +110,34 @@ const QuestProgressMeter = ({ stages, label }: QuestProgressMeterProps) => {
     (stage) => stage === 'completed',
   ).length;
 
+  // Each segment is one tier of the quest chain (e.g. level 1 → 2 → 3 …).
+  // A tier counts as completed once its reward has been collected.
+  const currentStageIndex = stages.indexOf('current');
+  const stepLabel =
+    currentStageIndex === -1
+      ? t('All {{total}} steps done', { total: totalQuests })
+      : t('Step {{current}} of {{total}}', {
+          current: currentStageIndex + 1,
+          total: totalQuests,
+        });
+  const stepTooltip = t(
+    'Quest chain: {{completed}} of {{total}} steps collected. Progress above refers to the current step only.',
+    { completed: completedQuests, total: totalQuests },
+  );
+
   const segmentIds = Array.from(
     { length: totalQuests },
     (_, index) => `quest-progress-segment-${index + 1}`,
   );
 
   return (
-    <div className="flex w-full items-center gap-2">
+    <div
+      className="flex w-full items-center gap-2"
+      title={stepTooltip}
+    >
       <div
         aria-label={label}
+        aria-valuetext={stepTooltip}
         aria-valuemax={totalQuests}
         aria-valuemin={0}
         aria-valuenow={completedQuests}
@@ -115,7 +155,7 @@ const QuestProgressMeter = ({ stages, label }: QuestProgressMeterProps) => {
         ))}
       </div>
       <Text className="shrink-0 text-xs tabular-nums text-muted-foreground">
-        {completedQuests}/{totalQuests}
+        {stepLabel}
       </Text>
     </div>
   );
@@ -125,6 +165,10 @@ type QuestListItemProps = {
   quest: Quest;
   questGroup: QuestGroup;
   showRewards: boolean;
+  isPending: boolean;
+  currentResources: VillageResources;
+  warehouseCapacity: number;
+  granaryCapacity: number;
   onComplete: (questId: Quest['id']) => void;
 };
 
@@ -132,6 +176,10 @@ const QuestListItem = ({
   quest,
   questGroup,
   showRewards,
+  isPending,
+  currentResources,
+  warehouseCapacity,
+  granaryCapacity,
   onComplete,
 }: QuestListItemProps) => {
   const { t } = useTranslation();
@@ -140,59 +188,149 @@ const QuestListItem = ({
   const { title, description, count: target } = getQuestTexts(quest.id, t);
 
   const rewards = getQuestRewards(quest.id);
+  const stages = getQuestProgressStages(questGroup.quests);
+
+  const resourceRewardAmount = useMemo(() => {
+    let total = 0;
+    for (const reward of rewards) {
+      if (isResourceQuestReward(reward)) {
+        total += reward.amount;
+      }
+    }
+    return total;
+  }, [rewards]);
+
+  const overflowBundle: ResourceBundle = useMemo(() => {
+    if (!isCollectable || resourceRewardAmount <= 0) {
+      return [0, 0, 0, 0];
+    }
+
+    const { wood, clay, iron, wheat } = currentResources;
+    return [
+      Math.max(0, Math.floor(wood + resourceRewardAmount - warehouseCapacity)),
+      Math.max(0, Math.floor(clay + resourceRewardAmount - warehouseCapacity)),
+      Math.max(0, Math.floor(iron + resourceRewardAmount - warehouseCapacity)),
+      Math.max(0, Math.floor(wheat + resourceRewardAmount - granaryCapacity)),
+    ];
+  }, [
+    isCollectable,
+    resourceRewardAmount,
+    currentResources,
+    warehouseCapacity,
+    granaryCapacity,
+  ]);
+
+  const totalOverflow =
+    overflowBundle[0] +
+    overflowBundle[1] +
+    overflowBundle[2] +
+    overflowBundle[3];
+  const hasStorageOverflow = totalOverflow > 0;
 
   return (
-    <div className="relative border rounded-xs p-2 shadow-xs">
+    <div
+      className={clsx(
+        'relative rounded-lg border p-3 shadow-xs transition-colors',
+        isCollectable
+          ? 'border-primary/40 bg-primary/5'
+          : questGroup.allCollected
+            ? 'border-border bg-muted/30 opacity-80'
+            : 'border-border bg-card',
+      )}
+    >
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-2 w-full">
           <div className="flex items-center gap-1.5 pr-10">
             <Text className="font-semibold">{title}</Text>
             <InformationPopover
               ariaLabel={t('Quest rewards')}
-              className="top-2! right-2!"
-              contentClassName="w-96"
+              className="top-2.5! right-2.5!"
+              contentClassName="w-80 max-w-[calc(100vw-2rem)] sm:w-96"
             >
-              <ul className="mt-2 flex max-h-80 flex-col gap-3 overflow-y-auto">
-                {questGroup.quests.map((levelQuest) => (
-                  <li
-                    className="flex flex-col gap-1"
-                    key={levelQuest.id}
-                  >
-                    <Text className="font-medium">
-                      {getQuestTexts(levelQuest.id, t).title}
-                    </Text>
-                    <div className="flex flex-wrap gap-2">
-                      {getQuestRewards(levelQuest.id).map((reward) => (
-                        <QuestReward
-                          key={reward.type}
-                          reward={reward}
-                        />
-                      ))}
-                    </div>
-                  </li>
-                ))}
+              <ul className="mt-2 flex max-h-80 flex-col gap-2.5 overflow-y-auto">
+                {questGroup.quests.map((levelQuest, index) => {
+                  const stage = stages[index];
+
+                  return (
+                    <li
+                      className={clsx(
+                        'flex flex-col gap-1 rounded-md border p-2',
+                        stage === 'current'
+                          ? 'border-primary/40 bg-primary/5'
+                          : stage === 'completed'
+                            ? 'border-border bg-muted/40'
+                            : 'border-border/60 bg-background/50 opacity-75',
+                      )}
+                      key={levelQuest.id}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Text className="text-sm font-medium">
+                          {getQuestTexts(levelQuest.id, t).title}
+                        </Text>
+                        {stage === 'completed' && (
+                          <Badge
+                            variant="successive"
+                            className="shrink-0"
+                          >
+                            <LuCheck className="size-3" />
+                            {t('Completed')}
+                          </Badge>
+                        )}
+                        {stage === 'current' && (
+                          <Badge
+                            variant="default"
+                            className="shrink-0"
+                          >
+                            {t('Current')}
+                          </Badge>
+                        )}
+                        {stage === 'upcoming' && (
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 text-muted-foreground"
+                          >
+                            {t('Upcoming')}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        {getQuestRewards(levelQuest.id).map((reward) => (
+                          <QuestReward
+                            key={reward.type}
+                            reward={reward}
+                          />
+                        ))}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </InformationPopover>
             {isDone && (
               <LuCheck
                 aria-label={t('Quest completed')}
-                className="size-4 text-success"
+                className="size-4 shrink-0 text-success"
               />
             )}
           </div>
-          <Text>{description}</Text>
+          <Text className="text-sm">{description}</Text>
           <Text className="text-muted-foreground text-sm">
-            {t('Progress')}{' '}
-            <span className="inline-block font-semibold tabular-nums">
-              {isDone ? target : Math.min(quest.progress, target)}/{target}
+            {stages.length > 1
+              ? t('Current step progress')
+              : t('Progress')}{' '}
+            <span className="inline-block font-semibold tabular-nums text-foreground">
+              {formatNumber(isDone ? target : Math.min(quest.progress, target))}
+              /{formatNumber(target)}
             </span>
           </Text>
-          <QuestProgressMeter
-            label={t('Quest progress')}
-            stages={getQuestProgressStages(questGroup.quests)}
-          />
+          {stages.length > 1 && (
+            <QuestProgressMeter
+              label={t('Quest chain progress')}
+              stages={stages}
+            />
+          )}
           {showRewards && (
-            <div className="inline-flex gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-2 flex-wrap text-sm">
               <Text className="font-medium">{t('Reward')}:</Text>
 
               {rewards.map((reward) => (
@@ -203,19 +341,93 @@ const QuestListItem = ({
               ))}
             </div>
           )}
+          {hasStorageOverflow && (
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-300">
+              <LuTriangleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0"
+              />
+              <span>
+                {t(
+                  'Storage overflow warning: collecting now will exceed warehouse or granary capacity and waste {{amount}} resources.',
+                  { amount: formatNumber(totalOverflow) },
+                )}
+              </span>
+            </div>
+          )}
         </div>
 
-        {isCollectable && (
-          <Button
-            className="self-end"
-            variant="default"
-            onClick={() => onComplete(quest.id)}
-            type="button"
-            size="fit"
-          >
-            {t('Collect reward')}
-          </Button>
-        )}
+        {isCollectable &&
+          (hasStorageOverflow ? (
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    className="self-end"
+                    variant="default"
+                    disabled={isPending}
+                    type="button"
+                    size="fit"
+                  >
+                    {t('Collect reward')}
+                  </Button>
+                }
+              />
+              <PopoverContent
+                align="end"
+                className="w-72 max-w-[calc(100vw-2rem)] p-3 text-left"
+              >
+                <div className="flex flex-col gap-2.5">
+                  <Text className="text-sm font-semibold">
+                    {t('Collect despite storage overflow?')}
+                  </Text>
+                  <Text className="text-xs text-muted-foreground">
+                    {t(
+                      'Collecting this reward now will waste {{amount}} resources that do not fit in your storage.',
+                      { amount: formatNumber(totalOverflow) },
+                    )}
+                  </Text>
+                  <div className="flex justify-end gap-2">
+                    <PopoverClose
+                      render={
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          type="button"
+                        >
+                          {t('Cancel')}
+                        </Button>
+                      }
+                    />
+                    <PopoverClose
+                      render={
+                        <Button
+                          size="sm"
+                          variant="default"
+                          disabled={isPending}
+                          type="button"
+                          onClick={() => onComplete(quest.id)}
+                        >
+                          {t('Collect anyway')}
+                        </Button>
+                      }
+                    />
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : (
+            <Button
+              className="self-end"
+              variant="default"
+              disabled={isPending}
+              onClick={() => onComplete(quest.id)}
+              type="button"
+              size="fit"
+            >
+              {t('Collect reward')}
+            </Button>
+          ))}
       </div>
     </div>
   );
@@ -226,9 +438,17 @@ type QuestListProps = {
 };
 
 export const QuestList = ({ quests }: QuestListProps) => {
-  const { completeQuest } = useQuests();
+  const { t } = useTranslation();
+  const { completeQuest, isCollectingQuest } = useQuests();
+  const currentResources = use(CurrentVillageLiveResourcesSnapshotContext);
+  const { computedWarehouseCapacityEffect, computedGranaryCapacityEffect } =
+    use(CurrentVillageComputedEffectsContext);
+  const [statusFilter, setStatusFilter] = useState<QuestStatusFilter>('all');
 
-  const questGroupsToShow = useMemo(() => {
+  const warehouseCapacity = computedWarehouseCapacityEffect.total;
+  const granaryCapacity = computedGranaryCapacityEffect.total;
+
+  const allQuestGroupsToShow = useMemo(() => {
     const grouped = groupQuestsById(quests);
 
     const sortedGroups = grouped.toSorted((a, b) => {
@@ -269,27 +489,121 @@ export const QuestList = ({ quests }: QuestListProps) => {
     return questGroupsToShow;
   }, [quests]);
 
+  const counts = useMemo(() => {
+    let collectable = 0;
+    let inProgress = 0;
+    let completed = 0;
+
+    for (const { questGroup } of allQuestGroupsToShow) {
+      if (questGroup.hasCollectible) {
+        collectable += 1;
+      } else if (questGroup.allCollected) {
+        completed += 1;
+      } else {
+        inProgress += 1;
+      }
+    }
+
+    return {
+      all: allQuestGroupsToShow.length,
+      collectable,
+      inProgress,
+      completed,
+    };
+  }, [allQuestGroupsToShow]);
+
+  const filteredQuestGroups = useMemo(() => {
+    if (statusFilter === 'all') {
+      return allQuestGroupsToShow;
+    }
+
+    return allQuestGroupsToShow.filter(({ questGroup }) => {
+      switch (statusFilter) {
+        case 'collectable':
+          return questGroup.hasCollectible;
+        case 'in-progress':
+          return !questGroup.hasCollectible && !questGroup.allCollected;
+        case 'completed':
+          return questGroup.allCollected;
+      }
+    });
+  }, [allQuestGroupsToShow, statusFilter]);
+
   const pagination = usePagination<{ quest: Quest; questGroup: QuestGroup }>(
-    questGroupsToShow,
+    filteredQuestGroups,
     10,
   );
 
+  const filterOptions: Array<{
+    value: QuestStatusFilter;
+    label: string;
+    count: number;
+  }> = [
+    { value: 'all', label: t('All'), count: counts.all },
+    {
+      value: 'collectable',
+      label: t('Collectable'),
+      count: counts.collectable,
+    },
+    { value: 'in-progress', label: t('In progress'), count: counts.inProgress },
+    { value: 'completed', label: t('Completed'), count: counts.completed },
+  ];
+
   return (
-    <>
-      <div className="flex flex-col gap-2">
-        {pagination.currentPageItems.map(({ quest, questGroup }) => (
-          <QuestListItem
-            key={quest.id}
-            quest={quest}
-            questGroup={questGroup}
-            showRewards={!questGroup.allCollected}
-            onComplete={(questId) => completeQuest({ questId })}
-          />
+    <div className="flex flex-col gap-3">
+      <div
+        role="group"
+        aria-label={t('Filter quests')}
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        {filterOptions.map((option) => (
+          <Button
+            key={option.value}
+            type="button"
+            size="sm"
+            variant={statusFilter === option.value ? 'default' : 'outline'}
+            className="h-8 gap-1.5 px-2.5 text-xs"
+            aria-pressed={statusFilter === option.value}
+            onClick={() => {
+              setStatusFilter(option.value);
+              pagination.setPage(1);
+            }}
+          >
+            <span>{option.label}</span>
+            <span className="tabular-nums opacity-75">
+              ({formatNumber(option.count)})
+            </span>
+          </Button>
         ))}
       </div>
-      <div className="flex w-full justify-end">
-        <Pagination {...pagination} />
-      </div>
-    </>
+
+      {pagination.currentPageItems.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border bg-muted/20 py-8 text-center text-sm text-muted-foreground">
+          {t('No quests match this filter.')}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          {pagination.currentPageItems.map(({ quest, questGroup }) => (
+            <QuestListItem
+              key={quest.id}
+              quest={quest}
+              questGroup={questGroup}
+              showRewards={!questGroup.allCollected}
+              isPending={isCollectingQuest}
+              currentResources={currentResources}
+              warehouseCapacity={warehouseCapacity}
+              granaryCapacity={granaryCapacity}
+              onComplete={(questId) => completeQuest({ questId })}
+            />
+          ))}
+        </div>
+      )}
+
+      {pagination.pageCount > 1 && (
+        <div className="flex w-full justify-end">
+          <Pagination {...pagination} />
+        </div>
+      )}
+    </div>
   );
 };

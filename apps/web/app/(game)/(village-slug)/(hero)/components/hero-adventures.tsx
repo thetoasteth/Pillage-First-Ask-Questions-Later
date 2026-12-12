@@ -1,13 +1,20 @@
 import { clsx } from 'clsx';
-import { Suspense } from 'react';
+import { Suspense, use } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FaHeart } from 'react-icons/fa';
+import { FaSkull } from 'react-icons/fa6';
+import { LuCircleAlert, LuClock } from 'react-icons/lu';
+import { PiPathBold } from 'react-icons/pi';
 import { Link } from 'react-router';
 import { prngMulberry32 } from 'ts-seedrandom';
 import { getAdventurePointTimings } from '@pillage-first/game-assets/utils/adventures';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
 import { formatNumber } from '@pillage-first/utils/format';
 import { seededRandomIntFromInterval } from '@pillage-first/utils/random';
-import { useAdventuresActionsErrorBag } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-adventures-actions-error-bag';
+import {
+  type AdventureBlocker,
+  useAdventuresActionsErrorBag,
+} from 'app/(game)/(village-slug)/(hero)/components/hooks/use-adventures-actions-error-bag';
 import { useHeroAdventureReports } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-hero-adventure-reports';
 import { ItemTooltip } from 'app/(game)/(village-slug)/(hero)/components/item-tooltip';
 import {
@@ -16,16 +23,27 @@ import {
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
-import { ErrorBag } from 'app/(game)/(village-slug)/components/error-bag';
+import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
 import { useHeroAdventures } from 'app/(game)/(village-slug)/hooks/use-hero-adventures';
 import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
+import {
+  formatCompactTimestamp,
+  formatFullTimestamp,
+} from 'app/(game)/(village-slug)/utils/format-compact-timestamp';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
 import { Pagination } from 'app/components/ui/pagination';
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from 'app/components/ui/popover';
 import { Separator } from 'app/components/ui/separator';
+import { Skeleton } from 'app/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -35,6 +53,7 @@ import {
   TableRow,
 } from 'app/components/ui/table';
 import { useIntl } from 'app/hooks/use-intl';
+import { CookieContext } from 'app/providers/cookie-context';
 import {
   type FormatDurationOptions,
   formatDuration,
@@ -50,42 +69,91 @@ const intervalFormatOptions: FormatDurationOptions = {
   omitZeroSeconds: true,
 };
 
+const LOW_HEALTH_WARNING_THRESHOLD = 25;
+
+const blockerClassNameBySeverity = {
+  info: 'text-foreground',
+  muted: 'text-muted-foreground',
+  error: 'text-destructive',
+} satisfies Record<AdventureBlocker['severity'], string>;
+
 const HeroAdventureLog = () => {
   const { t } = useTranslation();
-  const intl = useIntl();
+  const { locale } = use(CookieContext);
   const { adventureReports } = useHeroAdventureReports();
   const pagination = usePagination(adventureReports, 10);
 
+  let totalExperienceEarned = 0;
+  for (const report of adventureReports) {
+    if (report.healthAfter > 0) {
+      totalExperienceEarned += report.adventureId * 10;
+    }
+  }
+
   return (
-    <SectionContent>
-      <Text as="h3">{t('Past adventures')}</Text>
+    <SectionContent className="gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="inline-flex items-center gap-2">
+          <Text as="h3">{t('Past adventures')}</Text>
+          {adventureReports.length > 0 && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+              {formatNumber(adventureReports.length)}
+            </span>
+          )}
+        </div>
+        {totalExperienceEarned > 0 && (
+          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+            {t('+{{xp}} XP total', {
+              xp: formatNumber(totalExperienceEarned),
+            })}
+          </span>
+        )}
+      </div>
+
       <OverflowContainer>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHeaderCell className="text-left">
-                {t('Adventure')}
+              <TableHeaderCell
+                aria-label={t('Adventure')}
+                className="w-14 text-left sm:w-16"
+                scope="col"
+              >
+                #
               </TableHeaderCell>
-              <TableHeaderCell className="text-left">
+              <TableHeaderCell
+                className="text-left"
+                scope="col"
+              >
                 {t('Outcome')}
               </TableHeaderCell>
-              <TableHeaderCell className="text-left">
+              <TableHeaderCell
+                className="w-20 text-right sm:w-24"
+                scope="col"
+              >
                 {t('Health')}
               </TableHeaderCell>
-              <TableHeaderCell className="text-left">
-                {t('Experience')}
+              <TableHeaderCell
+                className="w-12 px-2 text-right sm:w-14"
+                scope="col"
+                title={t('Experience')}
+              >
+                {t('XP')}
               </TableHeaderCell>
-              <TableHeaderCell className="text-left">
+              <TableHeaderCell
+                className="hidden w-18 text-right sm:table-cell"
+                scope="col"
+              >
                 {t('Date')}
               </TableHeaderCell>
             </TableRow>
           </TableHeader>
           <TableBody>
             {pagination.currentPageItems.length === 0 ? (
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={5}
-                  className="text-left text-muted-foreground"
+                  className="py-6 text-center text-muted-foreground"
                 >
                   {t('No adventure reports yet.')}
                 </TableCell>
@@ -109,57 +177,106 @@ const HeroAdventureLog = () => {
                 const experienceGained = hasHeroDied ? 0 : adventureId * 10;
                 const item =
                   itemId !== null ? getItemDefinition(itemId) : null;
+                const compactTimestamp = formatCompactTimestamp(
+                  timestamp,
+                  locale,
+                );
+                const fullTimestamp = formatFullTimestamp(timestamp, locale);
 
                 return (
                   <TableRow key={id}>
-                    <TableCell className="text-left tabular-nums">
+                    <TableCell className="text-left whitespace-nowrap">
                       <Link
                         className={clsx(
                           'inline-flex items-center gap-1.5 hover:underline',
                           isRead
                             ? 'text-foreground font-normal'
-                            : 'text-link font-medium',
+                            : 'text-link font-semibold',
                         )}
                         to={`../reports/${id}`}
                       >
                         <Icon
                           type={outcome}
-                          className="size-4 shrink-0"
+                          className="size-3.5 shrink-0"
                         />
                         <span>#{formatNumber(adventureId)}</span>
                       </Link>
                     </TableCell>
                     <TableCell className="text-left">
-                      {hasHeroDied ? (
-                        <span className="text-red-500">{t('Hero died.')}</span>
-                      ) : item !== null && itemAmount !== null ? (
-                        <span className="inline-flex items-center gap-1">
-                          <span className="tabular-nums">
-                            {formatNumber(itemAmount)}x
+                      <div className="flex flex-col gap-0.5">
+                        {hasHeroDied ? (
+                          <span className="font-medium text-destructive">
+                            {t('Hero died.')}
                           </span>
-                          <ItemTooltip item={item}>
-                            {t(`ITEMS.${item.name}.NAME`)}
-                          </ItemTooltip>
+                        ) : item !== null && itemAmount !== null ? (
+                          <span className="inline-flex flex-wrap items-baseline gap-x-1 leading-snug">
+                            <span className="font-medium tabular-nums">
+                              {formatNumber(itemAmount)}x
+                            </span>
+                            <ItemTooltip
+                              item={item}
+                              className="items-start! text-left underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground"
+                            >
+                              {t(`ITEMS.${item.name}.NAME`)}
+                            </ItemTooltip>
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            {t('Nothing found')}
+                          </span>
+                        )}
+                        <Link
+                          className="text-2xs leading-tight text-muted-foreground tabular-nums hover:text-foreground hover:underline sm:hidden"
+                          to={`../reports/${id}`}
+                        >
+                          {compactTimestamp}
+                        </Link>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <div
+                        className="inline-flex flex-col items-end leading-tight"
+                        data-tooltip-content={`${healthBefore}% → ${healthAfter}% (${formattedHealthDifference})`}
+                        data-tooltip-id="general-tooltip"
+                      >
+                        <span
+                          className={clsx(
+                            'text-xs font-medium sm:text-sm',
+                            healthDifference < 0
+                              ? 'text-destructive'
+                              : healthDifference > 0
+                                ? 'text-success'
+                                : 'text-muted-foreground',
+                          )}
+                        >
+                          {formattedHealthDifference}
                         </span>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          {t('Hero found nothing.')}
+                        <span className="text-2xs text-muted-foreground">
+                          {healthBefore}% → {healthAfter}%
                         </span>
-                      )}
+                      </div>
                     </TableCell>
-                    <TableCell className="text-left tabular-nums whitespace-nowrap">
-                      {healthBefore}% → {healthAfter}% (
-                      {formattedHealthDifference})
+                    <TableCell className="px-2 text-right text-xs font-medium whitespace-nowrap sm:text-sm">
+                      <span
+                        className={
+                          experienceGained > 0
+                            ? 'text-foreground'
+                            : 'text-muted-foreground'
+                        }
+                      >
+                        {experienceGained > 0
+                          ? `+${formatNumber(experienceGained)}`
+                          : '0'}
+                      </span>
                     </TableCell>
-                    <TableCell className="text-left tabular-nums whitespace-nowrap">
-                      +{formatNumber(experienceGained)}
-                    </TableCell>
-                    <TableCell className="text-left tabular-nums whitespace-nowrap">
+                    <TableCell className="hidden text-right text-xs whitespace-nowrap sm:table-cell">
                       <Link
                         className="text-muted-foreground hover:text-foreground hover:underline"
+                        data-tooltip-content={fullTimestamp}
+                        data-tooltip-id="general-tooltip"
                         to={`../reports/${id}`}
                       >
-                        {intl.dateTime.format(new Date(timestamp))}
+                        {compactTimestamp}
                       </Link>
                     </TableCell>
                   </TableRow>
@@ -182,11 +299,14 @@ export const HeroAdventures = () => {
   const { t } = useTranslation();
   const intl = useIntl();
   const { server } = useServer();
+  const { health, isHeroAlive } = useHero();
   const { available, completed, nextAvailableAt, startAdventure } =
     useHeroAdventures();
-  const { errorBag } = useAdventuresActionsErrorBag();
+  const { blockers } = useAdventuresActionsErrorBag();
 
-  const canStartAdventure = errorBag.length === 0;
+  const canStartAdventure = blockers.length === 0;
+  const isLowHealth =
+    isHeroAlive && health <= LOW_HEALTH_WARNING_THRESHOLD && canStartAdventure;
 
   const {
     seed,
@@ -265,41 +385,228 @@ export const HeroAdventures = () => {
             </li>
           </ul>
         </InformationPopover>
-        <Text as="h2">{t('Adventures')}</Text>
-        <Text>
-          {completed === 0
-            ? t('Your hero has not completed any adventures yet.')
-            : t('Your hero has already completed {{count}} adventures.', {
-                count: completed,
-              })}
-        </Text>
+        <div className="flex flex-col gap-1 pr-12">
+          <Text as="h2">{t('Adventures')}</Text>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+            <span className="tabular-nums">
+              {completed === 0
+                ? t('No adventures completed yet')
+                : t('{{count}} completed', { count: completed })}
+            </span>
+            <span aria-hidden="true">·</span>
+            {isHeroAlive ? (
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <FaHeart
+                  aria-hidden="true"
+                  className={clsx(
+                    'size-3 shrink-0',
+                    health > 50
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : health > 20
+                        ? 'text-amber-500'
+                        : 'text-destructive',
+                  )}
+                />
+                <span>{t('Hero health')}</span>
+                <span className="inline-flex h-1.5 w-10 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className={clsx(
+                      'h-full rounded-full transition-all',
+                      health > 50
+                        ? 'bg-emerald-600'
+                        : health > 20
+                          ? 'bg-amber-500'
+                          : 'bg-red-600',
+                    )}
+                    style={{ width: `${Math.max(0, Math.min(100, health))}%` }}
+                  />
+                </span>
+                <span className="font-medium text-foreground">{health}%</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 font-medium text-destructive">
+                <FaSkull
+                  aria-hidden="true"
+                  className="size-3 shrink-0"
+                />
+                <span>{t('Hero is dead')}</span>
+              </span>
+            )}
+          </div>
+        </div>
       </SectionContent>
-      <SectionContent>
-        <Text className="font-medium">
-          {t(
-            'You have enough adventure points for {{count}} adventures. You will receive your next adventure point in ',
-            { count: available },
+
+      <div className="grid grid-cols-3 gap-2">
+        <div
+          className={clsx(
+            'flex flex-col gap-0.5 rounded-lg border px-2.5 py-2 sm:px-3 sm:py-2.5',
+            available > 0
+              ? 'border-primary/35 bg-primary/5'
+              : 'border-border bg-muted/35',
           )}
-          <Countdown endsAt={nextAvailableAt} />.
-        </Text>
-        <Text className="font-medium">
-          {t('You estimate next adventure will take {{duration}}.', {
-            duration: formatTime(adventureDuration),
-          })}
-        </Text>
-      </SectionContent>
-      <SectionContent>
-        <Button
-          disabled={!canStartAdventure}
-          onClick={() => startAdventure()}
-          size="fit"
         >
-          {t('Start adventure')}
-        </Button>
-        <ErrorBag errorBag={errorBag} />
-      </SectionContent>
+          <span className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+            {t('Available')}
+          </span>
+          <span
+            className={clsx(
+              'text-base font-semibold tabular-nums leading-tight sm:text-lg',
+              available > 0 ? 'text-primary' : 'text-muted-foreground',
+            )}
+          >
+            {formatNumber(available)}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-0.5 rounded-lg border border-border bg-muted/35 px-2.5 py-2 sm:px-3 sm:py-2.5">
+          <span className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+            {t('Next point')}
+          </span>
+          <Countdown
+            className="text-base font-semibold leading-tight text-foreground sm:text-lg"
+            endsAt={nextAvailableAt}
+          />
+        </div>
+
+        <div className="flex flex-col gap-0.5 rounded-lg border border-border bg-muted/35 px-2.5 py-2 sm:px-3 sm:py-2.5">
+          <span className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+            {t('Est. duration')}
+          </span>
+          <span className="text-base font-semibold tabular-nums leading-tight text-foreground sm:text-lg">
+            {formatTime(adventureDuration)}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-muted/25 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {canStartAdventure ? (
+            <>
+              <div className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+                <PiPathBold
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-primary"
+                />
+                <span>
+                  {t('Ready for adventure #{{number}}', {
+                    number: formatNumber(completed + 1),
+                  })}
+                </span>
+              </div>
+              {isLowHealth && (
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                  <LuCircleAlert
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0"
+                  />
+                  <span>
+                    {t('Hero health is low ({{health}}%).', { health })}
+                  </span>
+                </div>
+              )}
+            </>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {blockers.map((blocker) => (
+                <li
+                  key={blocker.id}
+                  className={clsx(
+                    'flex items-start gap-1.5 text-sm',
+                    blockerClassNameBySeverity[blocker.severity],
+                  )}
+                >
+                  {blocker.severity === 'error' ? (
+                    <LuCircleAlert
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0"
+                    />
+                  ) : (
+                    <LuClock
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                  <span>{blocker.message}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {isLowHealth ? (
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  className="w-full shrink-0 sm:w-auto"
+                  disabled={!canStartAdventure}
+                >
+                  {t('Start adventure')}
+                </Button>
+              }
+            />
+            <PopoverContent
+              align="end"
+              className="w-64 p-3"
+            >
+              <div className="flex flex-col gap-2.5">
+                <Text className="text-sm font-medium">
+                  {t('Send hero at {{health}}% health?', { health })}
+                </Text>
+                <Text className="text-xs text-muted-foreground">
+                  {t(
+                    'Your hero may die during this adventure if health drops to 0%.',
+                  )}
+                </Text>
+                <div className="flex justify-end gap-2">
+                  <PopoverClose
+                    render={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                      >
+                        {t('Cancel')}
+                      </Button>
+                    }
+                  />
+                  <PopoverClose
+                    render={
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => startAdventure()}
+                      >
+                        {t('Start anyway')}
+                      </Button>
+                    }
+                  />
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+        ) : (
+          <Button
+            className="w-full shrink-0 sm:w-auto"
+            disabled={!canStartAdventure}
+            onClick={() => startAdventure()}
+          >
+            {t('Start adventure')}
+          </Button>
+        )}
+      </div>
+
       <Separator orientation="horizontal" />
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <SectionContent className="gap-3">
+            <Skeleton className="h-6 w-40" />
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          </SectionContent>
+        }
+      >
         <HeroAdventureLog />
       </Suspense>
     </Section>

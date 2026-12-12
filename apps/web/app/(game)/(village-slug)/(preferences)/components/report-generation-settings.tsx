@@ -17,6 +17,8 @@ import { reportGenerationSettingsCacheKey } from 'app/(game)/constants/query-key
 import { ApiContext } from 'app/(game)/providers/api-context';
 import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
+import { Alert } from 'app/components/ui/alert';
+import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import { Checkbox } from 'app/components/ui/checkbox';
 import { Label } from 'app/components/ui/label';
@@ -24,6 +26,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  VERTICAL_ONLY_COLLISION_AVOIDANCE,
 } from 'app/components/ui/popover';
 import { Separator } from 'app/components/ui/separator';
 
@@ -107,6 +110,8 @@ export const ReportGenerationSettings = () => {
     );
   };
 
+  const totalFiltersCount = reportListingFilterSchema.options.length;
+
   return (
     <Popover>
       <PopoverTrigger
@@ -116,12 +121,20 @@ export const ReportGenerationSettings = () => {
             variant="outline"
           >
             {t('Report generation')}
+            <Badge
+              variant="secondary"
+              className="tabular-nums"
+            >
+              {selected.size}/{totalFiltersCount}
+            </Badge>
           </Button>
         }
       />
       <PopoverContent
-        align="start"
-        className="w-80 max-w-[calc(100vw-2rem)] p-3"
+        align="end"
+        side="bottom"
+        collisionAvoidance={VERTICAL_ONLY_COLLISION_AVOIDANCE}
+        className="w-80 max-h-(--available-height) max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
@@ -140,7 +153,7 @@ export const ReportGenerationSettings = () => {
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Text
-                as="h3"
+                as="h4"
                 className="text-sm font-semibold"
               >
                 {t('Report types')}
@@ -201,7 +214,7 @@ export const ReportGenerationSettings = () => {
             <div className="flex flex-col gap-2">
               <Separator orientation="horizontal" />
               <Text
-                as="h3"
+                as="h4"
                 className="text-sm font-semibold"
               >
                 {t('Village activity')}
@@ -291,7 +304,7 @@ export const ReportGenerationSettings = () => {
             <div className="flex flex-col gap-2">
               <Separator orientation="horizontal" />
               <Text
-                as="h3"
+                as="h4"
                 className="text-sm font-semibold"
               >
                 {t('Refinements')}
@@ -319,11 +332,11 @@ export const ReportGenerationSettings = () => {
             </div>
           </div>
           {isError && (
-            <Text role="alert">
+            <Alert variant="error">
               {t(
                 'Could not save report generation settings. Please try again.',
               )}
-            </Text>
+            </Alert>
           )}
         </div>
       </PopoverContent>

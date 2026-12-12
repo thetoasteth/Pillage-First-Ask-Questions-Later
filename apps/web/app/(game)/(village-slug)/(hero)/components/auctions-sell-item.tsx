@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { silverItem } from '@pillage-first/game-assets/items';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
 import { formatNumber } from '@pillage-first/utils/format';
 import { AuctionFilters } from 'app/(game)/(village-slug)/(hero)/components/auction-filters';
@@ -11,6 +12,7 @@ import {
   isAuctionSellableItem,
 } from 'app/(game)/(village-slug)/(hero)/components/utils/auction-items';
 import {
+  OverflowContainer,
   Section,
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
@@ -57,6 +59,9 @@ export const AuctionsSellItem = () => {
     useHeroAuctionSellListings();
   const [sellAmounts, setSellAmounts] = useState<Record<number, number>>({});
 
+  const silverAmount =
+    heroInventory.find(({ id }) => id === silverItem.id)?.amount ?? 0;
+
   const filteredInventory = useMemo(() => {
     return heroInventory.filter(({ id }) => {
       return (
@@ -78,24 +83,37 @@ export const AuctionsSellItem = () => {
             )}
           </Text>
         </InformationPopover>
-        <Text as="h2">{t('Sell items')}</Text>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pr-12">
+          <Text as="h2">{t('Sell items')}</Text>
+          <span className="rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
+            {t('Silver')}: {formatNumber(silverAmount)}
+          </span>
+        </div>
       </SectionContent>
-      <AuctionFilters {...auctionFilters} />
-      <div className="overflow-x-auto">
+      <SectionContent>
+        <AuctionFilters {...auctionFilters} />
+      </SectionContent>
+      <OverflowContainer>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHeaderCell>{t('Item')}</TableHeaderCell>
-              <TableHeaderCell>{t('Sell amount')}</TableHeaderCell>
-              <TableHeaderCell>{t('Action')}</TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Item')}
+              </TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Sell amount')}
+              </TableHeaderCell>
+              <TableHeaderCell className="w-16 text-right">
+                {t('Action')}
+              </TableHeaderCell>
             </TableRow>
           </TableHeader>
           <TableBody>
             {pagination.currentPageItems.length === 0 ? (
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={3}
-                  className="text-muted-foreground"
+                  className="py-6 text-center text-muted-foreground"
                 >
                   {t('No inventory items match your filters')}
                 </TableCell>
@@ -103,9 +121,10 @@ export const AuctionsSellItem = () => {
             ) : (
               pagination.currentPageItems.map((inventoryItem) => {
                 const item = getItemDefinition(inventoryItem.id);
+                const defaultAmount = inventoryItem.amount === 1 ? 1 : 0;
                 const amount = Math.min(
                   inventoryItem.amount,
-                  sellAmounts[inventoryItem.id] ?? 0,
+                  sellAmounts[inventoryItem.id] ?? defaultAmount,
                 );
                 const setAmount = (value: number) => {
                   const nextAmount = Math.min(
@@ -131,14 +150,17 @@ export const AuctionsSellItem = () => {
 
                 return (
                   <TableRow key={inventoryItem.id}>
-                    <TableCell>
-                      <ItemTooltip item={item}>
+                    <TableCell className="text-left">
+                      <ItemTooltip
+                        item={item}
+                        className="items-start! text-left underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground"
+                      >
                         {t(`ITEMS.${item.name}.NAME`)}
                       </ItemTooltip>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex w-72 items-center gap-2">
-                        <div className="min-w-0 flex-1">
+                    <TableCell className="text-left">
+                      <div className="flex w-full min-w-0 items-center gap-1.5 sm:gap-2">
+                        <div className="hidden min-w-12 flex-1 sm:block">
                           <Slider
                             aria-label={t('Sell amount')}
                             min={0}
@@ -147,9 +169,10 @@ export const AuctionsSellItem = () => {
                             onValueChange={([value]) => setAmount(value)}
                           />
                         </div>
-                        <div className="w-20 shrink-0">
+                        <div className="w-14 shrink-0 sm:w-16">
                           <Input
                             aria-label={t('Sell amount')}
+                            className="h-8 px-1.5 text-center tabular-nums"
                             type="number"
                             min={0}
                             max={inventoryItem.amount}
@@ -163,15 +186,18 @@ export const AuctionsSellItem = () => {
                         <Button
                           type="button"
                           variant="outline"
-                          size="fit"
-                          className="px-1.5 py-1 h-full"
+                          size="sm"
+                          aria-label={t('Select maximum ({{count}})', {
+                            count: inventoryItem.amount,
+                          })}
+                          className="px-1.5 text-xs tabular-nums"
                           onClick={() => setAmount(inventoryItem.amount)}
                         >
                           ({formatNumber(inventoryItem.amount)})
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
                       <Popover>
                         <PopoverTrigger
                           render={
@@ -185,33 +211,13 @@ export const AuctionsSellItem = () => {
                         />
                         <PopoverContent
                           align="end"
-                          className="w-48 rounded-lg p-2 shadow-xl"
+                          className="w-60 rounded-lg p-2.5 shadow-xl"
                         >
                           <div className="flex flex-col gap-2">
                             <PopoverClose
                               render={
                                 <Button
-                                  disabled={isSellingItem || amount === 0}
-                                  onClick={() => {
-                                    sellItem({
-                                      itemId: inventoryItem.id,
-                                      amount,
-                                      mode: 'instant',
-                                    });
-                                  }}
-                                >
-                                  <span>{t('Sell now')}</span>
-                                  <span className="font-normal">
-                                    {formatNumber(instantPrice.minimum)}-
-                                    {formatNumber(instantPrice.maximum)}
-                                  </span>
-                                </Button>
-                              }
-                            />
-                            <PopoverClose
-                              render={
-                                <Button
-                                  variant="outline"
+                                  className="h-auto flex-col items-start gap-0.5 py-2 text-left"
                                   disabled={isSellingItem || amount === 0}
                                   onClick={() => {
                                     sellItem({
@@ -221,10 +227,38 @@ export const AuctionsSellItem = () => {
                                     });
                                   }}
                                 >
-                                  <span>{t('Auction')}</span>
-                                  <span className="font-normal">
-                                    {formatNumber(auctionPrice.minimum)}-
-                                    {formatNumber(auctionPrice.maximum)}
+                                  <span className="font-semibold">
+                                    {t('Auction (24h)')}
+                                  </span>
+                                  <span className="text-xs font-normal opacity-90 tabular-nums">
+                                    {formatNumber(auctionPrice.minimum)}–
+                                    {formatNumber(auctionPrice.maximum)}{' '}
+                                    {t('silver')}
+                                  </span>
+                                </Button>
+                              }
+                            />
+                            <PopoverClose
+                              render={
+                                <Button
+                                  variant="outline"
+                                  className="h-auto flex-col items-start gap-0.5 py-2 text-left"
+                                  disabled={isSellingItem || amount === 0}
+                                  onClick={() => {
+                                    sellItem({
+                                      itemId: inventoryItem.id,
+                                      amount,
+                                      mode: 'instant',
+                                    });
+                                  }}
+                                >
+                                  <span className="font-semibold">
+                                    {t('Instant (now)')}
+                                  </span>
+                                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                                    {formatNumber(instantPrice.minimum)}–
+                                    {formatNumber(instantPrice.maximum)}{' '}
+                                    {t('silver')}
                                   </span>
                                 </Button>
                               }
@@ -239,32 +273,52 @@ export const AuctionsSellItem = () => {
             )}
           </TableBody>
         </Table>
-      </div>
-      <div className="flex w-full justify-end">
-        <Pagination
-          {...pagination}
-          setPage={handlePageChange}
-        />
-      </div>
+      </OverflowContainer>
+      {filteredInventory.length > 20 && (
+        <div className="flex w-full justify-end">
+          <Pagination
+            {...pagination}
+            setPage={handlePageChange}
+          />
+        </div>
+      )}
       <SectionContent>
-        <Text as="h3">{t('Pending sales')}</Text>
+        <div className="inline-flex items-center gap-2">
+          <Text as="h3">{t('Pending sales')}</Text>
+          {sellListings.length > 0 && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+              {formatNumber(sellListings.length)}
+            </span>
+          )}
+        </div>
       </SectionContent>
-      <div className="overflow-x-auto">
+      <OverflowContainer>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHeaderCell>{t('Item')}</TableHeaderCell>
-              <TableHeaderCell>{t('Amount')}</TableHeaderCell>
-              <TableHeaderCell>{t('Price')}</TableHeaderCell>
-              <TableHeaderCell>{t('Sells in')}</TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Item')}
+              </TableHeaderCell>
+              <TableHeaderCell
+                className="w-14 text-right"
+                title={t('Amount')}
+              >
+                {t('Qty')}
+              </TableHeaderCell>
+              <TableHeaderCell className="w-18 text-right">
+                {t('Price')}
+              </TableHeaderCell>
+              <TableHeaderCell className="w-22 text-right">
+                {t('Sells in')}
+              </TableHeaderCell>
             </TableRow>
           </TableHeader>
           <TableBody>
             {sellListings.length === 0 ? (
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={4}
-                  className="text-muted-foreground"
+                  className="py-6 text-center text-muted-foreground"
                 >
                   {t('No items are currently being sold')}
                 </TableCell>
@@ -275,14 +329,21 @@ export const AuctionsSellItem = () => {
 
                 return (
                   <TableRow key={listing.id}>
-                    <TableCell>
-                      <ItemTooltip item={item}>
+                    <TableCell className="text-left">
+                      <ItemTooltip
+                        item={item}
+                        className="items-start! text-left underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground"
+                      >
                         {t(`ITEMS.${item.name}.NAME`)}
                       </ItemTooltip>
                     </TableCell>
-                    <TableCell>{formatNumber(listing.amount)}</TableCell>
-                    <TableCell>{formatNumber(listing.price)}</TableCell>
-                    <TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      {formatNumber(listing.amount)}
+                    </TableCell>
+                    <TableCell className="text-right font-medium whitespace-nowrap">
+                      {formatNumber(listing.price)}
+                    </TableCell>
+                    <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
                       <Countdown endsAt={listing.sellsAt} />
                     </TableCell>
                   </TableRow>
@@ -291,7 +352,7 @@ export const AuctionsSellItem = () => {
             )}
           </TableBody>
         </Table>
-      </div>
+      </OverflowContainer>
     </Section>
   );
 };

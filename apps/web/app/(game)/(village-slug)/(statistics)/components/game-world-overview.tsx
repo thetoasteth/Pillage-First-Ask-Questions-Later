@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { use, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { factionSchema } from '@pillage-first/types/models/faction';
 import { tribeSchema } from '@pillage-first/types/models/tribe';
@@ -20,79 +20,121 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { CookieContext } from 'app/providers/cookie-context';
 
 const overviewTribes = tribeSchema.exclude(['nature', 'spartans']).options;
 
-const formatStatisticValue = (value: number, total: number) => {
-  const percentage = total === 0 ? 0 : value / total;
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
-  return `${formatNumber(value)} (${formatPercentage(percentage, false)})`;
+const StatisticBarCell = ({
+  value,
+  total,
+}: {
+  value: number;
+  total: number;
+}) => {
+  const ratio = total === 0 ? 0 : value / total;
+  const percentWidth = Math.min(100, Math.max(0, ratio * 100));
+
+  return (
+    <div className="inline-flex items-center justify-end gap-2 tabular-nums">
+      <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:inline-flex">
+        <span
+          className="h-full rounded-full bg-primary/70"
+          style={{ width: `${percentWidth}%` }}
+        />
+      </span>
+      <span>
+        {formatNumber(value)} ({formatPercentage(ratio, false)})
+      </span>
+    </div>
+  );
 };
 
 export const GameWorldOverview = () => {
   const { t } = useTranslation();
+  const { locale } = use(CookieContext);
   const { server } = useServer();
   const { gameWorldOverviewStatistics } = useGameWorldOverview();
 
-  const serverStartDate = useMemo(() => {
-    return new Date(server.createdAt).toLocaleDateString();
-  }, [server.createdAt]);
+  const { serverStartDate, worldAgeDays } = useMemo(() => {
+    const startDate = new Date(server.createdAt).toLocaleDateString(locale, {
+      dateStyle: 'medium',
+    });
+    const ageDays = Math.max(
+      1,
+      Math.floor((Date.now() - server.createdAt) / DAY_IN_MS) + 1,
+    );
+
+    return {
+      serverStartDate: startDate,
+      worldAgeDays: ageDays,
+    };
+  }, [server.createdAt, locale]);
 
   return (
     <Section>
       <InformationPopover ariaLabel={t('Server overview')}>
         <Text>{t('General statistics for this game world.')}</Text>
       </InformationPopover>
-      <Text as="h2">{t('Server overview')}</Text>
+      <Text
+        as="h2"
+        className="pr-12"
+      >
+        {t('Server overview')}
+      </Text>
 
       <SectionContent>
-        <Table className="border-0">
-          <TableBody>
-            <TableRow>
-              <TableHeaderCell className="border-r-0 text-left">
-                <Text>{t('Name')}</Text>
-              </TableHeaderCell>
-              <TableCell className="text-left">
-                <Text>{server.name}</Text>
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeaderCell className="border-r-0 text-left">
-                <Text>{t('Seed')}</Text>
-              </TableHeaderCell>
-              <TableCell className="text-left">
-                <Text>{server.seed}</Text>
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeaderCell className="border-r-0 text-left">
-                <Text>{t('Start date')}</Text>
-              </TableHeaderCell>
-              <TableCell className="text-left">
-                <Text>{serverStartDate}</Text>
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeaderCell className="border-r-0 text-left">
-                <Text>{t('Speed')}</Text>
-              </TableHeaderCell>
-              <TableCell className="text-left">
-                <Text>{server.configuration.speed}x</Text>
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeaderCell className="border-r-0 text-left">
-                <Text>{t('Map size')}</Text>
-              </TableHeaderCell>
-              <TableCell className="text-left">
-                <Text>
-                  {server.configuration.mapSize} x{' '}
+        <OverflowContainer>
+          <Table>
+            <TableBody>
+              <TableRow>
+                <TableHeaderCell className="text-left text-muted-foreground">
+                  {t('Name')}
+                </TableHeaderCell>
+                <TableCell className="text-right font-medium">
+                  {server.name}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeaderCell className="text-left text-muted-foreground">
+                  {t('Seed')}
+                </TableHeaderCell>
+                <TableCell className="text-right font-medium">
+                  {server.seed}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeaderCell className="text-left text-muted-foreground">
+                  {t('Start date')}
+                </TableHeaderCell>
+                <TableCell className="text-right font-medium tabular-nums">
+                  {serverStartDate}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    ({t('Day {{day}}', { day: formatNumber(worldAgeDays) })})
+                  </span>
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeaderCell className="text-left text-muted-foreground">
+                  {t('Speed')}
+                </TableHeaderCell>
+                <TableCell className="text-right font-medium tabular-nums">
+                  {server.configuration.speed}x
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeaderCell className="text-left text-muted-foreground">
+                  {t('Map size')}
+                </TableHeaderCell>
+                <TableCell className="text-right font-medium tabular-nums">
+                  {server.configuration.mapSize} ×{' '}
                   {server.configuration.mapSize}
-                </Text>
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </OverflowContainer>
       </SectionContent>
 
       <SectionContent>
@@ -101,54 +143,50 @@ export const GameWorldOverview = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHeaderCell>
-                  <Text>{t('Faction')}</Text>
+                <TableHeaderCell className="text-left">
+                  {t('Faction')}
                 </TableHeaderCell>
-                <TableHeaderCell>
-                  <Text>{t('Players')}</Text>
+                <TableHeaderCell className="text-right">
+                  {t('Players')}
                 </TableHeaderCell>
-                <TableHeaderCell>
-                  <Text>{t('Villages')}</Text>
+                <TableHeaderCell className="text-right">
+                  {t('Villages')}
                 </TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
               {factionSchema.options.map((faction) => (
                 <TableRow key={faction}>
-                  <TableHeaderCell>
-                    <Text>{t(`FACTIONS.${faction.toUpperCase()}`)}</Text>
+                  <TableHeaderCell className="text-left">
+                    {t(`FACTIONS.${faction.toUpperCase()}`)}
                   </TableHeaderCell>
-                  <TableCell>
-                    <Text>
-                      {formatStatisticValue(
-                        gameWorldOverviewStatistics.playersByFaction[faction],
-                        gameWorldOverviewStatistics.playerCount,
-                      )}
-                    </Text>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <StatisticBarCell
+                      value={
+                        gameWorldOverviewStatistics.playersByFaction[faction]
+                      }
+                      total={gameWorldOverviewStatistics.playerCount}
+                    />
                   </TableCell>
-                  <TableCell>
-                    <Text>
-                      {formatStatisticValue(
-                        gameWorldOverviewStatistics.villagesByFaction[faction],
-                        gameWorldOverviewStatistics.villageCount,
-                      )}
-                    </Text>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <StatisticBarCell
+                      value={
+                        gameWorldOverviewStatistics.villagesByFaction[faction]
+                      }
+                      total={gameWorldOverviewStatistics.villageCount}
+                    />
                   </TableCell>
                 </TableRow>
               ))}
-              <TableRow className="font-medium">
-                <TableHeaderCell>
-                  <Text>{t('Total')}</Text>
+              <TableRow className="bg-muted/30 font-medium">
+                <TableHeaderCell className="text-left">
+                  {t('Total')}
                 </TableHeaderCell>
-                <TableCell>
-                  <Text>
-                    {formatNumber(gameWorldOverviewStatistics.playerCount)}
-                  </Text>
+                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                  {formatNumber(gameWorldOverviewStatistics.playerCount)}
                 </TableCell>
-                <TableCell>
-                  <Text>
-                    {formatNumber(gameWorldOverviewStatistics.villageCount)}
-                  </Text>
+                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                  {formatNumber(gameWorldOverviewStatistics.villageCount)}
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -160,54 +198,46 @@ export const GameWorldOverview = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHeaderCell>
-                  <Text>{t('Tribe')}</Text>
+                <TableHeaderCell className="text-left">
+                  {t('Tribe')}
                 </TableHeaderCell>
-                <TableHeaderCell>
-                  <Text>{t('Players')}</Text>
+                <TableHeaderCell className="text-right">
+                  {t('Players')}
                 </TableHeaderCell>
-                <TableHeaderCell>
-                  <Text>{t('Villages')}</Text>
+                <TableHeaderCell className="text-right">
+                  {t('Villages')}
                 </TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
               {overviewTribes.map((tribe) => (
                 <TableRow key={tribe}>
-                  <TableHeaderCell>
-                    <Text>{t(`TRIBES.${tribe.toUpperCase()}`)}</Text>
+                  <TableHeaderCell className="text-left">
+                    {t(`TRIBES.${tribe.toUpperCase()}`)}
                   </TableHeaderCell>
-                  <TableCell>
-                    <Text>
-                      {formatStatisticValue(
-                        gameWorldOverviewStatistics.playersByTribe[tribe],
-                        gameWorldOverviewStatistics.playerCount,
-                      )}
-                    </Text>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <StatisticBarCell
+                      value={gameWorldOverviewStatistics.playersByTribe[tribe]}
+                      total={gameWorldOverviewStatistics.playerCount}
+                    />
                   </TableCell>
-                  <TableCell>
-                    <Text>
-                      {formatStatisticValue(
-                        gameWorldOverviewStatistics.villagesByTribe[tribe],
-                        gameWorldOverviewStatistics.villageCount,
-                      )}
-                    </Text>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <StatisticBarCell
+                      value={gameWorldOverviewStatistics.villagesByTribe[tribe]}
+                      total={gameWorldOverviewStatistics.villageCount}
+                    />
                   </TableCell>
                 </TableRow>
               ))}
-              <TableRow className="font-medium">
-                <TableHeaderCell>
-                  <Text>{t('Total')}</Text>
+              <TableRow className="bg-muted/30 font-medium">
+                <TableHeaderCell className="text-left">
+                  {t('Total')}
                 </TableHeaderCell>
-                <TableCell>
-                  <Text>
-                    {formatNumber(gameWorldOverviewStatistics.playerCount)}
-                  </Text>
+                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                  {formatNumber(gameWorldOverviewStatistics.playerCount)}
                 </TableCell>
-                <TableCell>
-                  <Text>
-                    {formatNumber(gameWorldOverviewStatistics.villageCount)}
-                  </Text>
+                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                  {formatNumber(gameWorldOverviewStatistics.villageCount)}
                 </TableCell>
               </TableRow>
             </TableBody>

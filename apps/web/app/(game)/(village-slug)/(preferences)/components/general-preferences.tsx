@@ -1,4 +1,4 @@
-import { use } from 'react';
+import { Suspense, use, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   UIColorScheme,
@@ -10,6 +10,8 @@ import {
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { usePreferences } from 'app/(game)/(village-slug)/hooks/use-preferences';
 import { Text } from 'app/components/text';
+import { Button } from 'app/components/ui/button';
+import { Label } from 'app/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -34,6 +36,12 @@ export const GeneralPreferences = () => {
   const { t, i18n } = useTranslation();
   const { updatePreference, preferences } = usePreferences();
   const { locale, uiColorScheme } = use(CookieContext);
+  const idPrefix = useId();
+
+  const colorSchemeId = `${idPrefix}-color-scheme`;
+  const localeId = `${idPrefix}-locale`;
+  const villageSortId = `${idPrefix}-village-sort`;
+  const developerConsoleId = `${idPrefix}-developer-console`;
 
   return (
     <Section>
@@ -44,21 +52,26 @@ export const GeneralPreferences = () => {
         >
           {t('Appearance')}
         </Text>
-        <div className="flex gap-2">
-          <Text className="flex flex-4 gap-1 flex-col transition-colors">
-            <span className="font-medium">{t('UI color scheme')}</span>
-            <span>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-1 flex-col gap-1">
+            <Label
+              htmlFor={colorSchemeId}
+              className="text-sm font-semibold"
+            >
+              {t('UI color scheme')}
+            </Label>
+            <span className="text-sm text-muted-foreground">
               {t('Select a light or dark theme for the interface appearance.')}
             </span>
-          </Text>
-          <div className="flex flex-1 justify-end items-center">
+          </div>
+          <div className="flex shrink-0 items-center">
             <Select
               value={uiColorScheme}
               onValueChange={async (value: UIColorScheme) => {
                 await setCookie(UI_COLOR_SCHEME_COOKIE_NAME, value);
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger id={colorSchemeId}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -77,22 +90,31 @@ export const GeneralPreferences = () => {
         >
           {t('Localization')}
         </Text>
-        <div className="flex gap-2">
-          <Text className="flex flex-4 gap-1 flex-col transition-colors">
-            <span className="font-medium">{t('Locale')}</span>
-            <span>{t('Select your preferred language.')}</span>
-          </Text>
-          <div className="flex flex-1 justify-end items-center">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-1 flex-col gap-1">
+            <Label
+              htmlFor={localeId}
+              className="text-sm font-semibold"
+            >
+              {t('Locale')}
+            </Label>
+            <span className="text-sm text-muted-foreground">
+              {t(
+                'Select your preferred language. Only English is currently available.',
+              )}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center">
             <Select
               disabled
               value={locale}
               onValueChange={async (value: AvailableLocale) => {
                 await setCookie(LOCALE_COOKIE_NAME, value);
-                await loadAppTranslations(locale);
-                await i18n.changeLanguage(locale);
+                await loadAppTranslations(value);
+                await i18n.changeLanguage(value);
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger id={localeId}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -110,34 +132,19 @@ export const GeneralPreferences = () => {
         >
           {t('Display')}
         </Text>
-        <div className="flex gap-2">
-          <Text className="flex flex-4 gap-1 flex-col transition-colors">
-            <span className="font-medium">{t('Building names display')}</span>
-            <span>
-              {t(
-                'Shows the names of buildings on village and resources views.',
-              )}
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-1 flex-col gap-1">
+            <Label
+              htmlFor={villageSortId}
+              className="text-sm font-semibold"
+            >
+              {t('Sort villages by')}
+            </Label>
+            <span className="text-sm text-muted-foreground">
+              {t('Choose the order used in the village select.')}
             </span>
-          </Text>
-          <div className="flex flex-1 justify-end items-center">
-            <Switch
-              onCheckedChange={() =>
-                updatePreference({
-                  preferenceName: 'shouldShowBuildingNames',
-                  value: !preferences.shouldShowBuildingNames,
-                })
-              }
-              checked={preferences.shouldShowBuildingNames}
-            />
           </div>
-        </div>
-        <Separator orientation="horizontal" />
-        <div className="flex gap-2">
-          <Text className="flex flex-4 gap-1 flex-col transition-colors">
-            <span className="font-medium">{t('Sort villages by')}</span>
-            <span>{t('Choose the order used in the village select.')}</span>
-          </Text>
-          <div className="flex flex-1 justify-end items-center">
+          <div className="flex shrink-0 items-center">
             <Select
               value={preferences.villageSort}
               onValueChange={(value: VillageSort) => {
@@ -147,7 +154,7 @@ export const GeneralPreferences = () => {
                 });
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger id={villageSortId}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -171,28 +178,44 @@ export const GeneralPreferences = () => {
         >
           {t('Functionality')}
         </Text>
-        <div className="flex gap-2">
-          <Text className="flex flex-4 gap-1 flex-col transition-colors">
-            <span className="font-medium">{t('Report generation')}</span>
-            <span>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-1 flex-col gap-1">
+            <span className="text-sm font-semibold text-foreground">
+              {t('Report generation')}
+            </span>
+            <span className="text-sm text-muted-foreground">
               {t('Choose which reports to generate across all your villages.')}
             </span>
-          </Text>
-          <div className="flex flex-1 justify-end items-center">
-            <ReportGenerationSettings />
+          </div>
+          <div className="flex shrink-0 items-center">
+            <Suspense
+              fallback={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled
+                >
+                  {t('Report generation')}
+                </Button>
+              }
+            >
+              <ReportGenerationSettings />
+            </Suspense>
           </div>
         </div>
         <Separator orientation="horizontal" />
-        <div className="flex gap-2">
-          <Text className="flex flex-4 gap-1 flex-col transition-colors">
-            <span className="font-medium">{t('Navigation settings')}</span>
-            <span>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-1 flex-col gap-1">
+            <span className="text-sm font-semibold text-foreground">
+              {t('Navigation settings')}
+            </span>
+            <span className="text-sm text-muted-foreground">
               {t(
                 'Configure automatic navigation after building upgrades, unit research, unit improvements and sending units.',
               )}
             </span>
-          </Text>
-          <div className="flex flex-1 justify-end items-center">
+          </div>
+          <div className="flex shrink-0 items-center">
             <NavigationSettings />
           </div>
         </div>
@@ -205,13 +228,21 @@ export const GeneralPreferences = () => {
         >
           {t('Development tooling')}
         </Text>
-        <div className="flex gap-2">
-          <Text className="flex flex-4 gap-1 flex-col transition-colors">
-            <span className="font-medium">{t('Developer console')}</span>
-            <span>{t('Enables the developer console button.')}</span>
-          </Text>
-          <div className="flex flex-1 justify-end items-center">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-1 flex-col gap-1">
+            <Label
+              htmlFor={developerConsoleId}
+              className="text-sm font-semibold"
+            >
+              {t('Developer console')}
+            </Label>
+            <span className="text-sm text-muted-foreground">
+              {t('Enables the developer console button.')}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center">
             <Switch
+              id={developerConsoleId}
               onCheckedChange={() =>
                 updatePreference({
                   preferenceName: 'isDeveloperToolsConsoleEnabled',

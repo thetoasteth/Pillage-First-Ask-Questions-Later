@@ -12,6 +12,8 @@ const REPORTS_PER_PAGE = 20;
 type ReportsListProps = {
   reports: ReportListingDto[];
   page: number;
+  isFiltered?: boolean;
+  onResetFilters?: () => void;
   footerActions?: ReactNode;
   updateReports: ReturnType<typeof useReports>['updateReports'];
   deleteReports: ReturnType<typeof useReports>['deleteReports'];
@@ -21,6 +23,8 @@ type ReportsListProps = {
 export const ReportsList = ({
   reports,
   page,
+  isFiltered,
+  onResetFilters,
   footerActions,
   updateReports,
   deleteReports,
@@ -35,11 +39,15 @@ export const ReportsList = ({
     clearSelectedReports,
   } = useReportSelection(pagination.currentPageItems);
 
+  const showPagination = pagination.pageCount > 1;
+
   return (
     <Section>
       <ReportsTable
         reports={pagination.currentPageItems}
         hasReports={reports.length > 0}
+        isFiltered={isFiltered}
+        onResetFilters={onResetFilters}
         selectedReportIds={selectedReportIds}
         allVisibleReportsSelected={allVisibleReportsSelected}
         onToggleReport={toggleSelectedReport}
@@ -48,13 +56,17 @@ export const ReportsList = ({
         deleteReports={deleteReports}
         clearSelectedReports={clearSelectedReports}
       />
-      <div className="flex w-full items-center justify-between gap-2">
-        <div>{footerActions}</div>
-        <Pagination
-          {...pagination}
-          setPage={handlePageChange}
-        />
-      </div>
+      {(footerActions || showPagination) && (
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div>{footerActions}</div>
+          {showPagination && (
+            <Pagination
+              {...pagination}
+              setPage={handlePageChange}
+            />
+          )}
+        </div>
+      )}
     </Section>
   );
 };

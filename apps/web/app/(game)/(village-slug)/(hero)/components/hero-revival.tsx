@@ -1,5 +1,6 @@
 import { use } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import {
   calculateHeroLevel,
   calculateHeroRevivalCost,
@@ -13,24 +14,29 @@ import { Resources } from 'app/(game)/(village-slug)/components/resources';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useResourceAvailability } from 'app/(game)/(village-slug)/hooks/current-village/use-has-enough-resources';
 import { useHasEnoughStorageCapacity } from 'app/(game)/(village-slug)/hooks/current-village/use-has-enough-storage-capacity';
+import { useGameNavigation } from 'app/(game)/(village-slug)/hooks/routes/use-game-navigation';
 import { useDeveloperSettings } from 'app/(game)/(village-slug)/hooks/use-developer-settings';
 import { useEventsByType } from 'app/(game)/(village-slug)/hooks/use-events-by-type';
 import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
+import { usePlayerVillageListing } from 'app/(game)/(village-slug)/hooks/use-player-village-listing';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import { CurrentVillageLiveResourcesSnapshotContext } from 'app/(game)/(village-slug)/providers/current-village-live-resources-context';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import { formatTime } from 'app/utils/time';
 
 export const HeroRevival = () => {
   const { t } = useTranslation();
   const { developerSettings } = useDeveloperSettings();
   const { hero } = useHero();
-  const { reviveHero } = useReviveHero();
+  const { reviveHero, isPending: isRevivingPending } = useReviveHero();
   const { server } = useServer();
   const { currentVillage } = useCurrentVillage();
+  const { playerVillages } = usePlayerVillageListing();
+  const { getNewVillageUrl } = useGameNavigation();
   const currentResources = use(CurrentVillageLiveResourcesSnapshotContext);
   const { eventsByType: heroRevivalEvents } = useEventsByType('heroRevival');
 
@@ -40,6 +46,9 @@ export const HeroRevival = () => {
   const isReviving = heroRevivalEvents.length > 0;
   const { experience } = hero.stats;
   const { level } = calculateHeroLevel(experience);
+
+  const heroHomeVillage = playerVillages.find(({ id }) => id === hero.villageId);
+  const isInHomeVillage = currentVillage.id === hero.villageId;
 
   const revivalCost = isFreeHeroReviveEnabled
     ? [0, 0, 0, 0]
@@ -62,11 +71,11 @@ export const HeroRevival = () => {
     ...hasEnoughGranaryCapacityErrorBag,
   ];
 
-  if (currentVillage.id !== hero.villageId) {
-    errorBag.push('Hero can only be revived in its home village.');
+  if (!isInHomeVillage) {
+    errorBag.push(t('Hero can only be revived in its home village.'));
   }
 
-  const canRevive = errorBag.length === 0 && !isReviving;
+  const canRevive = errorBag.length === 0 && !isReviving && !isRevivingPending;
 
   return (
     <SectionContent>
@@ -77,7 +86,12 @@ export const HeroRevival = () => {
           )}
         </Text>
       </InformationPopover>
-      <Text as="h2">{t('Revive hero')}</Text>
+      <Text
+        as="h2"
+        className="pr-12"
+      >
+        {t('Revive hero')}
+      </Text>
       {isReviving && (
         <Text className="font-medium">
           {t('Your hero is currently being healed and will be ready in ')}
@@ -96,13 +110,23 @@ export const HeroRevival = () => {
             <Icon type="heroRevivalDuration" />
             <Text>{formatTime(revivalTime)}</Text>
           </div>
-          <Button
-            size="fit"
-            onClick={() => reviveHero()}
-            disabled={!canRevive}
-          >
-            {t('Revive')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="fit"
+              onClick={() => reviveHero()}
+              disabled={!canRevive}
+            >
+              {t('Revive')}
+            </Button>
+            {!isInHomeVillage && heroHomeVillage && (
+              <Link
+                className={buttonVariants({ variant: 'outline', size: 'fit' })}
+                to={getNewVillageUrl(heroHomeVillage.slug)}
+              >
+                {t('Go to home village')}
+              </Link>
+            )}
+          </div>
           <ErrorBag errorBag={errorBag} />
         </div>
       )}

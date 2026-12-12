@@ -1,12 +1,13 @@
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Route } from '@react-router/types/app/(game)/(village-slug)/(statistics)/+types/page';
 import { PopulationRankings } from 'app/(game)/(village-slug)/(statistics)/components/population-rankings';
 import { VillageRankings } from 'app/(game)/(village-slug)/(statistics)/components/village-rankings';
 import { useTabParam } from 'app/(game)/(village-slug)/hooks/routes/use-tab-param';
+import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
+import { Skeleton } from 'app/components/ui/skeleton';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
 import { lazyWithRetry } from 'app/utils/imports';
 
@@ -16,14 +17,14 @@ const GameWorldOverview = lazyWithRetry(async () => ({
   default: (await import('./components/game-world-overview')).GameWorldOverview,
 }));
 
-const StatisticsPage = ({ params }: Route.ComponentProps) => {
-  const { serverSlug, villageSlug } = params;
+const StatisticsPage = () => {
+  const pageTitleSuffix = useGamePageTitleSuffix();
 
   const { t } = useTranslation();
 
   const { tabIndex, navigateToTab } = useTabParam(tabs);
 
-  const title = `${t('Statistics')} | Pillage First! - ${serverSlug} - ${villageSlug}`;
+  const title = `${t('Statistics')} | ${pageTitleSuffix}`;
 
   return (
     <PageContents>
@@ -38,7 +39,12 @@ const StatisticsPage = ({ params }: Route.ComponentProps) => {
           )}
         </Text>
       </InformationPopover>
-      <Text as="h1">{t('Statistics')}</Text>
+      <Text
+        as="h1"
+        className="pr-12"
+      >
+        {t('Statistics')}
+      </Text>
       <Tabs
         value={tabs[tabIndex] ?? 'population'}
         onValueChange={(value) => {
@@ -57,7 +63,15 @@ const StatisticsPage = ({ params }: Route.ComponentProps) => {
           <VillageRankings />
         </TabPanel>
         <TabPanel value="overview">
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <div className="flex flex-col gap-3 pt-2">
+                <Skeleton className="h-7 w-48" />
+                <Skeleton className="h-40 w-full" />
+                <Skeleton className="h-48 w-full" />
+              </div>
+            }
+          >
             <GameWorldOverview />
           </Suspense>
         </TabPanel>

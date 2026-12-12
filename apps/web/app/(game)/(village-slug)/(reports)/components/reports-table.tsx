@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { use } from 'react';
+import { use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuEllipsis } from 'react-icons/lu';
 import { Link, useLocation } from 'react-router';
@@ -7,6 +7,10 @@ import type { ReportListingDto } from '@pillage-first/types/dtos/report';
 import type { BaseReport } from '@pillage-first/types/models/report';
 import { OverflowContainer } from 'app/(game)/(village-slug)/components/building-layout';
 import type { useReports } from 'app/(game)/(village-slug)/hooks/use-reports';
+import {
+  formatCompactTimestamp,
+  formatFullTimestamp,
+} from 'app/(game)/(village-slug)/utils/format-compact-timestamp';
 import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
@@ -28,34 +32,59 @@ import { CookieContext } from 'app/providers/cookie-context';
 import { getReportSubject } from '../utils/report-subject';
 import { ReportsListActions } from './reports-list-actions';
 
-const formatReportTimestamp = (
-  timestamp: ReportListingDto['timestamp'],
-  locale: string,
-) => {
-  const date = new Date(timestamp);
-  const today = new Date();
-  const isToday =
-    date.getFullYear() === today.getFullYear() &&
-    date.getMonth() === today.getMonth() &&
-    date.getDate() === today.getDate();
-
-  return isToday
-    ? date.toLocaleTimeString(locale, { timeStyle: 'short' })
-    : date.toLocaleDateString(locale, { dateStyle: 'short' });
+type ReportRowActionsPopoverProps = {
+  report: ReportListingDto;
+  updateReports: ReturnType<typeof useReports>['updateReports'];
+  deleteReports: ReturnType<typeof useReports>['deleteReports'];
 };
 
-const formatFullReportTimestamp = (
-  timestamp: ReportListingDto['timestamp'],
-  locale: string,
-) =>
-  new Date(timestamp).toLocaleString(locale, {
-    dateStyle: 'full',
-    timeStyle: 'medium',
-  });
+const ReportRowActionsPopover = ({
+  report,
+  updateReports,
+  deleteReports,
+}: ReportRowActionsPopoverProps) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label={t('Actions')}
+            title={t('Actions')}
+            variant="outline"
+            size="sm"
+          >
+            <LuEllipsis />
+          </Button>
+        }
+      />
+      <PopoverContent
+        align="end"
+        className="w-auto rounded-lg p-1 shadow-xl"
+        side="bottom"
+      >
+        <ReportsListActions
+          reports={[report]}
+          updateReports={updateReports}
+          deleteReports={deleteReports}
+          onAction={() => setOpen(false)}
+          isPopoverActions
+        />
+      </PopoverContent>
+    </Popover>
+  );
+};
 
 type ReportsTableProps = {
   reports: ReportListingDto[];
   hasReports: boolean;
+  isFiltered?: boolean;
+  onResetFilters?: () => void;
   selectedReportIds: BaseReport['id'][];
   allVisibleReportsSelected: boolean;
   onToggleReport: (reportId: BaseReport['id']) => void;
@@ -68,6 +97,8 @@ type ReportsTableProps = {
 export const ReportsTable = ({
   reports,
   hasReports,
+  isFiltered = false,
+  onResetFilters,
   selectedReportIds,
   allVisibleReportsSelected,
   onToggleReport,
@@ -86,8 +117,9 @@ export const ReportsTable = ({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>
+            <TableHeaderCell className="w-10 px-2">
               <Checkbox
+                aria-label={t('Select all visible reports')}
                 checked={allVisibleReportsSelected}
                 onCheckedChange={onToggleVisibleReports}
               />
@@ -97,104 +129,128 @@ export const ReportsTable = ({
                 colSpan={3}
                 className="text-left"
               >
-                <ReportsListActions
-                  reports={reports.filter(({ id }) =>
-                    selectedReportIds.includes(id),
-                  )}
-                  updateReports={updateReports}
-                  deleteReports={deleteReports}
-                  onAction={clearSelectedReports}
-                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                    {t('{{count}} selected', {
+                      count: selectedReportIds.length,
+                    })}
+                  </span>
+                  <ReportsListActions
+                    reports={reports.filter(({ id }) =>
+                      selectedReportIds.includes(id),
+                    )}
+                    updateReports={updateReports}
+                    deleteReports={deleteReports}
+                    onAction={clearSelectedReports}
+                  />
+                </div>
               </TableHeaderCell>
             ) : (
               <>
-                <TableHeaderCell>{t('Subject')}</TableHeaderCell>
-                <TableHeaderCell>{t('Date')}</TableHeaderCell>
-                <TableHeaderCell aria-label={t('Actions')} />
+                <TableHeaderCell className="text-left">
+                  {t('Subject')}
+                </TableHeaderCell>
+                <TableHeaderCell className="w-18 text-right">
+                  {t('Date')}
+                </TableHeaderCell>
+                <TableHeaderCell
+                  aria-label={t('Actions')}
+                  className="w-12 px-2 text-right"
+                />
               </>
             )}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {reports.map((report) => (
-            <TableRow key={report.id}>
-              <TableCell>
-                <Checkbox
-                  checked={selectedReportIds.includes(report.id)}
-                  onCheckedChange={() => onToggleReport(report.id)}
-                />
-              </TableCell>
-              <TableCell className="text-left">
-                <Link
-                  to={{
-                    pathname: `../reports/${report.id}`,
-                    search: location.search,
-                  }}
-                >
-                  <Text
-                    className={clsx(
-                      'inline-flex gap-2 items-center',
-                      report.isRead
-                        ? 'text-gray-700 font-normal'
-                        : 'text-link font-medium',
-                    )}
-                  >
-                    {report.isArchived && <Icon type="archived" />}
-                    <Icon type={report.outcome} />
+          {reports.map((report) => {
+            const subject = getReportSubject(report, t);
 
-                    {getReportSubject(report, t)}
-                  </Text>
-                </Link>
-              </TableCell>
-              <TableCell>
-                <Text
-                  className="leading-0 cursor-pointer"
-                  data-tooltip-content={formatFullReportTimestamp(
-                    report.timestamp,
-                    locale,
-                  )}
-                  data-tooltip-id="general-tooltip"
-                >
-                  {formatReportTimestamp(report.timestamp, locale)}
-                </Text>
-              </TableCell>
-              <TableCell>
-                <Popover>
-                  <PopoverTrigger
-                    render={
-                      <Button
-                        aria-label={t('Actions')}
-                        title={t('Actions')}
-                        variant="outline"
-                        size="sm"
-                      >
-                        <LuEllipsis />
-                      </Button>
-                    }
+            return (
+              <TableRow key={report.id}>
+                <TableCell className="px-2">
+                  <Checkbox
+                    aria-label={t('Select report: {{subject}}', { subject })}
+                    checked={selectedReportIds.includes(report.id)}
+                    onCheckedChange={() => onToggleReport(report.id)}
                   />
-                  <PopoverContent
-                    align="end"
-                    className="w-auto rounded-lg p-1 shadow-xl"
-                    side="bottom"
+                </TableCell>
+                <TableCell className="text-left">
+                  <Link
+                    className="hover:underline"
+                    to={{
+                      pathname: `../reports/${report.id}`,
+                      search: location.search,
+                    }}
                   >
-                    <ReportsListActions
-                      reports={[report]}
-                      updateReports={updateReports}
-                      deleteReports={deleteReports}
-                      isPopoverActions
-                    />
-                  </PopoverContent>
-                </Popover>
-              </TableCell>
-            </TableRow>
-          ))}
+                    <Text
+                      as="span"
+                      className={clsx(
+                        'inline-flex items-center gap-2 text-sm leading-snug',
+                        report.isRead
+                          ? 'text-foreground font-normal'
+                          : 'text-link font-semibold',
+                      )}
+                    >
+                      {report.isArchived && (
+                        <Icon
+                          type="archived"
+                          className="shrink-0"
+                        />
+                      )}
+                      <Icon
+                        type={report.outcome}
+                        className="shrink-0"
+                      />
+
+                      <span>{subject}</span>
+                    </Text>
+                  </Link>
+                </TableCell>
+                <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
+                  <span
+                    className="cursor-default"
+                    data-tooltip-content={formatFullTimestamp(
+                      report.timestamp,
+                      locale,
+                    )}
+                    data-tooltip-id="general-tooltip"
+                  >
+                    {formatCompactTimestamp(report.timestamp, locale)}
+                  </span>
+                </TableCell>
+                <TableCell className="px-2 text-right whitespace-nowrap">
+                  <ReportRowActionsPopover
+                    report={report}
+                    updateReports={updateReports}
+                    deleteReports={deleteReports}
+                  />
+                </TableCell>
+              </TableRow>
+            );
+          })}
           {!hasReports && (
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               <TableCell
                 colSpan={4}
-                className="text-left"
+                className="py-6 text-center text-muted-foreground"
               >
-                {t('No reports found yet.')}
+                <div className="flex flex-col items-center justify-center gap-2">
+                  <span>
+                    {isFiltered
+                      ? t('No reports match your current filters.')
+                      : t('No reports found yet.')}
+                  </span>
+                  {isFiltered && onResetFilters && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onResetFilters}
+                    >
+                      {t('Reset filters')}
+                    </Button>
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           )}

@@ -106,4 +106,27 @@ describe(useAdjacentReports, () => {
     expect(result.current.previousReportId).toBe(3);
     expect(result.current.previousUnreadReportId).toBe(5);
   });
+
+  test('preserves previous and next report ids when current report disappears after mark-as-read refetch', () => {
+    const { result, rerender } = renderHook(
+      ({ list }) => useAdjacentReports(2, list),
+      {
+        initialProps: {
+          list: [makeReport(3, 300), makeReport(2, 200), makeReport(1, 100)],
+        },
+      },
+    );
+
+    expect(result.current.previousReportId).toBe(3);
+    expect(result.current.nextReportId).toBe(1);
+
+    rerender({
+      list: [makeReport(3, 300), makeReport(1, 100)],
+    });
+
+    expect(result.current.previousReportId).toBe(3);
+    expect(result.current.nextReportId).toBe(1);
+    expect(result.current.previousUnreadReportId).toBe(3);
+    expect(result.current.nextUnreadReportId).toBe(1);
+  });
 });

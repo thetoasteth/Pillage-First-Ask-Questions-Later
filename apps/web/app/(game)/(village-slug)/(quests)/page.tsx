@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { partition } from '@pillage-first/utils/array';
-import type { Route } from '@react-router/types/app/(game)/(village-slug)/(quests)/+types/page';
+import { formatNumber } from '@pillage-first/utils/format';
+import { isQuestCollectable } from '@pillage-first/utils/guards/quest';
 import { QuestList } from 'app/(game)/(village-slug)/(quests)/components/quest-list';
 import {
   Section,
@@ -9,16 +10,18 @@ import {
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useTabParam } from 'app/(game)/(village-slug)/hooks/routes/use-tab-param';
+import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import { useQuests } from 'app/(game)/(village-slug)/hooks/use-quests';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
+import { Badge } from 'app/components/ui/badge';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
 
 const tabs = ['default', 'global'];
 
-const QuestsPage = ({ params }: Route.ComponentProps) => {
-  const { serverSlug, villageSlug } = params;
+const QuestsPage = () => {
+  const pageTitleSuffix = useGamePageTitleSuffix();
 
   const { currentVillage } = useCurrentVillage();
   const { t } = useTranslation();
@@ -30,7 +33,16 @@ const QuestsPage = ({ params }: Route.ComponentProps) => {
     return partition(quests, (quest) => quest.scope === 'village');
   }, [quests]);
 
-  const title = `${t('Quests')} | Pillage First! - ${serverSlug} - ${villageSlug}`;
+  const collectableVillageQuestCount = useMemo(
+    () => villageQuests.filter(isQuestCollectable).length,
+    [villageQuests],
+  );
+  const collectableGlobalQuestCount = useMemo(
+    () => globalQuests.filter(isQuestCollectable).length,
+    [globalQuests],
+  );
+
+  const title = `${t('Quests')} | ${pageTitleSuffix}`;
 
   return (
     <PageContents>
@@ -45,7 +57,12 @@ const QuestsPage = ({ params }: Route.ComponentProps) => {
           )}
         </Text>
       </InformationPopover>
-      <Text as="h1">{t('Quests')}</Text>
+      <Text
+        as="h1"
+        className="pr-12"
+      >
+        {t('Quests')}
+      </Text>
       <Tabs
         value={tabs[tabIndex] ?? tabs[0]}
         onValueChange={(value) => {
@@ -53,8 +70,28 @@ const QuestsPage = ({ params }: Route.ComponentProps) => {
         }}
       >
         <TabList>
-          <Tab value="default">{t('Village')}</Tab>
-          <Tab value="global">{t('Global')}</Tab>
+          <Tab value="default">
+            <span>{t('Village')}</span>
+            {collectableVillageQuestCount > 0 && (
+              <Badge
+                variant="default"
+                className="ml-1.5 tabular-nums"
+              >
+                {formatNumber(collectableVillageQuestCount)}
+              </Badge>
+            )}
+          </Tab>
+          <Tab value="global">
+            <span>{t('Global')}</span>
+            {collectableGlobalQuestCount > 0 && (
+              <Badge
+                variant="default"
+                className="ml-1.5 tabular-nums"
+              >
+                {formatNumber(collectableGlobalQuestCount)}
+              </Badge>
+            )}
+          </Tab>
         </TabList>
         <TabPanel value="default">
           <Section>
@@ -70,7 +107,10 @@ const QuestsPage = ({ params }: Route.ComponentProps) => {
                   )}
                 </Text>
               </InformationPopover>
-              <Text as="h2">
+              <Text
+                as="h2"
+                className="pr-12"
+              >
                 {t('Quests for village "{{villageName}}"', {
                   villageName: currentVillage.name,
                 })}
@@ -87,11 +127,16 @@ const QuestsPage = ({ params }: Route.ComponentProps) => {
               <InformationPopover ariaLabel={t('Global quests')}>
                 <Text>
                   {t(
-                    'These quests are not tied to any village and are progress in all villages.',
+                    'These quests are not tied to any village and are progressed in all villages.',
                   )}
                 </Text>
               </InformationPopover>
-              <Text as="h2">{t('Global quests')}</Text>
+              <Text
+                as="h2"
+                className="pr-12"
+              >
+                {t('Global quests')}
+              </Text>
             </SectionContent>
             <SectionContent>
               <QuestList quests={globalQuests} />
