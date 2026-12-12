@@ -1,4 +1,5 @@
 import type { BuildingId } from '@pillage-first/types/models/building';
+import { resolveCachedAssetUrl } from 'app/utils/pocket-asset-preloader';
 
 type GetBuildingIllustrationSrcOptions = {
   level?: number;
@@ -12,6 +13,14 @@ const isResourceFieldBuilding = (buildingId: BuildingId): boolean =>
   buildingId === 'WHEAT_FIELD';
 
 export const getBuildingIllustrationSrc = (
+  buildingId: BuildingId,
+  options: GetBuildingIllustrationSrcOptions = {},
+): string | null => {
+  const path = getRawBuildingIllustrationSrc(buildingId, options);
+  return path ? resolveCachedAssetUrl(path) : null;
+};
+
+const getRawBuildingIllustrationSrc = (
   buildingId: BuildingId,
   { level, highRes = false }: GetBuildingIllustrationSrcOptions = {},
 ): string | null => {

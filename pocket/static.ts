@@ -267,8 +267,8 @@ export const buildAssetManifest = async (
   const files: AssetManifestEntry[] = [];
 
   await collectPreloadFiles(resolvedClientDir, 'assets', true, files);
-  // Top-level gameplay illustrations only (skip illustrations/full/ zoom modals).
-  await collectPreloadFiles(resolvedClientDir, 'illustrations', false, files);
+  // Include all gameplay and high-res modal illustrations for zero-latency remote play.
+  await collectPreloadFiles(resolvedClientDir, 'illustrations', true, files);
   await collectPreloadFiles(resolvedClientDir, 'graphic-packs', true, files);
 
   // Include root-level icon sprite & logo SVGs (exclude sw.js / workbox-*).

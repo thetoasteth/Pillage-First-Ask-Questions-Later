@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { Building } from '@pillage-first/types/models/building';
+import { resolveCachedAssetUrl } from 'app/utils/pocket-asset-preloader';
 
 const wallBuildingIds = new Set<Building['id']>([
   'ROMAN_WALL',
@@ -27,10 +28,11 @@ type BackdropWithWallProps = {
 
 export const ResourcesBackdrop = memo(
   ({ fullBleed = false, wallLevel }: BackdropWithWallProps) => {
-    const src =
+    const src = resolveCachedAssetUrl(
       wallLevel > 0
         ? '/illustrations/valley-backdrop.jpg'
-        : '/illustrations/valley-backdrop-unwalled.jpg';
+        : '/illustrations/valley-backdrop-unwalled.jpg',
+    );
 
     return (
       <img
@@ -48,10 +50,11 @@ export const ResourcesBackdrop = memo(
 
 export const VillageBackdrop = memo(
   ({ fullBleed = false, wallLevel }: BackdropWithWallProps) => {
-    const src =
+    const src = resolveCachedAssetUrl(
       wallLevel > 0
         ? '/illustrations/village-backdrop.jpg'
-        : '/illustrations/village-backdrop-unwalled.jpg';
+        : '/illustrations/village-backdrop-unwalled.jpg',
+    );
 
     return (
       <img

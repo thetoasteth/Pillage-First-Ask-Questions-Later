@@ -1348,7 +1348,7 @@ parentPort.on('message', (msg) => {
   }
 });
 
-test('GET /api/assets-manifest lists gameplay assets and excludes sourcemaps and high-res modal images', async () => {
+test('GET /api/assets-manifest lists gameplay and full-res illustrations while excluding sourcemaps', async () => {
   const { cleanup, clientDir, dataDir } = await createTempFixture();
   await mkdir(join(clientDir, 'illustrations', 'full'), { recursive: true });
   await mkdir(join(clientDir, 'graphic-packs', 'default'), { recursive: true });
@@ -1401,7 +1401,7 @@ test('GET /api/assets-manifest lists gameplay assets and excludes sourcemaps and
     assert.ok(paths.includes('/graphic-packs/default/tile.avif'));
     assert.ok(paths.includes('/react-icons-sprite-abc.svg'));
     assert.ok(!paths.includes('/assets/app.js.map'));
-    assert.ok(!paths.includes('/illustrations/full/building-main.png'));
+    assert.ok(paths.includes('/illustrations/full/building-main.png'));
     assert.ok(manifest.totalBytes > 0);
   } finally {
     await cleanup();
