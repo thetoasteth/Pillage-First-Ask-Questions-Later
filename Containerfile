@@ -51,7 +51,7 @@ COPY apps/remote-api/package.json ./apps/remote-api/
 COPY apps/remote-api/src ./apps/remote-api/src
 COPY --from=builder /src/apps/web/build/client ./apps/web/build/client
 COPY --from=builder /src/pocket/build/game-engine-worker.mjs ./pocket/build/game-engine-worker.mjs
-COPY pocket/config.ts pocket/discord.ts pocket/handler.ts pocket/server.ts pocket/static.ts pocket/worlds.ts ./pocket/
+COPY pocket/compression.ts pocket/config.ts pocket/handler.ts pocket/server.ts pocket/static.ts pocket/worlds.ts ./pocket/
 
 RUN rm -rf /app/apps/remote-api/src/__tests__ \
   && mkdir -p /data \

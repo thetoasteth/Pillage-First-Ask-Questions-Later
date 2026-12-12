@@ -2,6 +2,13 @@ import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
+import {
+  appendVaryAcceptEncoding,
+  createStaticCompressionCache,
+  isCompressibleContentType,
+  negotiateEncoding,
+  type StaticCompressor,
+} from './compression.ts';
 
 type RedirectRule = {
   force: boolean;
@@ -179,8 +186,19 @@ export type StaticHandler = (
   pathname: string,
 ) => Promise<Response>;
 
-export const createStaticHandler = (clientDir: string): StaticHandler => {
+export type StaticHandlerOptions = {
+  /** Serve Brotli/gzip-compressed text assets when the client accepts them. */
+  compression?: boolean;
+};
+
+export const createStaticHandler = (
+  clientDir: string,
+  { compression = true }: StaticHandlerOptions = {},
+): StaticHandler => {
   const resolvedClientDir = resolve(clientDir);
+  const compressStatic: StaticCompressor | undefined = compression
+    ? createStaticCompressionCache()
+    : undefined;
   const redirectsPath = join(resolvedClientDir, '_redirects');
   const headersPath = join(resolvedClientDir, '_headers');
 
@@ -243,6 +261,20 @@ export const createStaticHandler = (clientDir: string): StaticHandler => {
 
     if (!hasCacheControl && extension === '.html') {
       headers.set('Cache-Control', 'no-cache');
+    }
+
+    if (compressStatic && isCompressibleContentType(contentType)) {
+      appendVaryAcceptEncoding(headers);
+
+      const encoding = negotiateEncoding(request.headers.get('accept-encoding'));
+      if (encoding && request.method !== 'HEAD') {
+        const compressed = await compressStatic(absolutePath, info, encoding);
+        if (compressed && compressed.byteLength < info.size) {
+          headers.set('Content-Encoding', encoding);
+          headers.set('Content-Length', String(compressed.byteLength));
+          return new Response(new Uint8Array(compressed), { headers, status });
+        }
+      }
     }
 
     if (request.method === 'HEAD') {
