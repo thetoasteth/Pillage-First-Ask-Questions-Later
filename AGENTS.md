@@ -22,3 +22,14 @@ Also keep `POCKETS_README.md` updated whenever relevant changes are made
 (meaningful gameplay or UX improvements, new artwork/visual additions, runtime
 or configuration changes, or server persistence/reliability updates), while
 keeping upstream `README.md` content intact below the top Pockets callout banner.
+
+## Pockets UI & Upstream Guardrails
+
+- Keep the illustrated **Resources** and **Village** views label-free: show only
+  compact level badges (plus hover tooltips for building/resource names). Do not
+  render on-map building name pills or re-wire the upstream
+  `shouldShowBuildingNames` preference.
+- Avoid backend, database schema, or unfinished core-mechanics changes (such as
+  `packages/api`, `packages/game-engine`, SQLite migrations, or Hero Inventory)
+  unless explicitly requested, so this fork stays cleanly mergeable with
+  upstream.

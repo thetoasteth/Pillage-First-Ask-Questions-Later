@@ -44,3 +44,27 @@
 - Add Pockets Edition top banner and artwork preview to README.md while preserving upstream content below
 - Remove overstated level-badge click upgrade entry from UI improvements docs since upstream already supports it
 - Replace hand-painted artwork wording with illustrated descriptions across docs and comments
+- Anchor compact level badges to the bottom-right base with subtle rest opacity and add a Hide/Show level badges toggle on map views
+- Tighten building click hitboxes so slots above Main Building stay clickable and move wheat field 13 off the southwest valley road
+- Replace hover scaling on resource fields and village buildings with a subtle sunlit hover highlight
+- Rebalance all 21 village courtyard slot positions for full-village building spacing and zero hitbox overlap
+- Raise Main Building level badge beside its lower-right turret so buildings below never clip it
+- Keep visible map level badges at full opacity instead of dimming at rest
+- Load full-resolution transparent PNGs in enlarged building Overview modals and make the Hide/Show badges toggle more subtle
+- Nudge resource and building level badges slightly up and left so they hug each plot tighter
+- Add concise non-truncating browser notifications with building/resource icons and illustrated thumbnails on in-app toasts
+- Add hover tooltips to top resource bar storage countdown timers showing when Warehouse/Granary fills or empties
+- Redesign Hero Adventures status strip, readiness action bar, and container-fitting Past Adventures table
+- Unify rounded container-fitting Table and TabPanel styling across Auctions, Reports, Statistics, Overview, Training, and Player pages
+
+- Replace upstream Discord, social, and bug report UI links with Pockets Version branding and upstream attribution
+- Complete frontend UX/UI audit pass fixing Command Center/Oasis Finder/map/HUD bugs, adding desktop Hero HUD, keyboard shortcuts, quest overflow warnings, live send-troops & marketplace summaries, map navigation & troop badges, per-event notification preferences, destructive confirmations, and dark-mode/accessibility polish
+- Polish UI: friendly page titles everywhere, no-sideways Preferences popovers, aligned hero stat cards, readable resource timers, nowrap faction column, and "You" player faction label
+- Cap desktop village selector width, label village dropdown field layout as Fields, and hide unresearched units from Barracks/Stable/Workshop training tabs
+- Clarify quest chain step vs. current-step progress and compact unbuilt structures on Overview
+- Label building benefit metrics (with /h production units), merge duplicate resource ETA lines, and tidy unit card attribute formatting
+- Widen desktop pages at xl, format day-long timers as Xd HH:MM:SS, link population badge to Statistics, fix map coordinate input width, singular plurals, and tidy tile modal details
+- Switch dark mode from warm brown to a cool "Castle Stone" slate palette
+- Raise shared hover tooltips above dropdowns, popovers and dialogs
+- Compress text assets and API responses with Brotli/gzip for faster remote loads
+- Add hybrid local browser play with 2-minute background sync and checkout leases to Pocket

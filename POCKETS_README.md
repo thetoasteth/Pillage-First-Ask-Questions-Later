@@ -26,7 +26,9 @@ Install [Pockets](https://github.com/runpockets/pockets), then add this Pocket u
 
 - **Single non-root container:** `Containerfile` builds both the web frontend and Node game-engine server on `node:24-alpine`, serving on `0.0.0.0:8080` with a `GET /health` check.
 - **Persistent storage (`/data`):** Worlds, SQLite databases, uploads, and auto-generated secrets are persisted under `DATA_DIR` (defaults to `/data`), shared across browsers and devices instead of being tied to a single browser's OPFS storage.
-- **Declared `previewApis`:** `discord.com` (fetches the public member count for the community Discord invite badge).
+- **Brotli/gzip compression:** Text assets (JS, CSS, HTML, WASM, SVG, JSON) are compressed once and cached in memory; API JSON responses are stream-compressed. Images, world exports, and live event streams are sent as-is. Makes first loads much faster over slow or long-distance links (e.g. remote Tailscale access).
+- **Hybrid local play & background sync:** On high-latency HTTPS connections (e.g. remote Tailscale access), **Auto** play mode automatically checks out the world to your browser's OPFS SQLite engine so every click (switching Resources/Village, map, upgrades) runs locally with near-zero latency, while uploading gzipped snapshots back to your Pocket's `/data` volume every 2 minutes (and on tab hide / logout) with single-writer leases, rolling backups (last 5 snapshots), and conflict/take-over recovery. Configurable per browser (**Auto**, **This device**, or **Pocket server**) from `/game-worlds` or the in-game sync status pill.
+- **Zero outbound `previewApis`:** Completely self-contained with no external network requests required.
 - **Declared `runtimeVariables`** (all optional; secrets auto-generate and persist in `DATA_DIR` when unset):
   - `API_TOKEN` *(secret)* — Admin token (32+ chars) for managing bug reports and stats at `/bugs`.
   - `UPLOAD_URL_SECRET` *(secret)* — Signing secret (32+ chars) for chunked game-world upload URLs.
@@ -71,9 +73,11 @@ Resource fields use feathered watercolor-style biome artwork (`Woodcutter`, `Cla
 | <img src="./apps/web/public/illustrations/building-residence.png" width="125" alt="Residence" /> | <img src="./apps/web/public/illustrations/building-town-hall.png" width="125" alt="Town Hall" /> | <img src="./apps/web/public/illustrations/building-embassy.png" width="125" alt="Embassy" /> | <img src="./apps/web/public/illustrations/building-treasury.png" width="125" alt="Treasury" /> | <img src="./apps/web/public/illustrations/building-brewery.png" width="125" alt="Brewery" /> |
 
 ### HUD, Typography & Polish
-- **Refined theme & display typography:** Cleaner card borders, contrast-checked rarity/button/badge colors, and opaque popover-styled hover tooltips across light and dark modes.
-- **Uncluttered map views:** Only compact level badges appear over resource fields and courtyard buildings, with full stats on hover and an orbiting golden ring around actively upgrading slots.
-- **Building Overview artwork preview:** Resource and building illustrations appear on the right of the Overview card and open an enlarged detail modal on click.
+- **Refined theme & display typography:** Cleaner card borders, contrast-checked rarity/button/badge colors, opaque popover-styled hover tooltips across light and dark modes, and a cool "Castle Stone" slate dark theme that lets green actions and resource artwork stand out.
+- **Uncluttered map views:** Compact level badges tuck into the bottom-right base of each field and building, with an orbiting golden ring on active upgrades and a top-right **Hide / Show level badges** eye toggle for clean viewing.
+- **Building Overview artwork preview:** Resource and building illustrations appear on the right of the Overview card and open a full-resolution detail modal on click.
+- **Illustrated notifications:** Browser notifications use concise, non-truncating titles with matching building/resource artwork icons, and in-app toast popups show matching building/resource thumbnails.
+- **Pockets Version branding & upstream attribution:** Replaced upstream Discord, social, and in-game bug-report chrome with a clean **Pockets Version** badge and attribution links to the original open-source project.
 
 ---
 
@@ -84,9 +88,13 @@ All additions focus on planning visibility and interaction ergonomics without al
 - **Expandable Troop Training Queue HUD Card:** Top-right edge-docked panel (mirroring the Construction Queue) showing active and queued unit batches across Barracks, Great Barracks, Stable, Great Stable, Workshop, Residence/Command Center, and Hospital/Asclepeion with live countdowns.
 - **Projected Resource Readiness Warnings:** Projects village production (including negative wheat), storage caps, build durations, and Roman dual-queue lanes forward to warn before a scheduled building upgrade—or chained higher-level upgrades on the same field—would auto-cancel for lacking resources.
 - **Open in Simulator from Unoccupied Oases:** One-click **Actions → Open in simulator** link in oasis popups that pre-fills Nature animals into the Rally Point Simulator.
-- **Past Adventures Log:** Paginated adventure history table right on the **Hero → Adventures** tab showing outcome, loot with item tooltips, HP before → after, XP earned, and report links (`GET /me/hero/adventures/reports`).
+- **Unified Game Tables, Hero Adventures & Auctions Polish:** Upgraded the shared `Table`, `UnitTable`, and `TabPanel` components to a cohesive container-fitting rounded style across the entire game—eliminating horizontal table clipping on **Hero → Adventures**, **Hero → Auctions** (with inline Silver balance, responsive sell controls, and compact Trade History), **Reports**, **Statistics**, **Village Overview**, **Troop Training**, and **Player Profiles**—alongside a 3-tile Adventures status strip, inline Hero health indicator, and paginated adventure log (`GET /me/hero/adventures/reports`).
 - **Center Village Hover Summary:** Hover the miniature center village on the Resources view for population, slots, wall level, storage, and queue status.
 - **Main Building Anchored to Center Slot 38:** Keeps the oversized centerpiece castle anchored at slot `38` during construction and rearrangement.
+- **Resource Bar Storage Countdown Tooltips:** Hovering any top-bar resource progress bar/countdown explains whether the timer is counting down to a full or empty Warehouse/Granary, along with the exact projected time.
+- **Desktop Hero HUD, Multi-Village Controls & Global Keyboard Shortcuts:** Restored the Hero status indicator (HP/XP bars, status, level-up star) to the desktop top bar alongside Previous/Next village buttons, clickable Culture Points progress tooltips, a 1-click light/dark theme toggle, collapsible `TroopList`, collision-free `/map` HUD docking, and global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`[`/`]`/`?`).
+- **Map Navigation, Troop Movement Badges & Oasis Finder Upgrades:** Added a floating jump-to-coordinates & recenter bar, Arrow/WASD panning and `+`/`-` zoom with persisted zoom level, URL target highlights, blue borders for player-owned oases, active troop-movement map badges, direct **Simulate** links in Oasis Animal Finder, and client-side sorting across both Oasis Finders.
+- **Planning & Safety Ergonomics Across Buildings, Quests, Reports & Hero:** Added Warehouse/Granary overflow warnings before claiming resource quest rewards, live travel time/arrival/carry capacity previews when sending troops, live transfer summaries & **Split evenly** in Marketplace, time-to-afford countdowns on building costs, search & **Buildable now** filtering on building construction, live Hero attribute stat previews & 1-click resource production switching, top/keyboard report navigation with Unread-tab persistence, per-event Toast/Browser notification preferences, and confirmation dialogs on destructive actions (deleting worlds, reports, trade routes, farm lists, abandoning oases, and cancelling active builds).
 - **Getting Started Guide:** Added `/getting-started` under Resources navigation for new players.
 
 ---

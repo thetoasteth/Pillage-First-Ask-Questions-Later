@@ -47,14 +47,39 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/components/construction-queue.tsx`
   - `apps/web/app/(game)/(village-slug)/components/village-construction-table.tsx`
 
+### Resource Bar Storage Countdown Tooltips
+- **What changed:** Added hover tooltips to the progress bar and countdown timer on each top-bar resource counter.
+- **Why it helps:** Makes it immediately clear what each resource countdown represents (time until Warehouse/Granary fills or runs empty) along with the exact projected clock time.
+- **How it works:**
+  - Displays `Time until Warehouse/Granary is full (at/on …)` for positive production, `Time until Warehouse/Granary is empty (at/on …)` for negative production, and clear status text when already full, empty, or at `0/h` production.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/components/resource-counter.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/__tests__/resource-counter.test.ts`
+
 ### Getting Started Guide
 - **What changed:** Added an in-game **Getting Started** guide page under Resources navigation to help new players learn early-game progression.
 - **Key files:**
   - `apps/web/app/(public)/(getting-started)/`
 
+### Cleaner Notifications with Building & Resource Artwork
+- **What changed:** Simplified browser notification titles and bodies so they no longer clip or repeat details, attached matching building/resource illustrations as browser notification icons (with app-icon fallback and click-to-focus), and added matching illustrated thumbnails to in-app toast popups.
+- **Key files:**
+  - `apps/web/app/(game)/components/notifier.tsx`
+  - `apps/web/app/(game)/utils/building-illustration-src.ts`
+
 ---
 
 ## Resources & Village Views
+
+### Compact Corner-Anchored Level Badges & Clean-View Toggle
+- **What changed:** Moved field and building level badges from dead-center to a compact bottom-right base anchor and added a persistent **Hide / Show level badges** eye toggle in the top-right corner of the map frame.
+- **Why it helps:** Keeps building roofs, facades, and low-profile structures like the Cranny unobstructed while preserving one-click upgrading and letting you admire your village cleanly at any time (actively upgrading/queued badges always remain visible, and hovering any building reveals its badge).
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/components/border-indicator.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/occupied-building-field.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/building-upgrade-indicator.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/providers/village-map-context.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/page.tsx`
 
 ### Center Village Hover Summary Tooltip
 - **What changed:** Hovering the miniature center village on the Resources view now displays a summary tooltip with village name, coordinates, population, built slots, wall level, Warehouse/Granary capacity, and active construction queue count.
@@ -70,13 +95,109 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ---
 
-## Hero & Adventures
+## Hero, Auctions & Unified Tables
 
-### Past Adventures Log on the Hero Adventures Screen
-- **What changed:** Added a paginated **Past adventures** log table directly beneath active/available adventures on the Hero Adventures tab.
-- **Why it helps:** Lets you review recent adventure outcomes and loot right where you send the Hero out, without hunting through the main Reports tab.
-- **How it works:** Displays adventure number, outcome and loot (with hover item tooltips), Hero health before → after, XP earned, timestamp, and links to each full adventure report via `GET /me/hero/adventures/reports`.
+### Unified Container-Fitting Tables & Polished Hero / Auctions Screens
+- **What changed:** Upgraded the shared `Table`, `UnitTable`, `OverflowContainer`, `TabPanel`, and `FixedWidthLayout` card styling across the entire game to a single cohesive rounded-card visual language, and tightened column layouts across **Hero → Adventures**, **Hero → Auctions** (Buy, Sell, Pending sales, Trade history), **Reports**, **Statistics**, **Village Construction**, **Troop Training**, and **Player Profiles**.
+- **Why it helps:** Eliminates horizontal clipping and inconsistent spreadsheet borders across the fixed-width game cards (`max-w-xl`) on both desktop and narrow mobile screens, while making Hero Adventures and Auctions much faster to scan.
+- **How it works:**
+  - Switched the shared `Table` primitive from `table-fixed w-max` with heavy vertical column rules to `w-full table-auto` with rounded borders, unified muted small-caps-feel headers, subtle horizontal row dividers, and tabular numbers so every table in the app matches visually.
+  - Added a 3-card status strip (**Available**, **Next point**, **Est. duration**), inline Hero health bar, and contextual readiness/low-health departure bar on **Hero → Adventures**, paired with a compact **Past adventures** log table (`#`, `Outcome`, two-line `Health` delta + before → after, `XP` + total XP, and smart compact `Date` with full timestamp tooltips).
+  - Updated **Hero → Auctions** with an inline **Silver** balance pill on Buy/Sell, responsive sell-amount controls (removing the overflowing fixed-width slider container), compact Buy/Pending/History tables, and shared smart timestamps (`HH:MM` today / `Dec 12` earlier) across Adventures, Auction History, and Reports.
+  - Aligned and fixed dark-mode row highlights/text contrast across **Reports**, **Statistics** (Server Overview, Population Rankings, Village Rankings), **Village Construction**, **Troop Training**, and **Player Profiles**.
 - **Key files:**
+  - `apps/web/app/components/ui/table.tsx`
+  - `apps/web/app/components/ui/tabs.tsx`
+  - `apps/web/app/(game)/components/unit-table.tsx`
+  - `apps/web/app/(game)/(village-slug)/fixed-width-layout.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/building-layout.tsx`
+  - `apps/web/app/(game)/(village-slug)/utils/format-compact-timestamp.ts`
   - `apps/web/app/(game)/(village-slug)/(hero)/components/hero-adventures.tsx`
-  - `apps/web/app/(game)/(village-slug)/(hero)/components/hooks/use-hero-adventure-reports.ts`
-  - `packages/api/src/http/controllers/report-controllers.ts`
+  - `apps/web/app/(game)/(village-slug)/(hero)/components/hooks/use-adventures-actions-error-bag.tsx`
+  - `apps/web/app/(game)/(village-slug)/(hero)/components/auctions-buy-item.tsx`
+  - `apps/web/app/(game)/(village-slug)/(hero)/components/auctions-sell-item.tsx`
+  - `apps/web/app/(game)/(village-slug)/(hero)/components/auctions-trade-history.tsx`
+  - `apps/web/app/(game)/(village-slug)/(reports)/components/reports-table.tsx`
+  - `apps/web/app/(game)/(village-slug)/(statistics)/components/population-rankings.tsx`
+  - `apps/web/app/(game)/(village-slug)/(statistics)/components/village-rankings.tsx`
+  - `apps/web/app/(game)/(village-slug)/(statistics)/components/game-world-overview.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/village-construction-table.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/troop-training-table.tsx`
+  - `apps/web/app/(game)/(village-slug)/(players)/(...player-slug)/page.tsx`
+
+---
+
+## Navigation, Planning & Workflow Polish (Frontend UX Audit)
+
+### Desktop Hero HUD, Multi-Village Controls, Keyboard Shortcuts & Collision-Free HUD
+- **What changed:** Restored the Hero indicator (avatar, HP/XP bars, dead/away badge, level-up star, rich tooltip) to the desktop top bar, added `<` / `>` Previous/Next village switcher buttons (with population counts in the village dropdown), turned Culture Points into a clickable Overview link with expansion progress tooltips, added a 1-click light/dark theme toggle, wired global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`[`/`]`/`?`), made `TroopList` collapsible/accessible, and hid `TrainingQueue` on `/map` so map controls never collide.
+- **Why it helps:** Gives desktop players immediate visibility into Hero status and village expansion while making multi-village navigation instantaneous and eliminating overlapping floating HUD panels across desktop, tablet, and mobile viewports.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/layout.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/troop-list.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/training-queue.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/construction-queue.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/troop-movements.tsx`
+
+### World Map Navigation, Movement Badges & Oasis Finder Upgrades
+- **What changed:** Added a floating coordinate jump `(x|y)` & recenter bar, Arrow/WASD panning and `+`/`-` zoom (persisted in `localStorage`), URL coordinate sync & target tile highlighting, distinct blue borders for player-owned oases, translucent theme-aware coordinate rulers, active troop-movement map tile badges (`shouldShowTroopMovements`), direct **Simulate** actions in Oasis Animal Finder, and client-side sorting + village origin presets across both Oasis Finders.
+- **Why it helps:** Removes tedious manual map scrolling, makes your own oases and incoming/outgoing map targets immediately scannable, and lets players jump straight from Oasis Animal Finder into the Combat Simulator.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/(map)/page.tsx`
+  - `apps/web/app/(game)/(village-slug)/(map)/components/cell.tsx`
+  - `apps/web/app/(game)/(village-slug)/(map)/components/tile-modal.tsx`
+  - `apps/web/app/(game)/(village-slug)/(oasis-animal-finder)/page.tsx`
+  - `apps/web/app/(game)/(village-slug)/(oasis-bonus-finder)/page.tsx`
+
+### Live Send-Troops, Marketplace & Building Affordability Planning Aids
+- **What changed:** Added a live target/distance/travel-time/arrival/carry-capacity preview bar to Send Troops, live selected-resource/merchant/travel-time summary plus **Split evenly** & **Clear** buttons in Marketplace, time-to-afford countdowns on building costs and field tooltips, search + **Buildable now** filtering and thumbnails on Construction Tabs, illustrated Rearrange Buildings preview with lock badges, and Hero/village-defense prefill + stale-result notice in the Combat Simulator.
+- **Why it helps:** Eliminates clicking through confirmation modals just to check travel durations, merchant usage, or when a building becomes affordable.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/components/send-troops/components/troop-selection-form.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/hooks/use-resource-affordability-eta.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-card.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-construction-tabs.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/components/send-resources-form.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/rally-point/components/simulator/components/combat-simulator-load-troops-button.tsx`
+
+### Quest Overflow Warnings, Reports Triage, Hero Attributes & Per-Event Notifications
+- **What changed:** Added live Warehouse/Granary overflow warnings + confirmation before claiming resource quest rewards (plus Village/Global collectable badges and status filtering), top + keyboard (`←`/`→`/`Esc`) Report Detail navigation with Unread-tab position preservation and Select-All/Clear filter controls, live Hero attribute `+delta` previews + 1-click resource production selector + touch/keyboard-accessible `ItemTooltip`, client-side search/filters/jump-to-rank on Statistics & Player Profiles, a per-event Toast/Browser notification preferences matrix, and destructive confirmation dialogs across World Deletion, Reports, Trade Routes, Farm Lists, Abandon Oasis, and active build cancellation.
+- **Why it helps:** Prevents accidental resource waste and irreversible deletions while speeding up daily triage across Quests, Reports, Auctions, Hero, and Rankings.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/(quests)/components/quest-list.tsx`
+  - `apps/web/app/(game)/(village-slug)/(reports)/(...report-id)/page.tsx`
+  - `apps/web/app/(game)/(village-slug)/(reports)/hooks/use-adjacent-reports.ts`
+  - `apps/web/app/(game)/(village-slug)/(hero)/components/hero-attributes.tsx`
+  - `apps/web/app/(game)/(village-slug)/(hero)/components/item-tooltip.tsx`
+  - `apps/web/app/(game)/(village-slug)/(preferences)/components/notification-preferences.tsx`
+  - `apps/web/app/(public)/(game-worlds)/(index)/components/server-card.tsx`
+
+### Clearer Numbers, Wider Desktop Pages & Focused Training Tabs
+- **What changed:** Building benefits now show labelled metrics (Population, Culture points, Capacity, Production /h, Training/Construction time) without false up-arrows on unchanged values, plus one merged "Enough resources in … (at …)" line. Quest cards label the chain bar as "Step X of Y" separately from current-step progress. The village selector is capped in width and its 4-4-4-6 row is labelled **Fields** (same on map tile modals). Barracks/Stable/Workshop only list researched units, with an Academy hint. Desktop pages widen to 768px at ≥1280px so Statistics and the Combat Simulator fit. Long timers read `Xd HH:MM:SS`. The population badge links to Statistics. Unbuilt structures on Overview collapse into a compact list.
+- **Why it helps:** Removes misleading or ambiguous numbers (field layout mistaken for stock, two conflicting quest fractions, unlabelled stat pairs) and stops tables and simulators clipping on desktop.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-card.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/unit-production-buildings/unit-training.tsx`
+  - `apps/web/app/(game)/(village-slug)/(quests)/components/quest-list.tsx`
+  - `apps/web/app/(game)/(village-slug)/layout.tsx`
+  - `apps/web/app/(game)/(village-slug)/fixed-width-layout.tsx`
+  - `apps/web/app/utils/time.ts`
+
+### Hybrid Local Play & Background Pocket Sync (Check-Out / Check-In)
+- **What changed:** Added a hybrid play mode that runs the game engine locally in the browser's OPFS SQLite Web Worker on high-latency HTTPS connections while keeping the Pocket server (`/data`) as the authoritative store with single-writer leases, Brotli/gzip snapshot transfers, rolling backups, and 2-minute background sync.
+- **Why it helps:** Eliminates multi-hundred-millisecond remote round trips on every click (e.g. switching between Resources and Village over Tailscale from another country) while keeping worlds synced and recoverable across devices.
+- **How it works:**
+  - **Auto mode** (default) measures Pocket `/health` RTT and automatically checks out the world locally when latency is ≥ 80 ms on a secure HTTPS origin (with manual **Auto / This device / Pocket server** toggles on `/game-worlds` and in the in-game sync status pill).
+  - Downloads a Brotli-compressed snapshot once (skipping the download if the browser's OPFS copy already matches the server version), runs every query and action locally in <5 ms, and uploads gzipped snapshots every 2 minutes, when hiding the tab, and on logout.
+  - Prevents silent overwrites with single-writer leases, active-device badges on world cards, take-over & unsynced-local conflict screens, one-click `.sqlite3` local backup downloads, and 5 rolling server backups per world.
+- **Key files:**
+  - `pocket/worlds.ts`
+  - `pocket/handler.ts`
+  - `apps/web/app/utils/server-worlds-api.ts`
+  - `apps/web/app/utils/pocket-sync.ts`
+  - `apps/web/app/(game)/workers/stage-world-snapshot-worker.ts`
+  - `apps/web/app/(game)/providers/utils/api-worker-manager.ts`
+  - `apps/web/app/(game)/(village-slug)/components/pocket-sync-indicator.tsx`
+  - `apps/web/app/(game)/error-boundary.tsx`
+  - `apps/web/app/(public)/(game-worlds)/(index)/page.tsx`
+  - `apps/web/app/(public)/(game-worlds)/(index)/components/server-card.tsx`
