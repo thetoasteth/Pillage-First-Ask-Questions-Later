@@ -11,7 +11,8 @@ export const Tooltip = (props: ReactTooltipProps) => {
     <ReactTooltip
       opacity={opacity}
       className={clsx(
-        'z-50! rounded-lg! border! border-border! bg-popover! px-2.5! py-1.5! text-popover-foreground! shadow-lg!',
+        // Above dropdowns, popovers and dialogs (z-50) so tooltips inside them stay visible.
+        'z-100! rounded-lg! border! border-border! bg-popover! px-2.5! py-1.5! text-popover-foreground! shadow-lg!',
         className,
       )}
       classNameArrow={clsx(

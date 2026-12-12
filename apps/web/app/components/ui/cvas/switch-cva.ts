@@ -6,7 +6,7 @@ export const switchVariants = cva(
     variants: {
       variant: {
         default: [
-          'data-checked:bg-green-500 data-unchecked:bg-input dark:data-unchecked:bg-input/80',
+          'data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80',
           'dark:data-unchecked:[&>[data-slot=switch-thumb]]:bg-foreground dark:data-checked:[&>[data-slot=switch-thumb]]:bg-primary-foreground',
         ],
         neutral:

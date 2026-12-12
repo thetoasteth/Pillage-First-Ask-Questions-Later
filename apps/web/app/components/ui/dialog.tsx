@@ -1,6 +1,7 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { clsx } from 'clsx';
 import type { ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
 import { LuX } from 'react-icons/lu';
 
 export const Dialog = (props: ComponentProps<typeof DialogPrimitive.Root>) => (
@@ -28,11 +29,19 @@ export const DialogPortal = ({
 };
 
 export const DialogClose = ({
+  className,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Close>) => {
+  const { t } = useTranslation();
+
   return (
     <DialogPrimitive.Close
+      aria-label={t('Close')}
       data-slot="dialog-close"
+      className={clsx(
+        'inline-flex size-8 items-center justify-center rounded-md opacity-70 transition-[opacity,background-color] hover:bg-accent hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none',
+        className,
+      )}
       {...props}
     >
       <LuX className="size-4" />
@@ -48,7 +57,7 @@ export const DialogOverlay = ({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={clsx(
-        'data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 fixed inset-0 z-50 bg-black/50',
+        'fixed inset-0 z-50 bg-black/50 transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0',
         className,
       )}
       {...props}
@@ -66,13 +75,15 @@ export const DialogContent = ({
   closeDisabled = false,
   ...props
 }: DialogContentProps) => {
+  const { t } = useTranslation();
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={clsx(
-          'bg-background data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xs border p-4 shadow-lg sm:max-w-lg',
+          'bg-background fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-4 shadow-lg transition-[opacity,transform] duration-150 data-starting-style:opacity-0 data-starting-style:scale-95 data-ending-style:opacity-0 data-ending-style:scale-95 sm:max-w-lg',
           className,
         )}
         {...props}
@@ -80,9 +91,10 @@ export const DialogContent = ({
         {children}
         <DialogPrimitive.Close
           disabled={closeDisabled}
-          className="ring-offset-background focus:ring-ring data-open:bg-accent data-open:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+          aria-label={t('Close')}
+          className="ring-offset-background focus-visible:ring-ring absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-70 transition-[opacity,background-color] hover:bg-accent hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
         >
-          <span className="sr-only">Close</span>
+          <span className="sr-only">{t('Close')}</span>
           <LuX className="size-4" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Popup>

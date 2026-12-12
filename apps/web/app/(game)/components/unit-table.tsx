@@ -55,11 +55,13 @@ export const UnitTable = ({
 
   return (
     <UnitTableContext.Provider value={value}>
-      <OverflowContainer>
-        <table className="w-full border-collapse border overflow-hidden dark:border-border text-left">
-          {children}
-        </table>
-      </OverflowContainer>
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <OverflowContainer>
+          <table className="w-full border-collapse text-left text-sm">
+            {children}
+          </table>
+        </OverflowContainer>
+      </div>
     </UnitTableContext.Provider>
   );
 };
@@ -288,7 +290,7 @@ export const UnitTableHiddenRow = ({
             key={unitId}
             className="h-7 text-center border-r last:border-r-0 dark:border-border"
           >
-            <Text className="text-sm text-gray-700">?</Text>
+            <Text className="text-sm text-muted-foreground">?</Text>
           </td>
         ))}
       </tr>
@@ -333,8 +335,8 @@ export const UnitTableLoot = ({
                 className="size-4"
                 type="unitCarryCapacity"
               />
-              <span className="text-sm font-medium whitespace-nowrap">
-                ({totalLoot} / {totalCarryCapacity})
+              <span className="text-sm font-medium whitespace-nowrap tabular-nums">
+                ({formatNumber(totalLoot)} / {formatNumber(totalCarryCapacity)})
               </span>
             </div>
           </div>
@@ -410,7 +412,9 @@ export const UnitTableWheatConsumption = ({
           className="p-2"
         >
           <div className="flex justify-end items-center gap-2">
-            <span className="text-sm font-medium">{totalWheatConsumption}</span>
+            <span className="text-sm font-medium tabular-nums">
+              {formatNumber(totalWheatConsumption)}
+            </span>
             <Icon
               className="size-4"
               type="unitWheatConsumption"

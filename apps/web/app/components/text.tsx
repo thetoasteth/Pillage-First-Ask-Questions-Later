@@ -4,14 +4,14 @@ import { createElement, type HTMLAttributes, type ReactNode } from 'react';
 type TextElement = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'span';
 
 const elementStyles: Record<TextElement, string> = {
-  h1: 'font-display text-2xl lg:text-3xl font-semibold tracking-tight text-foreground',
-  h2: 'font-display text-xl font-semibold tracking-tight text-foreground',
-  h3: 'font-semibold tracking-tight text-foreground text-lg',
-  h4: 'font-medium text-foreground',
-  h5: 'font-medium text-foreground',
-  h6: 'font-medium text-foreground',
-  p: 'text-foreground leading-6',
-  span: 'text-foreground leading-6',
+  h1: 'font-display text-2xl lg:text-3xl font-semibold tracking-tight',
+  h2: 'font-display text-xl font-semibold tracking-tight',
+  h3: 'font-semibold tracking-tight text-lg',
+  h4: 'font-medium',
+  h5: 'font-medium',
+  h6: 'font-medium',
+  p: 'leading-6',
+  span: 'leading-6',
 };
 
 type TextVariant = 'body' | 'orange' | 'green' | 'muted' | 'link';

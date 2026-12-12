@@ -22,24 +22,40 @@ export const PopoverTrigger = (
   />
 );
 
+/**
+ * Keeps tall popovers above/below their trigger (scrolling within the
+ * available height) instead of flipping sideways when space is tight.
+ */
+export const VERTICAL_ONLY_COLLISION_AVOIDANCE = {
+  side: 'flip',
+  align: 'shift',
+  fallbackAxisSide: 'none',
+} as const;
+
 export const PopoverContent = ({
   className,
   align = 'center',
   disableAnchorTracking,
   sideOffset = 4,
   side,
+  collisionAvoidance,
   ...props
 }: ComponentProps<typeof PopoverPrimitive.Popup> &
   Pick<
     ComponentProps<typeof PopoverPrimitive.Positioner>,
-    'align' | 'disableAnchorTracking' | 'side' | 'sideOffset'
+    | 'align'
+    | 'collisionAvoidance'
+    | 'disableAnchorTracking'
+    | 'side'
+    | 'sideOffset'
   >) => {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
         align={align}
         side={side}
-        collisionPadding={0}
+        collisionPadding={8}
+        collisionAvoidance={collisionAvoidance}
         disableAnchorTracking={disableAnchorTracking}
         sideOffset={sideOffset}
         className="z-50"
@@ -47,7 +63,7 @@ export const PopoverContent = ({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={clsx(
-            'bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 origin-(--transform-origin) rounded-md border p-1 shadow-md outline-hidden',
+            'bg-popover text-popover-foreground z-50 origin-(--transform-origin) rounded-md border p-1 shadow-md outline-hidden transition-[opacity,transform] duration-150 data-starting-style:opacity-0 data-starting-style:scale-95 data-ending-style:opacity-0 data-ending-style:scale-95',
             className,
           )}
           {...props}

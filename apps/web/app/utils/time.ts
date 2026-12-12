@@ -60,13 +60,23 @@ export const formatDuration = (
 export const formatTime = (milliseconds: number): string => {
   let time = '';
 
-  const hours = Math.floor(milliseconds / 1000 / 60 / 60).toString();
+  const totalHours = Math.floor(milliseconds / 1000 / 60 / 60);
   const minutes = Math.floor((milliseconds / 1000 / 60) % 60)
     .toString()
     .padStart(2, '0');
   const seconds = Math.floor((milliseconds / 1000) % 60)
     .toString()
     .padStart(2, '0');
+
+  // Long durations (e.g. 1261:40:40) are hard to read, so show whole days.
+  if (totalHours >= 24) {
+    const days = Math.floor(totalHours / 24);
+    const hours = (totalHours % 24).toString().padStart(2, '0');
+
+    return `${days}d ${hours}:${minutes}:${seconds}`;
+  }
+
+  const hours = totalHours.toString();
 
   if (hours !== '00') {
     time += `${hours}:`;

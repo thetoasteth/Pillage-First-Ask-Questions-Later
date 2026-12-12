@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FaCircleInfo, FaXmark } from 'react-icons/fa6';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
@@ -24,6 +25,8 @@ export const InformationPopover = ({
   className,
   contentClassName,
 }: InformationPopoverProps) => {
+  const { t } = useTranslation();
+
   return (
     <Popover>
       <PopoverTrigger
@@ -34,6 +37,7 @@ export const InformationPopover = ({
               'absolute top-0 right-0 transition-colors!',
               className,
             )}
+            size="icon"
             title={ariaLabel}
             variant="outline"
           >
@@ -57,7 +61,7 @@ export const InformationPopover = ({
           <PopoverClose
             render={
               <Button
-                aria-label="Close information popover"
+                aria-label={t('Close')}
                 className="-mt-1 -mr-1"
                 size="icon"
                 variant="ghost"

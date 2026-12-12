@@ -341,7 +341,7 @@ export const TabPanel = ({
     <TabsPrimitive.Panel
       value={value}
       className={clsx(
-        'mt-2 flex-1 border border-border p-2 outline-none data-ending-style:hidden data-hidden:hidden',
+        'mt-2 flex-1 rounded-lg border border-border p-2.5 outline-none data-ending-style:hidden data-hidden:hidden',
         className,
       )}
       {...props}

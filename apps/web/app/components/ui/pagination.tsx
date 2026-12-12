@@ -146,9 +146,8 @@ export const Pagination = (props: PaginationProps) => {
         <PaginationItem>
           <PaginationPrevious
             aria-label={t('Previous')}
-            {...(isPaginationPreviousEnabled && {
-              onClick: () => setPage((p) => Math.max(1, p - 1)),
-            })}
+            disabled={!isPaginationPreviousEnabled}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
           />
         </PaginationItem>
 
@@ -173,9 +172,8 @@ export const Pagination = (props: PaginationProps) => {
         <PaginationItem>
           <PaginationNext
             aria-label={t('Next')}
-            {...(isPaginationNextEnabled && {
-              onClick: () => setPage((p) => Math.min(pageCount, p + 1)),
-            })}
+            disabled={!isPaginationNextEnabled}
+            onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
           />
         </PaginationItem>
       </PaginationContent>

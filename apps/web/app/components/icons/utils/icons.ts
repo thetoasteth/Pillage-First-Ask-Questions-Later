@@ -23,5 +23,9 @@ export const getOasisBonusLabel = (bonusType: OasisBonusType): string => {
     return '50%';
   }
 
+  if (bonusType === 2) {
+    return '25% / 25%';
+  }
+
   return '25%';
 };
