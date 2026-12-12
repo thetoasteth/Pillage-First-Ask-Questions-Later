@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { FaLock } from 'react-icons/fa6';
 import { ImHammer } from 'react-icons/im';
 import { IoIosArrowRoundForward } from 'react-icons/io';
-import { LuConstruction } from 'react-icons/lu';
+import { LuCircleAlert, LuConstruction } from 'react-icons/lu';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { useCancelConstruction } from 'app/(game)/(village-slug)/hooks/use-cancel-construction';
+import { useScheduledBuildingUpgradeReadiness } from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrade-readiness';
 import { useScheduledBuildingUpgrades } from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrades';
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import {
@@ -53,6 +54,8 @@ export const VillageConstructionTable = () => {
 
   const { mutate: cancelConstruction } = useCancelConstruction();
   const { cancelScheduledBuildingUpgrade } = useScheduledBuildingUpgrades();
+  const { readinessById, getReadinessTooltip } =
+    useScheduledBuildingUpgradeReadiness();
 
   return (
     <div className="w-full overflow-x-auto">
@@ -70,6 +73,10 @@ export const VillageConstructionTable = () => {
             if (slot.type === 'building') {
               const isScheduled =
                 slot.event.type === 'scheduledBuildingUpgrade';
+              const readiness = isScheduled
+                ? readinessById.get(slot.event.id)
+                : undefined;
+              const readinessTooltip = getReadinessTooltip(readiness);
 
               return (
                 <TableRow key={getBuildingUpgradeQueueEntryKey(slot.event)}>
@@ -89,6 +96,30 @@ export const VillageConstructionTable = () => {
                       <Countdown
                         endsAt={slot.event.startsAt + slot.event.duration}
                       />
+                    ) : readiness?.status === 'missing-resources' ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 text-destructive"
+                        data-tooltip-content={readinessTooltip}
+                        data-tooltip-id="general-tooltip"
+                      >
+                        <LuCircleAlert
+                          aria-hidden="true"
+                          className="size-4 shrink-0"
+                        />
+                        <span>{t('Insufficient resources at start')}</span>
+                      </span>
+                    ) : readiness?.status === 'cancelled-by-earlier-upgrade' ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 text-warning"
+                        data-tooltip-content={readinessTooltip}
+                        data-tooltip-id="general-tooltip"
+                      >
+                        <LuCircleAlert
+                          aria-hidden="true"
+                          className="size-4 shrink-0"
+                        />
+                        <span>{t('Blocked by earlier upgrade')}</span>
+                      </span>
                     ) : (
                       t('In queue')
                     )}

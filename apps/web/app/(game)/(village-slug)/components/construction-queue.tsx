@@ -8,6 +8,7 @@ import { IoIosArrowRoundForward } from 'react-icons/io';
 import {
   LuChevronDown,
   LuChevronUp,
+  LuCircleAlert,
   LuClock,
   LuConstruction,
   LuGripVertical,
@@ -17,6 +18,7 @@ import {
   calculateBuildingCostForLevel,
   calculateBuildingDurationForLevel,
 } from '@pillage-first/game-assets/utils/buildings';
+import type { Resources as ResourceTotals } from '@pillage-first/types/models/resource';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
@@ -27,6 +29,10 @@ import {
   useConstructionQueueDrag,
 } from 'app/(game)/(village-slug)/hooks/use-construction-queue-drag';
 import { useGameLayoutState } from 'app/(game)/(village-slug)/hooks/use-game-layout-state';
+import {
+  type ScheduledBuildingUpgradeReadiness,
+  useScheduledBuildingUpgradeReadiness,
+} from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrade-readiness';
 import {
   type ScheduledBuildingUpgrade,
   useScheduledBuildingUpgrades,
@@ -40,7 +46,7 @@ import { Icon } from 'app/components/icon';
 import { formatTime } from 'app/utils/time';
 
 const iconClassName =
-  'text-2xl lg:text-3xl bg-background text-muted-foreground px-2 py-2.5 box-content border border-border rounded-xs transition-colors';
+  'text-2xl lg:text-3xl bg-card text-muted-foreground px-2 py-2.5 box-content border border-border rounded-sm transition-colors';
 
 type DropTargetStatus = 'valid' | 'invalid';
 
@@ -68,16 +74,19 @@ const getTotalBuildingUpgradeCost = (
 
 type ConstructionQueueCostProps = {
   resources: number[];
+  availableResources?: ResourceTotals;
   label?: string;
 };
 
 const ConstructionQueueCost = ({
+  availableResources,
   label,
   resources,
 }: ConstructionQueueCostProps) => (
   <span className="flex max-w-full flex-wrap items-center gap-1 text-xs text-foreground [&>span]:whitespace-nowrap">
     {label && <span className="text-muted-foreground">{label}:</span>}
     <Resources
+      availableResources={availableResources}
       iconClassName="size-4"
       resources={resources}
     />
@@ -89,6 +98,8 @@ type ConstructionQueueBuildingProps = {
   isDragging?: boolean;
   dragHandlers?: ConstructionQueueDragHandlers;
   dropTargetStatus?: DropTargetStatus;
+  readiness?: ScheduledBuildingUpgradeReadiness;
+  readinessTooltip?: string;
   onCancel: (buildingEvent: BuildingUpgradeQueueEntry) => void;
 };
 
@@ -97,6 +108,8 @@ const ConstructionQueueBuilding = ({
   isDragging = false,
   dragHandlers,
   dropTargetStatus,
+  readiness,
+  readinessTooltip,
   onCancel,
 }: ConstructionQueueBuildingProps) => {
   const { t } = useTranslation();
@@ -106,11 +119,20 @@ const ConstructionQueueBuilding = ({
   const scheduledEventCost = isScheduledEvent
     ? getBuildingUpgradeCost(buildingEvent)
     : null;
+  const isMissingResources = readiness?.status === 'missing-resources';
+  const isCancelledByEarlierUpgrade =
+    readiness?.status === 'cancelled-by-earlier-upgrade';
+  const isAtRisk = isMissingResources || isCancelledByEarlierUpgrade;
 
   return (
     <div
       className={clsx(
-        'relative flex items-center gap-2 overflow-hidden rounded-tr rounded-br border-r border-t border-b border-border bg-background px-2 py-1 shadow-xs transition-[background-color,border-color,color,opacity] non-selectable',
+        'relative flex items-center gap-2 overflow-hidden rounded-r-md border border-l-0 bg-card/95 backdrop-blur-sm px-2.5 py-1.5 shadow-sm transition-[background-color,border-color,color,opacity] non-selectable',
+        isMissingResources
+          ? 'border-destructive/50'
+          : isCancelledByEarlierUpgrade
+            ? 'border-warning/50'
+            : 'border-border',
         isDragging && 'opacity-60',
         dropTargetStatus === 'valid' &&
           "before:pointer-events-none before:absolute before:inset-0 before:bg-emerald-400/20 before:content-['']",
@@ -142,12 +164,23 @@ const ConstructionQueueBuilding = ({
       <div className="flex min-w-0 flex-1 flex-col border-x border-border px-2 transition-colors">
         <div className="flex items-center gap-2">
           <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap">
-            {isScheduledEvent && (
-              <LuClock
-                aria-label={t('Scheduled construction')}
-                className="shrink-0 text-sm text-muted-foreground"
-              />
-            )}
+            {isScheduledEvent &&
+              (isAtRisk ? (
+                <LuCircleAlert
+                  aria-label={readinessTooltip}
+                  className={clsx(
+                    'shrink-0 text-sm',
+                    isMissingResources ? 'text-destructive' : 'text-warning',
+                  )}
+                  data-tooltip-content={readinessTooltip}
+                  data-tooltip-id="general-tooltip"
+                />
+              ) : (
+                <LuClock
+                  aria-label={t('Scheduled construction')}
+                  className="shrink-0 text-sm text-muted-foreground"
+                />
+              ))}
             <b className="truncate">
               {t(`BUILDINGS.${buildingEvent.buildingId}.NAME`)}
             </b>
@@ -182,7 +215,14 @@ const ConstructionQueueBuilding = ({
           </span>
         )}
         {scheduledEventCost && (
-          <ConstructionQueueCost resources={scheduledEventCost} />
+          <ConstructionQueueCost
+            availableResources={
+              isMissingResources
+                ? readiness?.projectedResourcesAtStart
+                : undefined
+            }
+            resources={scheduledEventCost}
+          />
         )}
       </div>
 
@@ -204,6 +244,8 @@ type CompactConstructionQueueBuildingProps = {
   onClick: () => void;
   dragHandlers: ConstructionQueueDragHandlers;
   dropTargetStatus?: DropTargetStatus;
+  readiness?: ScheduledBuildingUpgradeReadiness;
+  readinessTooltip?: string;
 };
 
 const CompactConstructionQueueBuilding = ({
@@ -213,17 +255,29 @@ const CompactConstructionQueueBuilding = ({
   onClick,
   dragHandlers,
   dropTargetStatus,
+  readiness,
+  readinessTooltip,
 }: CompactConstructionQueueBuildingProps) => {
   const { t } = useTranslation();
   const isScheduledEvent = buildingEvent.type === 'scheduledBuildingUpgrade';
+  const isMissingResources = readiness?.status === 'missing-resources';
+  const isCancelledByEarlierUpgrade =
+    readiness?.status === 'cancelled-by-earlier-upgrade';
+  const isAtRisk = isMissingResources || isCancelledByEarlierUpgrade;
 
   return (
     <button
       aria-label={t(`BUILDINGS.${buildingEvent.buildingId}.NAME`)}
       aria-pressed={isSelected}
       className={clsx(
-        'relative flex flex-col overflow-hidden rounded-xs border bg-background transition-[background-color,border-color,color,opacity] non-selectable',
-        isSelected ? 'border-foreground' : 'border-border',
+        'relative flex flex-col overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color,opacity] non-selectable',
+        isSelected
+          ? 'border-foreground'
+          : isMissingResources
+            ? 'border-destructive/60'
+            : isCancelledByEarlierUpgrade
+              ? 'border-warning/60'
+              : 'border-border',
         isDragging && 'opacity-60',
         dropTargetStatus === 'valid' &&
           "before:pointer-events-none before:absolute before:inset-0 before:bg-emerald-400/20 before:content-['']",
@@ -233,6 +287,8 @@ const CompactConstructionQueueBuilding = ({
           ? 'touch-none cursor-grab active:cursor-grabbing'
           : 'cursor-pointer',
       )}
+      data-tooltip-content={isAtRisk ? readinessTooltip : undefined}
+      data-tooltip-id={isAtRisk ? 'general-tooltip' : undefined}
       onClick={onClick}
       onPointerCancel={isScheduledEvent ? dragHandlers.onDragEnd : undefined}
       onPointerDown={
@@ -247,6 +303,15 @@ const CompactConstructionQueueBuilding = ({
       {isScheduledEvent ? (
         <>
           <LuConstruction className="box-content px-2.5 py-2.5 text-2xl text-muted-foreground" />
+          {isAtRisk && (
+            <LuCircleAlert
+              aria-hidden="true"
+              className={clsx(
+                'absolute top-0.5 right-0.5 size-3.5',
+                isMissingResources ? 'text-destructive' : 'text-warning',
+              )}
+            />
+          )}
           <LuGripVertical className="absolute bottom-0 right-0 text-xs text-muted-foreground" />
         </>
       ) : (
@@ -270,6 +335,8 @@ type ConstructionQueueEventSlotProps = {
   selectedEventKey: string | null;
   dragHandlers: ConstructionQueueDragHandlers;
   validDropTargetIds: Set<number>;
+  readiness?: ScheduledBuildingUpgradeReadiness;
+  readinessTooltip?: string;
   onCancel: (buildingEvent: BuildingUpgradeQueueEntry) => void;
   onSelect: (event: BuildingUpgradeQueueEntry) => void;
 };
@@ -282,6 +349,8 @@ const ConstructionQueueEventSlot = ({
   selectedEventKey,
   dragHandlers,
   validDropTargetIds,
+  readiness,
+  readinessTooltip,
   onCancel,
   onSelect,
 }: ConstructionQueueEventSlotProps) => {
@@ -304,6 +373,8 @@ const ConstructionQueueEventSlot = ({
           dragHandlers={dragHandlers}
           isDragging={isDragging}
           onCancel={onCancel}
+          readiness={readiness}
+          readinessTooltip={readinessTooltip}
         />
       ) : (
         <CompactConstructionQueueBuilding
@@ -313,6 +384,8 @@ const ConstructionQueueEventSlot = ({
           isDragging={isDragging}
           isSelected={eventKey === selectedEventKey}
           onClick={() => onSelect(event)}
+          readiness={readiness}
+          readinessTooltip={readinessTooltip}
         />
       )}
     </li>
@@ -364,6 +437,17 @@ const ConstructionQueueContent = ({
     scheduledEvents,
     reorderScheduledBuildingUpgrades,
   );
+
+  const { readinessById, atRiskCount, getReadinessTooltip } =
+    useScheduledBuildingUpgradeReadiness(orderedScheduledEvents);
+
+  const atRiskTooltip =
+    atRiskCount > 0
+      ? t(
+          '{{count}} scheduled upgrade will not have enough resources in time',
+          { count: atRiskCount },
+        )
+      : undefined;
 
   const totalScheduledConstructionCost = useMemo(
     () => getTotalBuildingUpgradeCost(orderedScheduledEvents),
@@ -431,7 +515,7 @@ const ConstructionQueueContent = ({
   const visibleSlots = slots.slice(0, 1);
 
   const totalCost = orderedScheduledEvents.length > 0 && (
-    <div className="min-w-0 self-stretch rounded-tr rounded-br border-r border-t border-b border-border bg-background px-2 py-1 ml-1 shadow-xs transition-[background-color,border-color,color]">
+    <div className="min-w-0 self-stretch rounded-r-md border border-l-0 border-border bg-card/95 backdrop-blur-sm px-2.5 py-1.5 ml-1 shadow-sm transition-[background-color,border-color,color]">
       <ConstructionQueueCost
         label={t('Scheduled cost')}
         resources={totalScheduledConstructionCost}
@@ -439,8 +523,21 @@ const ConstructionQueueContent = ({
     </div>
   );
 
-  const renderSlot = (slot: (typeof slots)[number], showDetails: boolean) =>
-    slot.type === 'building' ? (
+  const renderSlot = (slot: (typeof slots)[number], showDetails: boolean) => {
+    if (slot.type !== 'building') {
+      return (
+        <li key={slot.id}>
+          <ImHammer className={iconClassName} />
+        </li>
+      );
+    }
+
+    const readiness =
+      slot.event.type === 'scheduledBuildingUpgrade'
+        ? readinessById.get(slot.event.id)
+        : undefined;
+
+    return (
       <ConstructionQueueEventSlot
         dragHandlers={dragHandlers}
         dropSourceId={dropSourceId}
@@ -452,15 +549,19 @@ const ConstructionQueueContent = ({
           const key = getBuildingUpgradeQueueEntryKey(event);
           setSelectedEventKey((current) => (current === key ? null : key));
         }}
+        readiness={readiness}
+        readinessTooltip={getReadinessTooltip(readiness)}
         selectedEventKey={selectedEventKey}
         showDetails={showDetails}
         validDropTargetIds={validDropTargetIds}
       />
-    ) : (
-      <li key={slot.id}>
-        <ImHammer className={iconClassName} />
-      </li>
     );
+  };
+
+  const selectedEventReadiness =
+    selectedEvent?.type === 'scheduledBuildingUpgrade'
+      ? readinessById.get(selectedEvent.id)
+      : undefined;
 
   return (
     <aside
@@ -472,17 +573,19 @@ const ConstructionQueueContent = ({
           buildingEvent={selectedEvent}
           isDragging={false}
           onCancel={cancelBuildingUpgradeQueueEntry}
+          readiness={selectedEventReadiness}
+          readinessTooltip={getReadinessTooltip(selectedEventReadiness)}
         />
       )}
       {isExtended && (
         <>
           {totalCost}
-          <ul className="flex max-w-full flex-col items-stretch gap-1 overflow-visible rounded-xs rounded-l-none border-border bg-background/80 p-1 shadow-xs transition-[background-color,border-color,color]">
+          <ul className="flex max-w-full flex-col items-stretch gap-1 overflow-visible rounded-r-md border border-l-0 border-border bg-card/90 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
             {slots.map((slot) => renderSlot(slot, true))}
           </ul>
         </>
       )}
-      <ul className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xs rounded-l-none border-border bg-background/80 p-1 shadow-xs transition-[background-color,border-color,color]">
+      <ul className="flex max-w-full items-center gap-1 overflow-x-auto rounded-r-md border border-l-0 border-border bg-card/90 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
         {visibleSlots.map((slot) => renderSlot(slot, false))}
 
         <li className="shrink-0">
@@ -493,7 +596,12 @@ const ConstructionQueueContent = ({
                 ? t('Close construction queue')
                 : t('Expand construction queue')
             }
-            className="inline-flex flex-col items-center gap-0.5 rounded-xs border border-border bg-muted px-0.5 py-1 text-muted-foreground transition-colors"
+            className={clsx(
+              'inline-flex flex-col items-center gap-0.5 rounded-xs border bg-muted px-0.5 py-1 text-muted-foreground transition-colors',
+              atRiskCount > 0 ? 'border-destructive/60' : 'border-border',
+            )}
+            data-tooltip-content={atRiskTooltip}
+            data-tooltip-id={atRiskTooltip ? 'general-tooltip' : undefined}
             onClick={onToggle}
             type="button"
           >
@@ -502,7 +610,18 @@ const ConstructionQueueContent = ({
             ) : (
               <LuChevronUp className="text-2xl" />
             )}
-            <span className="min-w-7 text-center text-xs font-semibold tabular-nums leading-none">
+            <span
+              className={clsx(
+                'inline-flex min-w-7 items-center justify-center gap-0.5 text-center text-xs font-semibold tabular-nums leading-none',
+                atRiskCount > 0 && 'text-destructive',
+              )}
+            >
+              {atRiskCount > 0 && (
+                <LuCircleAlert
+                  aria-hidden="true"
+                  className="size-3 shrink-0"
+                />
+              )}
               {orderedEvents.length}/{totalSlotsCount}
             </span>
           </button>
