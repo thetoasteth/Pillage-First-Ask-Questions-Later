@@ -7,9 +7,7 @@ type CountdownProps = {
   endsAt: number;
 } & HTMLAttributes<HTMLElement>;
 
-export const Countdown = ({ endsAt, ...rest }: CountdownProps) => {
-  const { className } = rest;
-
+export const Countdown = ({ endsAt, className, ...rest }: CountdownProps) => {
   const currentTime = useCountdown();
 
   const remainingTime = Math.max(0, endsAt - currentTime);

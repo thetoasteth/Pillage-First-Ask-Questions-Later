@@ -6,17 +6,23 @@ import {
   useMemo,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuMapPin, LuSwords } from 'react-icons/lu';
 import { Link } from 'react-router';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
 import { sortTroops } from '@pillage-first/game-assets/utils/troops';
 import type { CombatDto } from '@pillage-first/types/dtos/combat';
 import type { ReportDto as ReportType } from '@pillage-first/types/dtos/report';
+import type { Coordinates } from '@pillage-first/types/models/coordinates';
+import type { UnitId } from '@pillage-first/types/models/unit';
 import { formatNumber } from '@pillage-first/utils/format';
 import { calculateBattleUnitCasualties } from '@pillage-first/utils/game/combat';
 import { ItemTooltip } from 'app/(game)/(village-slug)/(hero)/components/item-tooltip';
 import { getReportSubject } from 'app/(game)/(village-slug)/(reports)/utils/report-subject';
 import { OverflowContainer } from 'app/(game)/(village-slug)/components/building-layout';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
+import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
+import { buildOasisSimulatorUrl } from 'app/(game)/(village-slug)/utils/combat-simulator-params';
+import { formatFullTimestamp } from 'app/(game)/(village-slug)/utils/format-compact-timestamp';
 import {
   UnitTable,
   UnitTableContentRow,
@@ -36,6 +42,7 @@ import {
   unitIdToUnitIconMapper,
 } from 'app/components/icons/icons';
 import { Text } from 'app/components/text';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
   Table,
   TableBody,
@@ -44,6 +51,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { CookieContext } from 'app/providers/cookie-context';
 import { SiegeResultInformation } from './siege-result-information';
 
 type AdventureReport = Extract<ReportType, { type: 'adventure' }>;
@@ -100,6 +108,7 @@ type ReportHeaderProps = {
 
 export const ReportHeader = ({ actions }: ReportHeaderProps) => {
   const { t } = useTranslation();
+  const { locale } = use(CookieContext);
   const { report } = use(ReportContext);
 
   if ('combatMode' in report) {
@@ -112,12 +121,53 @@ export const ReportHeader = ({ actions }: ReportHeaderProps) => {
       <div className="flex items-center justify-between gap-2">
         <Text
           as="span"
-          className="text-foreground-muted"
+          className="text-sm text-muted-foreground"
         >
-          {new Date(report.timestamp).toLocaleString()}
+          {formatFullTimestamp(report.timestamp, locale)}
         </Text>
         {actions}
       </div>
+    </div>
+  );
+};
+
+type ReportQuickActionsProps = {
+  targetCoordinates: Coordinates;
+  natureTroops?: ReadonlyArray<{ unitId: UnitId; amount: number }>;
+};
+
+const ReportQuickActions = ({
+  targetCoordinates,
+  natureTroops,
+}: ReportQuickActionsProps) => {
+  const { t } = useTranslation();
+  const { currentVillage } = useCurrentVillage();
+
+  const rallyPointField = currentVillage.buildingFields.find(
+    (field) => field.buildingId === 'RALLY_POINT' && field.level >= 1,
+  );
+  const hasNatureTroops =
+    natureTroops !== undefined &&
+    natureTroops.some(({ amount }) => amount > 0);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      <Link
+        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        to={`../map?x=${targetCoordinates.x}&y=${targetCoordinates.y}`}
+      >
+        <LuMapPin className="size-4" />
+        {t('View target on map')}
+      </Link>
+      {rallyPointField && hasNatureTroops && natureTroops && (
+        <Link
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          to={buildOasisSimulatorUrl(rallyPointField.id, natureTroops)}
+        >
+          <LuSwords className="size-4" />
+          {t('Open in simulator')}
+        </Link>
+      )}
     </div>
   );
 };
@@ -292,20 +342,20 @@ export const BattleParticipantTable = ({
           <UnitTableRow
             label={t('Casualties')}
             troops={troopsLost}
-            textColor="text-red-500"
+            textColor="text-destructive"
           />
           {totalHospitalized > 0 && (
             <UnitTableRow
               label={t('Hospitalized')}
               troops={troopsHospitalized}
-              textColor="text-green-700"
+              textColor="text-emerald-700 dark:text-emerald-400"
             />
           )}
           {canSeeImprisonedTroops && (
             <UnitTableRow
               label={t('Prisoners')}
               troops={troopsImprisoned}
-              textColor="text-amber-700"
+              textColor="text-amber-700 dark:text-amber-400"
             />
           )}
           <UnitTableRow
@@ -516,22 +566,31 @@ const BattleInformationRow = ({
 export const BattleReportTables = () => {
   const { report: _report } = use(ReportContext);
   const report = _report as BattleReport | CombatDto;
-  const participants =
-    'playerRole' in report
-      ? {
-          attacker: { troops: report.battle.attacker },
-          defender: { troops: report.battle.defender },
-          reinforcements: report.battle.defender.reinforcements.map(
-            ({ id, ...troops }) => ({ key: id, participant: { troops } }),
-          ),
-        }
-      : {
-          attacker: report.battle.attacker,
-          defender: report.battle.defender,
-          reinforcements: report.battle.defender.reinforcements.map(
-            (participant) => ({ key: participant.troops.id, participant }),
-          ),
-        };
+  const isSimulatorReport = 'playerRole' in report;
+  const participants = isSimulatorReport
+    ? {
+        attacker: { troops: report.battle.attacker },
+        defender: { troops: report.battle.defender },
+        reinforcements: report.battle.defender.reinforcements.map(
+          ({ id, ...troops }) => ({ key: id, participant: { troops } }),
+        ),
+      }
+    : {
+        attacker: report.battle.attacker,
+        defender: report.battle.defender,
+        reinforcements: report.battle.defender.reinforcements.map(
+          (participant) => ({ key: participant.troops.id, participant }),
+        ),
+      };
+
+  const remainingNatureTroops =
+    !isSimulatorReport && report.battle.defender.troops.tribe === 'nature'
+      ? report.battle.defender.troops.units.flatMap(({ unitId, amountAfter }) =>
+          amountAfter !== null && amountAfter > 0
+            ? [{ unitId, amount: amountAfter }]
+            : [],
+        )
+      : undefined;
 
   return (
     <>
@@ -551,6 +610,12 @@ export const BattleReportTables = () => {
         />
       ))}
       <BattleStatisticsTable />
+      {!isSimulatorReport && (
+        <ReportQuickActions
+          targetCoordinates={report.summary.targetCoordinates}
+          natureTroops={remainingNatureTroops}
+        />
+      )}
     </>
   );
 };
@@ -563,21 +628,21 @@ type StatisticsRowProps = {
 
 const StatisticsRow = ({ name, icons, values }: StatisticsRowProps) => (
   <TableRow>
-    <TableCell className="text-left">{name}</TableCell>
-    <TableCell className="text-left">
-      <span className="inline-flex gap-2 items-center text-left">
+    <TableCell className="text-left font-medium">{name}</TableCell>
+    <TableCell className="text-right whitespace-nowrap tabular-nums">
+      <span className="inline-flex items-center justify-end gap-2">
         <Icon
           type={icons[0]}
-          className="size-5"
+          className="size-4 shrink-0"
         />
         {formatNumber(Math.round(values[0]))}
       </span>
     </TableCell>
-    <TableCell className="text-left">
-      <span className="inline-flex gap-2 items-center">
+    <TableCell className="text-right whitespace-nowrap tabular-nums">
+      <span className="inline-flex items-center justify-end gap-2">
         <Icon
           type={icons[1]}
-          className="size-5"
+          className="size-4 shrink-0"
         />
         {values[1] === null ? '?' : formatNumber(Math.round(values[1]))}
       </span>
@@ -631,10 +696,14 @@ export const BattleStatisticsTable = () => {
         </TableHeader>
 
         <TableBody>
-          <TableRow>
-            <TableCell />
-            <TableCell className="text-left">{t('Attacker')}</TableCell>
-            <TableCell className="text-left">{t('Defender')}</TableCell>
+          <TableRow className="bg-muted/30 font-medium hover:bg-muted/30">
+            <TableCell className="text-left" />
+            <TableCell className="text-right whitespace-nowrap">
+              {t('Attacker')}
+            </TableCell>
+            <TableCell className="text-right whitespace-nowrap">
+              {t('Defender')}
+            </TableCell>
           </TableRow>
 
           {rows.map((row) => (
@@ -707,9 +776,9 @@ export const MovementReportTable = () => {
                 >
                   {targetPlayerName}
                 </Link>{' '}
+                {t('in')}{' '}
               </>
             )}
-            {t('from')}{' '}
             <Link
               to={`../map?x=${targetCoordinates.x}&y=${targetCoordinates.y}`}
               className="text-link"
@@ -781,7 +850,7 @@ export const TradeReportTable = () => {
               >
                 {targetPlayerName}
               </Link>{' '}
-              {t('from')}{' '}
+              {t('in')}{' '}
               <Link
                 to={`../map?x=${targetCoordinates.x}&y=${targetCoordinates.y}`}
                 className="text-link"
@@ -867,12 +936,12 @@ export const ScoutingReportTables = () => {
         <UnitTableRow
           label={t('Casualties')}
           troops={attackerTroopsLost}
-          textColor="text-red-500"
+          textColor="text-destructive"
         />
         <UnitTableRow
           label={t('Remaining')}
           troops={attackerTroopsAfter}
-          textColor="text-green-700"
+          textColor="text-emerald-700 dark:text-emerald-400"
         />
       </UnitTable>
       <UnitTable tribe={scouting.defender.tribe}>
@@ -967,6 +1036,14 @@ export const ScoutingReportTables = () => {
             </UnitTable>
           );
         })}
+      <ReportQuickActions
+        targetCoordinates={summary.targetCoordinates}
+        natureTroops={
+          !hideIntelligence && scouting.defender.tribe === 'nature'
+            ? scouting.defender.units
+            : undefined
+        }
+      />
     </>
   );
 };
@@ -1070,7 +1147,7 @@ export const AdventureReportTable = () => {
             <TableRow>
               <TableCell
                 colSpan={2}
-                className="text-left text-red-500"
+                className="text-left text-destructive"
               >
                 {t('Hero died.')}
               </TableCell>

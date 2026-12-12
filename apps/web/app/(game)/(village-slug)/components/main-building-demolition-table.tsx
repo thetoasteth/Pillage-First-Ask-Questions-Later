@@ -48,37 +48,58 @@ export const MainBuildingDemolitionTable = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Building')}</TableHeaderCell>
-            <TableHeaderCell>{t('Level')}</TableHeaderCell>
-            <TableHeaderCell>{t('Duration')}</TableHeaderCell>
-            <TableHeaderCell>{t('Actions')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">
+              {t('Building')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Level')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Duration')}
+            </TableHeaderCell>
+            <TableHeaderCell className="w-20 text-right whitespace-nowrap">
+              {t('Actions')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
           {hasDemolitionEvents &&
-            buildingDowngradeEvents.map((event) => (
-              <TableRow key={event.id}>
-                <TableCell>{t(`BUILDINGS.${event.buildingId}.NAME`)}</TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {event.previousLevel}{' '}
-                  <IoIosArrowRoundForward className="inline" /> {event.level}
-                </TableCell>
-                <TableCell>
-                  <Countdown endsAt={event.startsAt + event.duration} />
-                </TableCell>
-                <TableCell>
-                  <Button
-                    onClick={() => onDemolitionCancel(event.id)}
-                    size="fit"
-                  >
-                    {t('Cancel')}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+            buildingDowngradeEvents.map((event) => {
+              const buildingName = t(`BUILDINGS.${event.buildingId}.NAME`);
+
+              return (
+                <TableRow key={event.id}>
+                  <TableCell className="text-left font-medium">
+                    {buildingName}
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap tabular-nums">
+                    {event.previousLevel}{' '}
+                    <IoIosArrowRoundForward className="inline" /> {event.level}
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <Countdown endsAt={event.startsAt + event.duration} />
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <Button
+                      aria-label={t('Cancel {{buildingName}} demolition', {
+                        buildingName,
+                      })}
+                      onClick={() => onDemolitionCancel(event.id)}
+                      size="sm"
+                      variant="outline"
+                    >
+                      {t('Cancel')}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           {!hasDemolitionEvents && (
-            <TableRow>
-              <TableCell colSpan={4}>
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={4}
+                className="py-6 text-center text-muted-foreground"
+              >
                 {t('No demolition is currently taking place')}
               </TableCell>
             </TableRow>

@@ -25,9 +25,15 @@ export const GatherersHutGatheringExpeditionTable = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Party')}</TableHeaderCell>
-            <TableHeaderCell>{t('Expected resources')}</TableHeaderCell>
-            <TableHeaderCell>{t('Returns in')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">
+              {t('Party')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-left">
+              {t('Expected resources')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Returns in')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -40,9 +46,11 @@ export const GatherersHutGatheringExpeditionTable = () => {
 
             return (
               <TableRow key={event.id}>
-                <TableCell>{formatNumber(troopAmount)}</TableCell>
-                <TableCell>
-                  <span className="inline-flex gap-2">
+                <TableCell className="text-left font-medium whitespace-nowrap tabular-nums">
+                  {formatNumber(troopAmount)}
+                </TableCell>
+                <TableCell className="text-left">
+                  <span className="inline-flex flex-wrap gap-2">
                     <Resources
                       resources={calculateGatherersHutGatheringResources(
                         troopAmount,
@@ -50,15 +58,18 @@ export const GatherersHutGatheringExpeditionTable = () => {
                     />
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-right whitespace-nowrap">
                   <Countdown endsAt={event.resolvesAt} />
                 </TableCell>
               </TableRow>
             );
           })}
           {gatheringExpeditionEvents.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={3}>
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={3}
+                className="py-6 text-center text-muted-foreground"
+              >
                 {t('No gathering expeditions are currently active')}
               </TableCell>
             </TableRow>

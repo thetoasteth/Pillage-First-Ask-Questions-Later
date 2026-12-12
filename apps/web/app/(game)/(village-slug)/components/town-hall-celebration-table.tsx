@@ -20,25 +20,32 @@ export const TownHallCelebrationTable = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Celebration')}</TableHeaderCell>
-            <TableHeaderCell>{t('Remaining time')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">
+              {t('Celebration')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Remaining time')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
           {celebration ? (
             <TableRow>
-              <TableCell>
+              <TableCell className="text-left font-medium">
                 {celebration.celebrationType === 'small'
                   ? t('Small Celebration')
                   : t('Large Celebration')}
               </TableCell>
-              <TableCell>
+              <TableCell className="text-right whitespace-nowrap">
                 <Countdown endsAt={celebration.endsAt} />
               </TableCell>
             </TableRow>
           ) : (
-            <TableRow>
-              <TableCell colSpan={2}>
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={2}
+                className="py-6 text-center text-muted-foreground"
+              >
                 {t('No celebrations are currently active')}
               </TableCell>
             </TableRow>

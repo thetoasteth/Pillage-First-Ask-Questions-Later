@@ -53,11 +53,14 @@ export const SmithyImprovementTable = () => {
   const mainEventToBeCancelled = unitImprovementEvents.find(
     (upgradeEvent) => upgradeEvent.id === eventIdToBeCancelled,
   );
-  const allEventsToBeCancelled = unitImprovementEvents.filter(
-    (upgradeEvent) =>
-      upgradeEvent.type === mainEventToBeCancelled?.type &&
-      upgradeEvent.level >= mainEventToBeCancelled?.level,
-  );
+  const allEventsToBeCancelled = mainEventToBeCancelled
+    ? unitImprovementEvents.filter(
+        (upgradeEvent) =>
+          upgradeEvent.unitId === mainEventToBeCancelled.unitId &&
+          upgradeEvent.villageId === mainEventToBeCancelled.villageId &&
+          upgradeEvent.level >= mainEventToBeCancelled.level,
+      )
+    : [];
 
   const errorBag = allEventsToBeCancelled.map((improvementEventToBeCancelled) =>
     t('{{unitName}} level {{previousLevel}} to level {{level}}.', {
@@ -74,34 +77,49 @@ export const SmithyImprovementTable = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Unit')}</TableHeaderCell>
-            <TableHeaderCell>{t('Level')}</TableHeaderCell>
-            <TableHeaderCell>{t('Remaining time')}</TableHeaderCell>
-            <TableHeaderCell>{t('Actions')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">{t('Unit')}</TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Level')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Remaining time')}
+            </TableHeaderCell>
+            <TableHeaderCell className="w-20 text-right whitespace-nowrap">
+              {t('Actions')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
           {hasOngoingCurrentVillageImprovementEvents &&
             currentVillageUnitImprovementEvents.map((improvementEvent) => {
+              const unitName = t(`UNITS.${improvementEvent.unitId}.NAME`, {
+                count: 1,
+              });
+
               return (
                 <TableRow key={improvementEvent.id}>
-                  <TableCell>
-                    {t(`UNITS.${improvementEvent.unitId}.NAME`, {
-                      count: 1,
-                    })}
+                  <TableCell className="text-left font-medium">
+                    {unitName}
                   </TableCell>
-                  <TableCell>{improvementEvent.level}</TableCell>
-                  <TableCell>
+                  <TableCell className="text-right whitespace-nowrap tabular-nums">
+                    {improvementEvent.level}
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
                     <Countdown
                       endsAt={
                         improvementEvent.startsAt + improvementEvent.duration
                       }
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
                     <Button
+                      aria-label={t('Cancel {{unitName}} level {{level}}', {
+                        unitName,
+                        level: improvementEvent.level,
+                      })}
                       onClick={() => onImprovementCancel(improvementEvent.id)}
-                      size="fit"
+                      size="sm"
+                      variant="outline"
                     >
                       {t('Cancel')}
                     </Button>
@@ -110,8 +128,11 @@ export const SmithyImprovementTable = () => {
               );
             })}
           {!hasOngoingCurrentVillageImprovementEvents && (
-            <TableRow>
-              <TableCell colSpan={4}>
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={4}
+                className="py-6 text-center text-muted-foreground"
+              >
                 {t(
                   'No improvements are currently taking place in this village',
                 )}

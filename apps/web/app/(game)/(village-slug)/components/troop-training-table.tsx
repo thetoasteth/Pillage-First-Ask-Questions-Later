@@ -7,7 +7,6 @@ import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { useEventsByType } from 'app/(game)/(village-slug)/hooks/use-events-by-type';
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
-import { Text } from 'app/components/text';
 import {
   Table,
   TableBody,
@@ -95,11 +94,22 @@ export const TroopTrainingTable = ({ buildingId }: TroopTrainingTableProps) => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Unit')}</TableHeaderCell>
-            <TableHeaderCell>{t('Amount')}</TableHeaderCell>
-            <TableHeaderCell>{t('Time left')}</TableHeaderCell>
-            <TableHeaderCell>{t('Next in')}</TableHeaderCell>
-            <TableHeaderCell>{t('Total')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">{t('Unit')}</TableHeaderCell>
+            <TableHeaderCell
+              className="w-14 px-2 text-right"
+              title={t('Amount')}
+            >
+              {t('Qty')}
+            </TableHeaderCell>
+            <TableHeaderCell className="px-2 text-right whitespace-nowrap">
+              {t('Time left')}
+            </TableHeaderCell>
+            <TableHeaderCell className="px-2 text-right whitespace-nowrap">
+              {t('Next in')}
+            </TableHeaderCell>
+            <TableHeaderCell className="hidden px-2 text-right whitespace-nowrap sm:table-cell">
+              {t('Total')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -117,50 +127,67 @@ export const TroopTrainingTable = ({ buildingId }: TroopTrainingTableProps) => {
 
                 return (
                   <TableRow key={batchId}>
-                    <TableCell>
-                      {/*<Icon*/}
-                      {/*  type={unitIdToUnitIconMapper(earliestEvent.unitId)}*/}
-                      {/*  className="size-4 inline-flex"*/}
-                      {/*/>*/}
+                    <TableCell className="text-left font-medium">
                       {t(`UNITS.${earliestEvent.unitId}.NAME`, {
                         count: 1,
                       })}
                     </TableCell>
-                    <TableCell>{events.length}</TableCell>
-                    <TableCell>
+                    <TableCell className="px-2 text-right whitespace-nowrap">
+                      {events.length}
+                    </TableCell>
+                    <TableCell className="px-2 text-right whitespace-nowrap">
                       <Countdown endsAt={endsAt} />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="px-2 text-right whitespace-nowrap">
                       <Countdown
                         endsAt={earliestEvent.startsAt + earliestEvent.duration}
                       />
                     </TableCell>
-                    <TableCell>{formatTime(totalDuration)}</TableCell>
+                    <TableCell className="hidden px-2 text-right text-muted-foreground whitespace-nowrap sm:table-cell">
+                      {formatTime(totalDuration)}
+                    </TableCell>
                   </TableRow>
                 );
               })}
               {batchedArray.length > maxVisible && (
                 <TableRow>
-                  <TableCell colSpan={5}>
-                    <Text>
-                      <Trans
-                        i18nKey="... with <units/> awaiting training"
-                        components={{ units: remainingUnitSummary }}
-                      />
-                    </Text>
+                  <TableCell
+                    colSpan={5}
+                    className="text-left text-muted-foreground"
+                  >
+                    <Trans
+                      i18nKey="... with <units/> awaiting training"
+                      components={{ units: remainingUnitSummary }}
+                    />
                   </TableCell>
                 </TableRow>
               )}
-              <TableRow className="font-medium">
-                <TableCell colSpan={4}>{t('Total duration')}</TableCell>
-                <TableCell>{formatTime(totalQueueDuration)}</TableCell>
+              <TableRow className="bg-muted/30 font-medium">
+                <TableCell
+                  colSpan={3}
+                  className="text-left sm:hidden"
+                >
+                  {t('Total duration')}
+                </TableCell>
+                <TableCell
+                  colSpan={4}
+                  className="hidden text-left sm:table-cell"
+                >
+                  {t('Total duration')}
+                </TableCell>
+                <TableCell className="px-2 text-right whitespace-nowrap">
+                  {formatTime(totalQueueDuration)}
+                </TableCell>
               </TableRow>
             </>
           )}
           {!hasEvents && (
-            <TableRow>
-              <TableCell colSpan={5}>
-                <Text>{t('No units are currently being trained')}</Text>
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={5}
+                className="py-6 text-center text-muted-foreground"
+              >
+                {t('No units are currently being trained')}
               </TableCell>
             </TableRow>
           )}

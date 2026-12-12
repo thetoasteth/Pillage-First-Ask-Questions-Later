@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import { Suspense, use, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
@@ -31,22 +32,48 @@ type TroopMovementProps = {
   href?: string;
 };
 
+const MOVEMENT_TYPE_LABEL_KEYS: Record<TroopMovementProps['type'], string> = {
+  deploymentOutgoing: 'Outgoing reinforcement or relocation',
+  deploymentIncoming: 'Incoming reinforcement or return',
+  offensiveMovementOutgoing: 'Outgoing attack or raid',
+  offensiveMovementIncoming: 'Incoming attack',
+  adventure: 'Hero adventure',
+  findNewVillage: 'Settlers founding new village',
+  huntingParty: 'Hunting party',
+  gatheringTrip: 'Gathering expedition',
+};
+
 const TroopMovement = ({ type, events, href }: TroopMovementProps) => {
+  const { t } = useTranslation();
+
   if (events.length === 0) {
     return null;
   }
 
   const [earliestEvent] = events;
+  const isIncomingAttack = type === 'offensiveMovementIncoming';
+  const label = t(MOVEMENT_TYPE_LABEL_KEYS[type]);
+  const tooltipContent = `${label} (${events.length})`;
 
   const content = (
-    <div className="inline-flex gap-1.5 bg-card/95 backdrop-blur-md border border-l-0 border-border items-center rounded-r-md py-1 px-2.5 lg:py-1.5 shadow-md font-semibold text-xs lg:text-sm tabular-nums transition-[background-color,border-color,box-shadow] hover:bg-accent">
+    <div
+      aria-label={href ? undefined : tooltipContent}
+      data-tooltip-id="general-tooltip"
+      data-tooltip-content={tooltipContent}
+      className={clsx(
+        'inline-flex gap-1.5 backdrop-blur-md border border-l-0 items-center rounded-r-md py-1 px-2.5 lg:py-1.5 shadow-md font-semibold text-xs lg:text-sm tabular-nums transition-[background-color,border-color,box-shadow]',
+        isIncomingAttack
+          ? 'border-destructive/70 bg-destructive/10 text-destructive hover:bg-destructive/20'
+          : 'bg-card/95 border-border hover:bg-accent',
+      )}
+    >
       <span className="inline-flex gap-2 min-w-16">
         <Icon
           type={type}
           shouldShowTooltip={false}
           className={clsx(
             'size-4 lg:size-6',
-            type === 'offensiveMovementIncoming' && 'animate-scale-pulse',
+            isIncomingAttack && 'animate-scale-pulse',
           )}
         />
         <Countdown endsAt={earliestEvent.resolvesAt} />
@@ -61,6 +88,7 @@ const TroopMovement = ({ type, events, href }: TroopMovementProps) => {
   if (href) {
     return (
       <Link
+        aria-label={tooltipContent}
         to={href}
         relative="path"
       >
@@ -224,7 +252,7 @@ const TroopMovementsContent = () => {
   return (
     <aside
       className={clsx(
-        areMobileDetailsVisible ? 'top-29' : 'top-25',
+        areMobileDetailsVisible ? 'top-36' : 'top-32',
         'flex flex-col gap-1 lg:gap-2 fixed left-safe lg:top-40 z-20 transition-[left,top] ease-out',
       )}
     >

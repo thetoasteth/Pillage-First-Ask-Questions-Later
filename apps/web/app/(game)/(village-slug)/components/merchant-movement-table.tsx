@@ -100,7 +100,7 @@ const MerchantMovementTableSection = ({
       >
         {title}
       </Text>
-      {!hideResources && (
+      {!hideResources && events.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Text className="text-sm text-muted-foreground">
             {t('Total resources')}:
@@ -117,15 +117,25 @@ const MerchantMovementTableSection = ({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHeaderCell>{t('Origin')}</TableHeaderCell>
-              <TableHeaderCell>{t('Destination')}</TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Origin')}
+              </TableHeaderCell>
+              <TableHeaderCell className="text-left">
+                {t('Destination')}
+              </TableHeaderCell>
               {!hideResources && (
-                <TableHeaderCell>{t('Resources')}</TableHeaderCell>
+                <TableHeaderCell className="text-left">
+                  {t('Resources')}
+                </TableHeaderCell>
               )}
               {!hideMerchants && (
-                <TableHeaderCell>{t('Merchants')}</TableHeaderCell>
+                <TableHeaderCell className="text-right whitespace-nowrap">
+                  {t('Merchants')}
+                </TableHeaderCell>
               )}
-              <TableHeaderCell>{t('Remaining time')}</TableHeaderCell>
+              <TableHeaderCell className="text-right whitespace-nowrap">
+                {t('Remaining time')}
+              </TableHeaderCell>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -135,21 +145,21 @@ const MerchantMovementTableSection = ({
 
               return (
                 <TableRow key={event.id}>
-                  <TableCell>
+                  <TableCell className="text-left whitespace-nowrap">
                     <TileMapLink
                       tileId={event.originTileId}
                       mapSize={mapSize}
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-left whitespace-nowrap">
                     <TileMapLink
                       tileId={event.targetTileId}
                       mapSize={mapSize}
                     />
                   </TableCell>
                   {!hideResources && (
-                    <TableCell>
-                      <span className="grid grid-cols-4 lg:grid-cols-2 justify-items-center gap-2">
+                    <TableCell className="text-left">
+                      <span className="inline-flex flex-wrap items-center gap-2">
                         <Resources
                           resources={getResourceList(event.resources)}
                         />
@@ -157,21 +167,26 @@ const MerchantMovementTableSection = ({
                     </TableCell>
                   )}
                   {!hideMerchants && (
-                    <TableCell>
+                    <TableCell className="text-right whitespace-nowrap tabular-nums">
                       {didOriginateFromCurrentVillage
                         ? formatNumber(event.merchantAmount)
-                        : '/'}
+                        : '—'}
                     </TableCell>
                   )}
-                  <TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
                     <Countdown endsAt={event.resolvesAt} />
                   </TableCell>
                 </TableRow>
               );
             })}
             {events.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={columnCount}>{emptyMessage}</TableCell>
+              <TableRow className="hover:bg-transparent">
+                <TableCell
+                  colSpan={columnCount}
+                  className="py-6 text-center text-muted-foreground"
+                >
+                  {emptyMessage}
+                </TableCell>
               </TableRow>
             )}
           </TableBody>

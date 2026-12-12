@@ -1,4 +1,6 @@
 import { clsx } from 'clsx';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import type { Resource } from '@pillage-first/types/models/resource';
 import {
   formatNumberWithCommas,
@@ -8,6 +10,77 @@ import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useCalculatedResource } from 'app/(game)/(village-slug)/hooks/use-calculated-resource';
 import { Icon } from 'app/components/icon';
+import { type IntlFormatters, useIntl } from 'app/hooks/use-intl';
+import { formatFutureTimestamp } from 'app/utils/time';
+
+type ResourceStorageTooltipArgs = {
+  resource: Resource;
+  calculatedResourceAmount: number;
+  storageCapacity: number;
+  isFull: boolean;
+  hasNegativeProduction: boolean;
+  storageLimitAt: number | null;
+  currentTimestamp: number;
+  intl: IntlFormatters;
+  t: TFunction;
+};
+
+export const getResourceStorageTooltip = ({
+  resource,
+  calculatedResourceAmount,
+  storageCapacity,
+  isFull,
+  hasNegativeProduction,
+  storageLimitAt,
+  currentTimestamp,
+  intl,
+  t,
+}: ResourceStorageTooltipArgs): string => {
+  const storage =
+    resource === 'wheat'
+      ? t('BUILDINGS.GRANARY.NAME')
+      : t('BUILDINGS.WAREHOUSE.NAME');
+
+  if (hasNegativeProduction) {
+    if (calculatedResourceAmount <= 0 || storageLimitAt === null) {
+      return t('{{storage}} is empty', { storage });
+    }
+
+    const { isToday, formattedDate } = formatFutureTimestamp(
+      storageLimitAt,
+      currentTimestamp,
+      intl,
+    );
+
+    return t(
+      isToday
+        ? 'Time until {{storage}} is empty (at {{formattedDate}})'
+        : 'Time until {{storage}} is empty (on {{formattedDate}})',
+      { storage, formattedDate },
+    );
+  }
+
+  if (isFull || calculatedResourceAmount >= storageCapacity) {
+    return t('{{storage}} is full', { storage });
+  }
+
+  if (storageLimitAt === null) {
+    return t('{{storage}} will not fill at current production', { storage });
+  }
+
+  const { isToday, formattedDate } = formatFutureTimestamp(
+    storageLimitAt,
+    currentTimestamp,
+    intl,
+  );
+
+  return t(
+    isToday
+      ? 'Time until {{storage}} is full (at {{formattedDate}})'
+      : 'Time until {{storage}} is full (on {{formattedDate}})',
+    { storage, formattedDate },
+  );
+};
 
 type ResourceCounterProps = {
   resource: Resource;
@@ -18,6 +91,8 @@ export const ResourceCounter = ({
   resource,
   showDetails = true,
 }: ResourceCounterProps) => {
+  const { t } = useTranslation();
+  const intl = useIntl();
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
 
   const {
@@ -30,6 +105,17 @@ export const ResourceCounter = ({
   } = useCalculatedResource(resource);
 
   const storagePercentage = (calculatedResourceAmount / storageCapacity) * 100;
+  const storageTooltip = getResourceStorageTooltip({
+    resource,
+    calculatedResourceAmount,
+    storageCapacity,
+    isFull,
+    hasNegativeProduction,
+    storageLimitAt,
+    currentTimestamp: Date.now(),
+    intl,
+    t,
+  });
 
   const formattedCurrentAmount = formatNumberWithCommas(
     calculatedResourceAmount,
@@ -56,7 +142,12 @@ export const ResourceCounter = ({
           </span>
         </span>
       </div>
-      <div className="relative flex box-content h-3 w-full rounded-full bg-muted/90 shadow-inner border border-border overflow-hidden">
+      <div
+        className="relative flex box-content h-3 w-full rounded-full bg-muted/90 shadow-inner border border-border overflow-hidden"
+        data-tooltip-content={storageTooltip}
+        data-tooltip-id="general-tooltip"
+        data-tooltip-place="bottom"
+      >
         <div
           className={clsx(
             isFull || hasNegativeProduction
@@ -70,7 +161,7 @@ export const ResourceCounter = ({
           }}
         />
         {storageLimitAt !== null && (
-          <span className="absolute inset-0 flex items-center justify-center gap-1 whitespace-nowrap text-[9px] lg:text-2xs leading-none font-semibold tabular-nums text-foreground drop-shadow-[0_1px_1px_var(--background)]">
+          <span className="absolute inset-0 flex items-center justify-center gap-1 whitespace-nowrap text-[9px] lg:text-2xs leading-none font-semibold tabular-nums text-foreground [text-shadow:0_0_2px_var(--background),0_0_2px_var(--background),0_0_1px_var(--background)]">
             <Countdown endsAt={storageLimitAt} />
           </span>
         )}

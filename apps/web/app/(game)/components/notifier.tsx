@@ -41,6 +41,10 @@ import {
   isEventResolvedNotificationMessageEvent,
   isScheduledBuildingConstructionCancelledNotificationMessageEvent,
 } from 'app/(game)/providers/guards/api-notification-event-guards';
+import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
+
+const DEFAULT_BROWSER_NOTIFICATION_ICON = '/favicon/web-app-manifest-192x192.png';
+const DEFAULT_BROWSER_NOTIFICATION_BADGE = '/favicon/favicon-96x96.png';
 
 type NotificationFactoryArgs = {
   t: TFunction;
@@ -50,8 +54,11 @@ type NotificationFactoryArgs = {
 
 type NotificationInfo = {
   toastTitle: string;
+  browserTitle?: string;
+  browserBody?: string;
   browserEnabledByDefault?: boolean;
   body?: string;
+  illustrationSrc?: string;
 };
 
 const showBrowserNotification = async (
@@ -79,13 +86,23 @@ const showBrowserNotification = async (
     return;
   }
 
+  const mergedOptions: NotificationOptions = {
+    icon: DEFAULT_BROWSER_NOTIFICATION_ICON,
+    badge: DEFAULT_BROWSER_NOTIFICATION_BADGE,
+    ...options,
+  };
+
   if (registration) {
-    await registration.showNotification(title, options);
+    await registration.showNotification(title, mergedOptions);
     return;
   }
 
   try {
-    new window.Notification(title, options);
+    const notification = new window.Notification(title, mergedOptions);
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
   } catch (error) {
     const isIllegalConstructorError =
       error instanceof TypeError &&
@@ -149,7 +166,19 @@ const getEventResolvedInfo = (
 
     return {
       toastTitle,
+      browserTitle: t(
+        isDowngradeEvent
+          ? '{{buildingName}} downgraded to level {{level}}'
+          : '{{buildingName}} upgraded to level {{level}}',
+        {
+          buildingName,
+          level,
+        },
+      ),
+      browserBody: villageName,
       browserEnabledByDefault: true,
+      illustrationSrc:
+        getBuildingIllustrationSrc(event.buildingId, { level }) ?? undefined,
       body: t(
         isDowngradeEvent
           ? '{{buildingName}} was downgraded to level {{level}} in {{villageName}}'
@@ -174,7 +203,10 @@ const getEventResolvedInfo = (
 
     return {
       toastTitle,
+      browserTitle: t('{{unitName}} researched', { unitName }),
+      browserBody: villageName,
       browserEnabledByDefault: true,
+      illustrationSrc: '/illustrations/building-academy.png',
     };
   }
 
@@ -190,7 +222,13 @@ const getEventResolvedInfo = (
 
     return {
       toastTitle,
+      browserTitle: t('{{unitName}} upgraded to level {{level}}', {
+        unitName,
+        level,
+      }),
+      browserBody: villageName,
       browserEnabledByDefault: true,
+      illustrationSrc: '/illustrations/building-smithy.png',
       body: t(
         '{{unitName}} was upgraded to level {{level}} in {{villageName}}',
         {
@@ -248,6 +286,7 @@ const getEventResolvedInfo = (
       toastTitle: t('Gathering expedition returned to {{villageName}}', {
         villageName,
       }),
+      illustrationSrc: '/illustrations/building-gatherers-hut.png',
       body: t('{{resources}} gathered by {{count}} troops', {
         count: troopAmount,
         resources: getGatheredResourcesText(troopAmount, t),
@@ -262,6 +301,7 @@ const getEventResolvedInfo = (
       toastTitle: t('Hunting party returned to {{villageName}}', {
         villageName,
       }),
+      illustrationSrc: '/illustrations/building-hunters-lodge.png',
       body: t('Hunting party returned with captured animals.', {
         level: event.huntingPartyLevel,
       }),
@@ -292,6 +332,8 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
+      illustrationSrc:
+        getBuildingIllustrationSrc(event.buildingId, { level }) ?? undefined,
     };
   }
 
@@ -304,6 +346,7 @@ const getEventCreatedInfo = (
         unitName,
         villageName,
       }),
+      illustrationSrc: '/illustrations/building-academy.png',
     };
   }
 
@@ -321,6 +364,7 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
+      illustrationSrc: '/illustrations/building-smithy.png',
     };
   }
 
@@ -416,6 +460,7 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
+      illustrationSrc: '/illustrations/building-gatherers-hut.png',
     };
   }
 
@@ -430,6 +475,7 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
+      illustrationSrc: '/illustrations/building-hunters-lodge.png',
     };
   }
 
@@ -505,6 +551,8 @@ const getScheduledBuildingConstructionCancelledInfo = (
         villageName,
       },
     ),
+    illustrationSrc:
+      getBuildingIllustrationSrc(event.buildingId, { level }) ?? undefined,
     body,
   };
 };
@@ -532,13 +580,32 @@ export const Notifier = ({ serverSlug }: NotifierProps) => {
   useEffect(() => {
     const notify = async (
       id: string,
-      { toastTitle, body, browserEnabledByDefault = false }: NotificationInfo,
+      {
+        toastTitle,
+        browserTitle,
+        browserBody,
+        body,
+        illustrationSrc,
+        browserEnabledByDefault = false,
+      }: NotificationInfo,
       variant?: 'warning' | 'error',
     ) => {
+      const showIllustrationIcon = !variant && Boolean(illustrationSrc);
+
       gameToast(id, toastTitle, {
         description: body,
         variant,
         richColors: variant ? true : undefined,
+        icon: showIllustrationIcon ? (
+          <img
+            src={illustrationSrc}
+            alt=""
+            className="size-9 shrink-0 object-contain drop-shadow-xs"
+          />
+        ) : undefined,
+        classNames: showIllustrationIcon
+          ? { icon: 'size-9! w-9! h-9! shrink-0! mr-1!' }
+          : undefined,
       });
 
       if (
@@ -551,10 +618,16 @@ export const Notifier = ({ serverSlug }: NotifierProps) => {
 
       const preference = getNotificationPreference(id);
       if (preference?.browserEnabled ?? browserEnabledByDefault) {
-        await showBrowserNotification(
-          `${toastTitle} | Pillage First! - ${server.name}`,
-          { body },
-        );
+        const finalTitle = browserTitle ?? toastTitle;
+        const baseBody = browserBody ?? body;
+        const finalBody = baseBody
+          ? `${baseBody} · ${server.name}`
+          : server.name;
+
+        await showBrowserNotification(finalTitle, {
+          body: finalBody,
+          icon: illustrationSrc ?? DEFAULT_BROWSER_NOTIFICATION_ICON,
+        });
       }
     };
 

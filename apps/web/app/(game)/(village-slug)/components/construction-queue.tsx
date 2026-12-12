@@ -565,7 +565,10 @@ const ConstructionQueueContent = ({
 
   return (
     <aside
-      className="fixed bottom-[calc(max(var(--twsa-inset-bottom),2rem)+4.5rem)] left-safe z-30 flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-start gap-1 [contain:paint] transition-[bottom,color,left] lg:bottom-14 lg:z-10"
+      className={clsx(
+        'fixed bottom-[calc(max(var(--twsa-inset-bottom),2rem)+4.5rem)] left-safe flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-start gap-1 [contain:paint] transition-[bottom,color,left] lg:bottom-14',
+        isExtended ? 'z-30 lg:z-25' : 'z-30 lg:z-10',
+      )}
       ref={containerRef}
     >
       {!isExtended && selectedEvent && (

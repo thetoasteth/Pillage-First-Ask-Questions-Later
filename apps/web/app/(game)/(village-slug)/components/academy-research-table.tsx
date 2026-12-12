@@ -23,19 +23,21 @@ export const AcademyResearchTable = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Unit')}</TableHeaderCell>
-            <TableHeaderCell>{t('Remaining time')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">{t('Unit')}</TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Remaining time')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
           {hasResearchEventsOngoing && (
             <TableRow>
-              <TableCell>
+              <TableCell className="text-left font-medium">
                 {t(`UNITS.${currentVillageUnitResearchEvents[0].unitId}.NAME`, {
                   count: 1,
                 })}
               </TableCell>
-              <TableCell>
+              <TableCell className="text-right whitespace-nowrap">
                 <Countdown
                   endsAt={
                     currentVillageUnitResearchEvents[0].startsAt +
@@ -46,8 +48,11 @@ export const AcademyResearchTable = () => {
             </TableRow>
           )}
           {!hasResearchEventsOngoing && (
-            <TableRow>
-              <TableCell colSpan={2}>
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={2}
+                className="py-6 text-center text-muted-foreground"
+              >
                 {t('No research is currently taking place')}
               </TableCell>
             </TableRow>

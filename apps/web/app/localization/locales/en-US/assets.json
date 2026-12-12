@@ -1218,7 +1218,7 @@
     "HATED": "Hated"
   },
   "FACTIONS": {
-    "PLAYER": "/",
+    "PLAYER": "You",
     "NPC1": "NPC faction 1",
     "NPC2": "NPC faction 2",
     "NPC3": "NPC faction 3",

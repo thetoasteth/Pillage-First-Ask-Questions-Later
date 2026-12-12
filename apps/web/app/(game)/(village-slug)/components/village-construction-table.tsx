@@ -4,6 +4,7 @@ import { FaLock } from 'react-icons/fa6';
 import { ImHammer } from 'react-icons/im';
 import { IoIosArrowRoundForward } from 'react-icons/io';
 import { LuCircleAlert, LuConstruction } from 'react-icons/lu';
+import { OverflowContainer } from 'app/(game)/(village-slug)/components/building-layout';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { useCancelConstruction } from 'app/(game)/(village-slug)/hooks/use-cancel-construction';
 import { useScheduledBuildingUpgradeReadiness } from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrade-readiness';
@@ -13,7 +14,14 @@ import {
   CurrentVillageBuildingQueueContext,
   getBuildingUpgradeQueueEntryKey,
 } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
+import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from 'app/components/ui/popover';
 import {
   Table,
   TableBody,
@@ -58,14 +66,22 @@ export const VillageConstructionTable = () => {
     useScheduledBuildingUpgradeReadiness();
 
   return (
-    <div className="w-full overflow-x-auto">
+    <OverflowContainer>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Building')}</TableHeaderCell>
-            <TableHeaderCell>{t('Level')}</TableHeaderCell>
-            <TableHeaderCell>{t('Time remaining')}</TableHeaderCell>
-            <TableHeaderCell>{t('Actions')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">
+              {t('Building')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-center">
+              {t('Level')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-right">
+              {t('Time remaining')}
+            </TableHeaderCell>
+            <TableHeaderCell className="w-20 text-right">
+              {t('Actions')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -78,20 +94,26 @@ export const VillageConstructionTable = () => {
                 : undefined;
               const readinessTooltip = getReadinessTooltip(readiness);
 
+              const buildingName = t(`BUILDINGS.${slot.event.buildingId}.NAME`);
+              const cancelAriaLabel = t('Cancel {{building}} level {{level}}', {
+                building: buildingName,
+                level: slot.event.level,
+              });
+
               return (
                 <TableRow key={getBuildingUpgradeQueueEntryKey(slot.event)}>
-                  <TableCell>
+                  <TableCell className="text-left">
                     <span className="inline-flex items-center gap-2">
-                      <LuConstruction className="text-lg text-gray-500" />
-                      <b>{t(`BUILDINGS.${slot.event.buildingId}.NAME`)}</b>
+                      <LuConstruction className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="font-medium">{buildingName}</span>
                     </span>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="text-center whitespace-nowrap tabular-nums">
                     {slot.event.level - 1}{' '}
                     <IoIosArrowRoundForward className="inline" />{' '}
                     {slot.event.level}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="text-right whitespace-nowrap">
                     {'startsAt' in slot.event ? (
                       <Countdown
                         endsAt={slot.event.startsAt + slot.event.duration}
@@ -121,25 +143,85 @@ export const VillageConstructionTable = () => {
                         <span>{t('Blocked by earlier upgrade')}</span>
                       </span>
                     ) : (
-                      t('In queue')
+                      <span className="text-muted-foreground">
+                        {t('In queue')}
+                      </span>
                     )}
                   </TableCell>
-                  <TableCell>
-                    <Button
-                      onClick={() => {
-                        if (isScheduled) {
+                  <TableCell className="text-right whitespace-nowrap">
+                    {isScheduled ? (
+                      <Button
+                        aria-label={cancelAriaLabel}
+                        onClick={() => {
                           cancelScheduledBuildingUpgrade({
                             scheduledUpgradeId: slot.event.id,
                           });
-                          return;
-                        }
-
-                        cancelConstruction({ eventId: slot.event.id });
-                      }}
-                      size="fit"
-                    >
-                      {t('Cancel')}
-                    </Button>
+                        }}
+                        size="sm"
+                        variant="outline"
+                      >
+                        {t('Cancel')}
+                      </Button>
+                    ) : (
+                      <Popover>
+                        <PopoverTrigger
+                          render={
+                            <Button
+                              aria-label={cancelAriaLabel}
+                              size="sm"
+                              variant="outline"
+                            >
+                              {t('Cancel')}
+                            </Button>
+                          }
+                        />
+                        <PopoverContent
+                          align="end"
+                          className="w-64 p-3 text-left"
+                        >
+                          <div className="flex flex-col gap-2.5">
+                            <Text className="text-sm font-medium whitespace-normal">
+                              {t('Cancel {{building}} (Lv. {{level}})?', {
+                                building: buildingName,
+                                level: slot.event.level,
+                              })}
+                            </Text>
+                            <Text className="text-xs text-muted-foreground whitespace-normal">
+                              {t(
+                                'Cancelling an active construction stops progress immediately.',
+                              )}
+                            </Text>
+                            <div className="flex justify-end gap-2">
+                              <PopoverClose
+                                render={
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                  >
+                                    {t('Keep')}
+                                  </Button>
+                                }
+                              />
+                              <PopoverClose
+                                render={
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => {
+                                      cancelConstruction({
+                                        eventId: slot.event.id,
+                                      });
+                                    }}
+                                  >
+                                    {t('Cancel construction')}
+                                  </Button>
+                                }
+                              />
+                            </div>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    )}
                   </TableCell>
                 </TableRow>
               );
@@ -148,26 +230,30 @@ export const VillageConstructionTable = () => {
             return (
               <TableRow
                 key={slot.id}
-                className="opacity-75"
+                className="opacity-70"
               >
-                <TableCell>
-                  <span className="inline-flex items-center gap-2 text-gray-500">
+                <TableCell className="text-left">
+                  <span className="inline-flex items-center gap-2 text-muted-foreground">
                     {slot.status === 'free' ? (
-                      <ImHammer className="text-base" />
+                      <ImHammer className="size-3.5 shrink-0" />
                     ) : (
-                      <FaLock className="text-base" />
+                      <FaLock className="size-3.5 shrink-0" />
                     )}
                     <span>{t('Empty')}</span>
                   </span>
                 </TableCell>
-                <TableCell>—</TableCell>
-                <TableCell>—</TableCell>
-                <TableCell>—</TableCell>
+                <TableCell className="text-muted-foreground">—</TableCell>
+                <TableCell className="text-right text-muted-foreground">
+                  —
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground">
+                  —
+                </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-    </div>
+    </OverflowContainer>
   );
 };

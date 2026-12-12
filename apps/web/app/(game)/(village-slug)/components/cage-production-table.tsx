@@ -7,7 +7,6 @@ import type {
   CageProductionEventType,
 } from 'app/(game)/(village-slug)/hooks/use-cage-production-queue';
 import { Icon } from 'app/components/icon';
-import { Text } from 'app/components/text';
 import {
   Table,
   TableBody,
@@ -34,19 +33,25 @@ export const CageProductionTable = ({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Item')}</TableHeaderCell>
-            <TableHeaderCell>{t('Amount')}</TableHeaderCell>
-            <TableHeaderCell>{t('Ready in')}</TableHeaderCell>
-            <TableHeaderCell>{t('Next in')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">{t('Item')}</TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Amount')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Ready in')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Next in')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
           {batches.map(({ batchId, amount, resolvesAt, nextAt }) => (
             <TableRow key={batchId}>
-              <TableCell>
+              <TableCell className="text-left font-medium">
                 <span className="inline-flex gap-2 items-center">
                   <Icon
-                    className="size-5"
+                    className="size-5 shrink-0"
                     type="trapperCapacity"
                   />
                   {isAnimalCage
@@ -54,23 +59,26 @@ export const CageProductionTable = ({
                     : t('Trapper cages')}
                 </span>
               </TableCell>
-              <TableCell>{formatNumber(amount)}</TableCell>
-              <TableCell>
+              <TableCell className="text-right whitespace-nowrap tabular-nums">
+                {formatNumber(amount)}
+              </TableCell>
+              <TableCell className="text-right whitespace-nowrap">
                 <Countdown endsAt={resolvesAt} />
               </TableCell>
-              <TableCell>
+              <TableCell className="text-right whitespace-nowrap">
                 <Countdown endsAt={nextAt} />
               </TableCell>
             </TableRow>
           ))}
           {batches.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={4}>
-                <Text>
-                  {isAnimalCage
-                    ? t('No animal cages are currently being built')
-                    : t('No Trapper cages are currently being built')}
-                </Text>
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={4}
+                className="py-6 text-center text-muted-foreground"
+              >
+                {isAnimalCage
+                  ? t('No animal cages are currently being built')
+                  : t('No Trapper cages are currently being built')}
               </TableCell>
             </TableRow>
           )}

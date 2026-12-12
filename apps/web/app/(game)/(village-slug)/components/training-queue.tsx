@@ -4,7 +4,7 @@ import { Suspense, use, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GiCrossedSwords } from 'react-icons/gi';
 import { LuChevronDown, LuChevronUp, LuClock } from 'react-icons/lu';
-import { Link } from 'react-router';
+import { Link, useMatch } from 'react-router';
 import type { Building } from '@pillage-first/types/models/building';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
 import type { GameEvent } from '@pillage-first/types/models/game-event';
@@ -370,7 +370,7 @@ const TrainingQueueContent = ({
   return (
     <aside
       className={clsx(
-        areMobileDetailsVisible ? 'top-29' : 'top-25',
+        areMobileDetailsVisible ? 'top-36' : 'top-32',
         'fixed right-safe z-20 flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-end gap-1 [contain:paint] transition-[top,color,right] ease-out lg:top-40',
       )}
       ref={containerRef}
@@ -492,9 +492,10 @@ const TrainingQueueContent = ({
 
 export const TrainingQueue = () => {
   const { shouldShowSidebars } = useGameLayoutState();
+  const isMapRoute = useMatch('/game/:serverSlug/:villageSlug/map') !== null;
   const [isExtended, setIsExtended] = useState<boolean>(false);
 
-  if (!shouldShowSidebars) {
+  if (!shouldShowSidebars || isMapRoute) {
     return null;
   }
 

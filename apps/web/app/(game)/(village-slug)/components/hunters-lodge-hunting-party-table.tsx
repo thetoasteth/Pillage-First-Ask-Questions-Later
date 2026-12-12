@@ -57,10 +57,16 @@ export const HuntersLodgeHuntingPartyTable = () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHeaderCell>{t('Party')}</TableHeaderCell>
-            <TableHeaderCell>{t('Animals')}</TableHeaderCell>
-            <TableHeaderCell>{t('Cost')}</TableHeaderCell>
-            <TableHeaderCell>{t('Returns in')}</TableHeaderCell>
+            <TableHeaderCell className="text-left">
+              {t('Party')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-left">
+              {t('Animals')}
+            </TableHeaderCell>
+            <TableHeaderCell className="text-left">{t('Cost')}</TableHeaderCell>
+            <TableHeaderCell className="text-right whitespace-nowrap">
+              {t('Returns in')}
+            </TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -71,12 +77,14 @@ export const HuntersLodgeHuntingPartyTable = () => {
 
             return (
               <TableRow key={event.id}>
-                <TableCell>{t(party?.name ?? 'Hunting party')}</TableCell>
-                <TableCell>
+                <TableCell className="text-left font-medium">
+                  {t(party?.name ?? 'Hunting party')}
+                </TableCell>
+                <TableCell className="text-left">
                   <EligibleAnimals level={event.huntingPartyLevel} />
                 </TableCell>
-                <TableCell>
-                  <span className="inline-flex gap-2">
+                <TableCell className="text-left">
+                  <span className="inline-flex flex-wrap gap-2">
                     <Resources
                       resources={
                         isFreeHuntingPartiesEnabled
@@ -88,15 +96,18 @@ export const HuntersLodgeHuntingPartyTable = () => {
                     />
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-right whitespace-nowrap">
                   <Countdown endsAt={event.resolvesAt} />
                 </TableCell>
               </TableRow>
             );
           })}
           {huntingPartyEvents.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={4}>
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={4}
+                className="py-6 text-center text-muted-foreground"
+              >
                 {t('No hunting parties are currently active')}
               </TableCell>
             </TableRow>
