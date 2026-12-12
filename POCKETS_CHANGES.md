@@ -37,3 +37,4 @@
 - Open enlarged modal preview when clicking the building or resource illustration in the Overview tab
 - Document UI and gameplay improvements in docs/UI_GAMEPLAY_IMPROVEMENTS.md
 - Instruct future sessions in AGENTS.md to keep docs/UI_GAMEPLAY_IMPROVEMENTS.md updated with meaningful UX and gameplay improvements
+- Add POCKETS_README.md documenting Pocket setup, visual artwork showcase, UX improvements, and upstream compatibility

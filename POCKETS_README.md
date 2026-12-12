@@ -1,0 +1,104 @@
+# Pillage First! (Ask Questions Later) — Pockets Edition
+
+This branch (`pockets-integration`) packages [**Pillage First! (Ask Questions Later)**](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later) as a self-hosted [**Pockets**](https://github.com/runpockets/pockets) app with server-side `/data` persistence, hand-painted village & valley artwork, and quality-of-life HUD improvements — while keeping upstream's `README.md`, core game mechanics, and SQLite save schema untouched for clean upstream collaboration.
+
+> For upstream project info, motivation, and community links, see the original [README.md](./README.md).  
+> For detailed UX and gameplay feature notes, see [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md).
+
+---
+
+## Run in Pockets
+
+Install [Pockets](https://github.com/runpockets/pockets), then add this Pocket using any of the following:
+
+- **In Pockets UI:** **New pocket → GitHub** and select `thetoasteth/Pillage-First-Ask-Questions-Later` (branch `pockets-integration`)
+- **Via Pockets CLI:**
+  ```bash
+  pockets add thetoasteth/Pillage-First-Ask-Questions-Later
+  ```
+- **From a local clone:**
+  ```bash
+  pockets link .
+  ```
+  Then click **Build & start** in Pockets.
+
+### Runtime & Configuration
+
+- **Single non-root container:** `Containerfile` builds both the web frontend and Node game-engine server on `node:24-alpine`, serving on `0.0.0.0:8080` with a `GET /health` check.
+- **Persistent storage (`/data`):** Worlds, SQLite databases, uploads, and auto-generated secrets are persisted under `DATA_DIR` (defaults to `/data`), shared across browsers and devices instead of being tied to a single browser's OPFS storage.
+- **Declared `previewApis`:** `discord.com` (fetches the public member count for the community Discord invite badge).
+- **Declared `runtimeVariables`** (all optional; secrets auto-generate and persist in `DATA_DIR` when unset):
+  - `API_TOKEN` *(secret)* — Admin token (32+ chars) for managing bug reports and stats at `/bugs`.
+  - `UPLOAD_URL_SECRET` *(secret)* — Signing secret (32+ chars) for chunked game-world upload URLs.
+  - `PUBLIC_BASE_URL` *(plain)* — Optional external origin for signed upload URLs behind a reverse proxy.
+  - `ALLOWED_ORIGIN` *(plain)* — Optional comma-separated list of extra origins allowed for `/api/*` CORS.
+  - `UPLOAD_LINK_TTL_MINUTES` *(plain)* — Upload link lifetime in minutes (default `1440`; `0` disables expiry).
+
+---
+
+## Visual Improvements
+
+### Illustrated Valley & Village Backdrops
+
+Flat circular placeholders on the **Resources** and **Village** views have been replaced with hand-painted 16:10 backdrops that dynamically reflect whether your City Wall is built (`level 0` vs `level 1+`), with y-sorted building layers, theme-aware opaque tooltips, and dark-mode-safe artwork.
+
+| Resources Valley (Walled) | Resources Valley (Unwalled) |
+| :---: | :---: |
+| ![Resources Valley Walled](./apps/web/public/illustrations/valley-backdrop.jpg) | ![Resources Valley Unwalled](./apps/web/public/illustrations/valley-backdrop-unwalled.jpg) |
+
+| Village Courtyard (Walled) | Village Courtyard (Unwalled) |
+| :---: | :---: |
+| ![Village Courtyard Walled](./apps/web/public/illustrations/village-backdrop.jpg) | ![Village Courtyard Unwalled](./apps/web/public/illustrations/village-backdrop-unwalled.jpg) |
+
+### Feathered Resource Biomes & Starter Buildings
+
+Resource fields use feathered watercolor biome artwork (`Woodcutter`, `Clay Pit`, `Iron Mine`, `Wheat Field`) and courtyard plots display illustrated building sprites with an orbiting golden progress arc while actively upgrading, plus a click-to-enlarge modal preview in the building **Overview** tab.
+
+| Woodcutter | Clay Pit | Iron Mine | Wheat Field |
+| :---: | :---: | :---: | :---: |
+| <img src="./apps/web/public/illustrations/biome-wood.png" width="140" alt="Woodcutter biome" /> | <img src="./apps/web/public/illustrations/biome-clay.png" width="140" alt="Clay Pit biome" /> | <img src="./apps/web/public/illustrations/biome-iron.png" width="140" alt="Iron Mine biome" /> | <img src="./apps/web/public/illustrations/biome-wheat.png" width="140" alt="Wheat Field biome" /> |
+
+| Main Building | Warehouse | Granary | Rally Point |
+| :---: | :---: | :---: | :---: |
+| <img src="./apps/web/public/illustrations/building-main.png" width="140" alt="Main Building" /> | <img src="./apps/web/public/illustrations/building-warehouse.png" width="140" alt="Warehouse" /> | <img src="./apps/web/public/illustrations/building-granary.png" width="140" alt="Granary" /> | <img src="./apps/web/public/illustrations/building-rally-point.png" width="140" alt="Rally Point" /> |
+
+| Barracks | Stable | Marketplace | Under Construction |
+| :---: | :---: | :---: | :---: |
+| <img src="./apps/web/public/illustrations/building-barracks.png" width="140" alt="Barracks" /> | <img src="./apps/web/public/illustrations/building-stable.png" width="140" alt="Stable" /> | <img src="./apps/web/public/illustrations/building-marketplace.png" width="140" alt="Marketplace" /> | <img src="./apps/web/public/illustrations/building-scaffolding.png" width="140" alt="Construction scaffolding" /> |
+
+### HUD, Typography & Polish
+- **Refined theme & display typography:** Cleaner card borders, contrast-checked rarity/button/badge colors, and opaque popover-styled hover tooltips across light and dark modes.
+- **Uncluttered map views:** Only compact level badges appear over resource fields and courtyard buildings, with full stats on hover and an orbiting golden ring around actively upgrading slots.
+- **Building Overview artwork preview:** Resource and building illustrations appear on the right of the Overview card and open an enlarged detail modal on click.
+
+---
+
+## Gameplay & UX Improvements
+
+All additions focus on planning visibility and interaction ergonomics without altering game balance (full breakdown in [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md)):
+
+- **Expandable Troop Training Queue HUD Card:** Top-right edge-docked panel (mirroring the Construction Queue) showing active and queued unit batches across Barracks, Great Barracks, Stable, Great Stable, Workshop, Residence/Command Center, and Hospital/Asclepeion with live countdowns.
+- **Projected Resource Readiness Warnings:** Projects village production (including negative wheat), storage caps, build durations, and Roman dual-queue lanes forward to warn before a scheduled building upgrade—or chained higher-level upgrades on the same field—would auto-cancel for lacking resources.
+- **Open in Simulator from Unoccupied Oases:** One-click **Actions → Open in simulator** link in oasis popups that pre-fills Nature animals into the Rally Point Simulator.
+- **Past Adventures Log:** Paginated adventure history table right on the **Hero → Adventures** tab showing outcome, loot with item tooltips, HP before → after, XP earned, and report links (`GET /me/hero/adventures/reports`).
+- **Direct One-Click Upgrades & Center Village Summary:** Click level badges directly to upgrade across viewports, and hover the miniature center village on the Resources view for population, slots, wall level, storage, and queue status.
+- **Main Building Anchored to Center Slot 38:** Keeps the oversized centerpiece castle anchored at slot `38` during construction and rearrangement.
+- **Getting Started Guide:** Added `/getting-started` under Resources navigation for new players.
+
+---
+
+## Server Persistence & Reliability Improvements
+
+- **Server-Side SQLite Engine (`pocket/`):** Runs each game world in a Node SQLite worker thread backed by `/data`, pushing live event notifications to connected clients over SSE (`EventSource`).
+- **Browser Save Migration:** Detects existing browser OPFS saves and offers one-click migration into `/data` from both the Game Worlds list and the world-not-found screen, keeping the browser copy intact as a backup.
+- **Sleep/Wake Scheduler Hardening:** Prevents timers from stalling at `0:00:00` after laptop sleep or tab throttling by slicing long wall-clock timeouts, flushing overdue events on wake/RPC, and resyncing React Query caches when returning to the tab.
+
+---
+
+## Upstream Collaboration Philosophy
+
+This branch is intentionally structured to stay easy to rebase/merge with [jurerotar/Pillage-First-Ask-Questions-Later](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later):
+
+- **No custom SQLite schema migrations** — world `.sqlite` files remain 100% compatible with upstream exports/imports.
+- **No balance or core-mechanics forks** — combat, economy, hero systems, and unfinished upstream features (such as Hero Inventory) are left for upstream so work stays additive rather than competing.
+- **Original `README.md` preserved** — Pocket-specific documentation lives here in `POCKETS_README.md`, `POCKETS.md`, `POCKETS_CHANGES.md`, and `docs/UI_GAMEPLAY_IMPROVEMENTS.md`.
