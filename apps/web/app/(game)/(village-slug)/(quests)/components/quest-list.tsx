@@ -16,6 +16,7 @@ import {
   isHeroExperienceQuestReward,
   isQuestCollectable,
   isResourceQuestReward,
+  wasQuestCollected,
 } from '@pillage-first/utils/guards/quest';
 import {
   getQuestTexts,
@@ -70,6 +71,7 @@ const QuestReward = ({ reward }: QuestRewardProps) => {
 type QuestProgressMeterProps = {
   stages: QuestProgressStage[];
   label: string;
+  currentStepIndex?: number;
 };
 
 type QuestProgressStage = 'completed' | 'current' | 'upcoming';
@@ -98,7 +100,11 @@ const questProgressStageStyles: Record<QuestProgressStage, string> = {
   upcoming: 'bg-muted',
 };
 
-const QuestProgressMeter = ({ stages, label }: QuestProgressMeterProps) => {
+const QuestProgressMeter = ({
+  stages,
+  label,
+  currentStepIndex,
+}: QuestProgressMeterProps) => {
   const { t } = useTranslation();
   const totalQuests = stages.length;
 
@@ -112,7 +118,10 @@ const QuestProgressMeter = ({ stages, label }: QuestProgressMeterProps) => {
 
   // Each segment is one tier of the quest chain (e.g. level 1 → 2 → 3 …).
   // A tier counts as completed once its reward has been collected.
-  const currentStageIndex = stages.indexOf('current');
+  const currentStageIndex =
+    currentStepIndex !== undefined && currentStepIndex >= 0
+      ? currentStepIndex
+      : stages.indexOf('current');
   const stepLabel =
     currentStageIndex === -1
       ? t('All {{total}} steps done', { total: totalQuests })
@@ -165,6 +174,7 @@ type QuestListItemProps = {
   quest: Quest;
   questGroup: QuestGroup;
   showRewards: boolean;
+  isCompletedView?: boolean;
   isPending: boolean;
   currentResources: VillageResources;
   warehouseCapacity: number;
@@ -176,6 +186,7 @@ const QuestListItem = ({
   quest,
   questGroup,
   showRewards,
+  isCompletedView = false,
   isPending,
   currentResources,
   warehouseCapacity,
@@ -184,11 +195,15 @@ const QuestListItem = ({
 }: QuestListItemProps) => {
   const { t } = useTranslation();
   const isCollectable = isQuestCollectable(quest);
-  const isDone = isCollectable || questGroup.allCollected;
+  const isCollected = wasQuestCollected(quest);
+  const isDone = isCollectable || isCollected || questGroup.allCollected;
   const { title, description, count: target } = getQuestTexts(quest.id, t);
 
   const rewards = getQuestRewards(quest.id);
   const stages = getQuestProgressStages(questGroup.quests);
+  const stepIndex = questGroup.quests.findIndex(
+    (groupQuest) => groupQuest.id === quest.id,
+  );
 
   const resourceRewardAmount = useMemo(() => {
     let total = 0;
@@ -233,7 +248,7 @@ const QuestListItem = ({
         'relative rounded-lg border p-3 shadow-xs transition-colors',
         isCollectable
           ? 'border-primary/40 bg-primary/5'
-          : questGroup.allCollected
+          : isCollected || questGroup.allCollected
             ? 'border-border bg-muted/30 opacity-80'
             : 'border-border bg-card',
       )}
@@ -314,19 +329,32 @@ const QuestListItem = ({
             )}
           </div>
           <Text className="text-sm">{description}</Text>
-          <Text className="text-muted-foreground text-sm">
-            {stages.length > 1
-              ? t('Current step progress')
-              : t('Progress')}{' '}
-            <span className="inline-block font-semibold tabular-nums text-foreground">
-              {formatNumber(isDone ? target : Math.min(quest.progress, target))}
-              /{formatNumber(target)}
-            </span>
-          </Text>
-          {stages.length > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <Text className="text-muted-foreground text-sm">
+              {!isCompletedView && stages.length > 1
+                ? t('Current step progress')
+                : t('Progress')}{' '}
+              <span className="inline-block font-semibold tabular-nums text-foreground">
+                {formatNumber(
+                  isDone ? target : Math.min(quest.progress, target),
+                )}
+                /{formatNumber(target)}
+              </span>
+            </Text>
+            {isCompletedView && stages.length > 1 && stepIndex !== -1 && (
+              <Text className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                {t('Step {{current}} of {{total}}', {
+                  current: stepIndex + 1,
+                  total: stages.length,
+                })}
+              </Text>
+            )}
+          </div>
+          {!isCompletedView && stages.length > 1 && (
             <QuestProgressMeter
               label={t('Quest chain progress')}
               stages={stages}
+              currentStepIndex={isCollectable ? stepIndex : undefined}
             />
           )}
           {showRewards && (
@@ -448,7 +476,12 @@ export const QuestList = ({ quests }: QuestListProps) => {
   const warehouseCapacity = computedWarehouseCapacityEffect.total;
   const granaryCapacity = computedGranaryCapacityEffect.total;
 
-  const allQuestGroupsToShow = useMemo(() => {
+  const {
+    allQuestGroupsToShow,
+    collectableQuests,
+    inProgressQuestGroups,
+    completedQuests,
+  } = useMemo(() => {
     const grouped = groupQuestsById(quests);
 
     const sortedGroups = grouped.toSorted((a, b) => {
@@ -471,63 +504,71 @@ export const QuestList = ({ quests }: QuestListProps) => {
       return 0;
     });
 
-    const questGroupsToShow: { quest: Quest; questGroup: QuestGroup }[] = [];
+    const allGroups: { quest: Quest; questGroup: QuestGroup }[] = [];
+    const collectable: { quest: Quest; questGroup: QuestGroup }[] = [];
+    const inProgress: { quest: Quest; questGroup: QuestGroup }[] = [];
+    const completed: { quest: Quest; questGroup: QuestGroup }[] = [];
 
     for (const sortedGroup of sortedGroups) {
       const firstUncollectedQuest = sortedGroup.quests.find(
-        (quest) => quest.collectedAt === null,
+        (quest) => !wasQuestCollected(quest),
       );
       const quest = firstUncollectedQuest ?? sortedGroup.quests.at(-1);
 
-      if (!quest) {
-        continue;
+      if (quest) {
+        allGroups.push({ quest, questGroup: sortedGroup });
+
+        if (!sortedGroup.hasCollectible && !sortedGroup.allCollected) {
+          inProgress.push({ quest, questGroup: sortedGroup });
+        }
       }
 
-      questGroupsToShow.push({ quest, questGroup: sortedGroup });
-    }
-
-    return questGroupsToShow;
-  }, [quests]);
-
-  const counts = useMemo(() => {
-    let collectable = 0;
-    let inProgress = 0;
-    let completed = 0;
-
-    for (const { questGroup } of allQuestGroupsToShow) {
-      if (questGroup.hasCollectible) {
-        collectable += 1;
-      } else if (questGroup.allCollected) {
-        completed += 1;
-      } else {
-        inProgress += 1;
+      for (const groupQuest of sortedGroup.quests) {
+        if (isQuestCollectable(groupQuest)) {
+          collectable.push({ quest: groupQuest, questGroup: sortedGroup });
+        } else if (wasQuestCollected(groupQuest)) {
+          completed.push({ quest: groupQuest, questGroup: sortedGroup });
+        }
       }
     }
+
+    completed.sort(
+      (a, b) => (b.quest.collectedAt ?? 0) - (a.quest.collectedAt ?? 0),
+    );
 
     return {
-      all: allQuestGroupsToShow.length,
-      collectable,
-      inProgress,
-      completed,
+      allQuestGroupsToShow: allGroups,
+      collectableQuests: collectable,
+      inProgressQuestGroups: inProgress,
+      completedQuests: completed,
     };
-  }, [allQuestGroupsToShow]);
+  }, [quests]);
+
+  const counts = {
+    all: allQuestGroupsToShow.length,
+    collectable: collectableQuests.length,
+    inProgress: inProgressQuestGroups.length,
+    completed: completedQuests.length,
+  };
 
   const filteredQuestGroups = useMemo(() => {
-    if (statusFilter === 'all') {
-      return allQuestGroupsToShow;
+    switch (statusFilter) {
+      case 'all':
+        return allQuestGroupsToShow;
+      case 'collectable':
+        return collectableQuests;
+      case 'in-progress':
+        return inProgressQuestGroups;
+      case 'completed':
+        return completedQuests;
     }
-
-    return allQuestGroupsToShow.filter(({ questGroup }) => {
-      switch (statusFilter) {
-        case 'collectable':
-          return questGroup.hasCollectible;
-        case 'in-progress':
-          return !questGroup.hasCollectible && !questGroup.allCollected;
-        case 'completed':
-          return questGroup.allCollected;
-      }
-    });
-  }, [allQuestGroupsToShow, statusFilter]);
+  }, [
+    allQuestGroupsToShow,
+    collectableQuests,
+    completedQuests,
+    inProgressQuestGroups,
+    statusFilter,
+  ]);
 
   const pagination = usePagination<{ quest: Quest; questGroup: QuestGroup }>(
     filteredQuestGroups,
@@ -588,7 +629,8 @@ export const QuestList = ({ quests }: QuestListProps) => {
               key={quest.id}
               quest={quest}
               questGroup={questGroup}
-              showRewards={!questGroup.allCollected}
+              showRewards={!wasQuestCollected(quest)}
+              isCompletedView={statusFilter === 'completed'}
               isPending={isCollectingQuest}
               currentResources={currentResources}
               warehouseCapacity={warehouseCapacity}

@@ -12,6 +12,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CiCircleList } from 'react-icons/ci';
@@ -24,6 +25,7 @@ import {
   LuBookMarked,
   LuChevronLeft,
   LuChevronRight,
+  LuDices,
   LuKeyboard,
   LuMoon,
   LuScrollText,
@@ -63,6 +65,14 @@ import { PocketSyncStatusDot } from 'app/(game)/(village-slug)/components/pocket
 import { PreferencesUpdater } from 'app/(game)/(village-slug)/components/preferences-updater';
 import { ResourceCounter } from 'app/(game)/(village-slug)/components/resource-counter';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
+import { getUnseenUnlockedAchievements } from 'app/(game)/(village-slug)/components/tavern/tavern-achievements';
+import { TavernDialog } from 'app/(game)/(village-slug)/components/tavern/tavern-dialog';
+import {
+  type OpenTavernRequest,
+  subscribeToTavernOpenRequests,
+  useTavernState,
+} from 'app/(game)/(village-slug)/components/tavern/tavern-storage';
+import { TavernAchievementWatcher } from 'app/(game)/(village-slug)/components/tavern/tavern-watcher';
 import { TrainingQueue } from 'app/(game)/(village-slug)/components/training-queue';
 import { TroopList } from 'app/(game)/(village-slug)/components/troop-list';
 import { TroopMovements } from 'app/(game)/(village-slug)/components/troop-movements';
@@ -936,16 +946,20 @@ const VillageSelect = () => {
 type TopNavigationProps = {
   onDeveloperToolsToggle: () => void;
   onKeyboardShortcutsToggle: () => void;
+  onTavernToggle: () => void;
 };
 
 const TopNavigation = ({
   onDeveloperToolsToggle,
   onKeyboardShortcutsToggle,
+  onTavernToggle,
 }: TopNavigationProps) => {
   const { t } = useTranslation();
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
   const { preferences } = usePreferences();
   const { uiColorScheme } = use(CookieContext);
+  const tavernState = useTavernState();
+  const unseenTavernCount = getUnseenUnlockedAchievements(tavernState).length;
   const nextColorScheme = uiColorScheme === 'dark' ? 'light' : 'dark';
   const themeToggleLabel =
     uiColorScheme === 'dark'
@@ -1002,6 +1016,22 @@ const TopNavigation = ({
                       <LuSun className="size-5" />
                     ) : (
                       <LuMoon className="size-5" />
+                    )}
+                  </DesktopTopRowItem>
+                </li>
+                <li>
+                  <DesktopTopRowItem
+                    aria-label={t('Village Tavern')}
+                    data-tooltip-content={`${t('Village Tavern')} (T)`}
+                    className="relative"
+                    onClick={onTavernToggle}
+                  >
+                    <LuDices className="size-5" />
+                    {unseenTavernCount > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1 right-1 size-2 rounded-full bg-emerald-500 ring-2 ring-card"
+                      />
                     )}
                   </DesktopTopRowItem>
                 </li>
@@ -1134,11 +1164,20 @@ const TopNavigation = ({
 
 type MobileBottomNavigationProps = {
   onDeveloperToolsToggle: () => void;
+  onTavernToggle: () => void;
 };
 
-const MobileMoreNavigation = () => {
+type MobileMoreNavigationProps = {
+  onTavernToggle: () => void;
+};
+
+const MobileMoreNavigation = ({
+  onTavernToggle,
+}: MobileMoreNavigationProps) => {
   const { t } = useTranslation();
   const { uiColorScheme } = use(CookieContext);
+  const tavernState = useTavernState();
+  const unseenTavernCount = getUnseenUnlockedAchievements(tavernState).length;
   const nextColorScheme = uiColorScheme === 'dark' ? 'light' : 'dark';
   const itemClassName =
     'flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors';
@@ -1161,6 +1200,23 @@ const MobileMoreNavigation = () => {
         className="w-52 p-1"
       >
         <nav aria-label={t('More')}>
+          <PopoverClose
+            render={
+              <button
+                type="button"
+                className={clsx(itemClassName, 'justify-between')}
+                onClick={onTavernToggle}
+              >
+                <span className="flex items-center gap-3">
+                  <LuDices className="text-xl" />
+                  <span>{t('Village Tavern')}</span>
+                </span>
+                {unseenTavernCount > 0 && (
+                  <span className="inline-flex size-2 rounded-full bg-emerald-500" />
+                )}
+              </button>
+            }
+          />
           <PopoverClose
             nativeButton={false}
             render={
@@ -1282,6 +1338,7 @@ const MobileMoreNavigation = () => {
 
 const MobileBottomNavigation = ({
   onDeveloperToolsToggle,
+  onTavernToggle,
 }: MobileBottomNavigationProps) => {
   const { t } = useTranslation();
   const { preferences } = usePreferences();
@@ -1341,7 +1398,7 @@ const MobileBottomNavigation = ({
             </li>
           )}
           <li>
-            <MobileMoreNavigation />
+            <MobileMoreNavigation onTavernToggle={onTavernToggle} />
           </li>
         </ul>
       </nav>
@@ -1385,11 +1442,13 @@ const isAnyDialogOpen = () => {
 type GameKeyboardShortcutsProps = {
   isShortcutsDialogOpen: boolean;
   onOpenShortcutsDialog: () => void;
+  onOpenTavern: () => void;
 };
 
 const GameKeyboardShortcuts = ({
   isShortcutsDialogOpen,
   onOpenShortcutsDialog,
+  onOpenTavern,
 }: GameKeyboardShortcutsProps) => {
   const navigate = useNavigate();
   const { navigateToVillage } = useVillageSwitchNavigation();
@@ -1439,12 +1498,19 @@ const GameKeyboardShortcuts = ({
       ['r', () => runIfAllowed(() => void navigate('reports'))],
       ['q', () => runIfAllowed(() => void navigate('quests'))],
       ['o', () => runIfAllowed(() => void navigate('overview'))],
+      ['t', () => runIfAllowed(onOpenTavern)],
       ['[', () => runIfAllowed(() => switchVillageByOffset(-1))],
       [']', () => runIfAllowed(() => switchVillageByOffset(1))],
       ['shift+?', () => runIfAllowed(onOpenShortcutsDialog)],
       ['?', () => runIfAllowed(onOpenShortcutsDialog)],
     ],
-    [navigate, onOpenShortcutsDialog, runIfAllowed, switchVillageByOffset],
+    [
+      navigate,
+      onOpenShortcutsDialog,
+      onOpenTavern,
+      runIfAllowed,
+      switchVillageByOffset,
+    ],
   );
 
   useHotkeys(hotkeys, ['INPUT', 'TEXTAREA', 'SELECT'], false);
@@ -1471,6 +1537,7 @@ const KeyboardShortcutsDialog = ({
     { key: 'R', label: t('Reports') },
     { key: 'Q', label: t('Quests') },
     { key: 'O', label: t('Overview') },
+    { key: 'T', label: t('Village Tavern') },
     { key: '[', label: t('Previous village') },
     { key: ']', label: t('Next village') },
     { key: '?', label: t('Keyboard shortcuts') },
@@ -1546,6 +1613,21 @@ const GameLayout = memo<Route.ComponentProps>(
       closeModal: closeShortcutsDialog,
       toggleModal: toggleShortcutsDialog,
     } = useDialog();
+    const {
+      isOpen: isTavernOpen,
+      openModal: openTavern,
+      closeModal: closeTavern,
+      toggleModal: toggleTavern,
+    } = useDialog();
+    const [tavernOpenRequest, setTavernOpenRequest] =
+      useState<OpenTavernRequest>({});
+
+    useEffect(() => {
+      return subscribeToTavernOpenRequests((request) => {
+        setTavernOpenRequest(request);
+        openTavern();
+      });
+    }, [openTavern]);
 
     return (
       <div className="[-webkit-touch-callout:none] min-h-dvh flex flex-col">
@@ -1562,12 +1644,17 @@ const GameLayout = memo<Route.ComponentProps>(
                     <GameKeyboardShortcuts
                       isShortcutsDialogOpen={isShortcutsDialogOpen}
                       onOpenShortcutsDialog={openShortcutsDialog}
+                      onOpenTavern={openTavern}
                     />
+                  </Suspense>
+                  <Suspense fallback={null}>
+                    <TavernAchievementWatcher />
                     <TribeAssetPreloader />
                   </Suspense>
                   <TopNavigation
                     onDeveloperToolsToggle={toggleDeveloperTools}
                     onKeyboardShortcutsToggle={toggleShortcutsDialog}
+                    onTavernToggle={toggleTavern}
                   />
                   <TroopMovements />
                   <TrainingQueue />
@@ -1578,14 +1665,27 @@ const GameLayout = memo<Route.ComponentProps>(
                     </Suspense>
                   </div>
                   <DesktopAttributionFooter />
-                  <ConstructionQueue />
+                  <ConstructionQueue onOpenTavern={openTavern} />
                   <TroopList />
                   {!isWiderThanLg && (
                     <MobileBottomNavigation
                       onDeveloperToolsToggle={toggleDeveloperTools}
+                      onTavernToggle={toggleTavern}
                     />
                   )}
                   <PreferencesUpdater />
+                  <TavernDialog
+                    isOpen={isTavernOpen}
+                    initialTab={tavernOpenRequest.tab}
+                    initialGameId={tavernOpenRequest.gameId}
+                    onOpenChange={(open) => {
+                      if (open) {
+                        openTavern();
+                      } else {
+                        closeTavern();
+                      }
+                    }}
+                  />
                   <KeyboardShortcutsDialog
                     isOpen={isShortcutsDialogOpen}
                     onOpenChange={(open) => {

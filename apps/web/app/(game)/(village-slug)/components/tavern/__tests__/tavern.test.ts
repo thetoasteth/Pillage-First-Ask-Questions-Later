@@ -1,0 +1,317 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import {
+  getNewlyMetAchievementIds,
+  getUnseenUnlockedAchievements,
+  isTavernGameUnlocked,
+  TAVERN_ACHIEVEMENT_BY_ID,
+} from 'app/(game)/(village-slug)/components/tavern/tavern-achievements';
+import {
+  createDefaultTavernState,
+  ensureInitialVillageMergeGame,
+  getTavernState,
+  markAllTavernAchievementsSeen,
+  parseTavernState,
+  resetTavernStoreCacheForTests,
+  saveVillageMergeProgress,
+  setVillageMergeShowNumbers,
+  TAVERN_STORAGE_KEY,
+  unlockTavernAchievements,
+} from 'app/(game)/(village-slug)/components/tavern/tavern-storage';
+import type {
+  TavernProgressSnapshot,
+  VillageMergeBoard,
+  VillageMergeSavedGame,
+} from 'app/(game)/(village-slug)/components/tavern/tavern-types';
+import {
+  applyVillageMergeMove,
+  canMakeAnyMove,
+  createInitialVillageMergeGame,
+  getVillageMergeTileMetadata,
+} from 'app/(game)/(village-slug)/components/tavern/village-merge-engine';
+
+const boardFromValues = (rows: (number | null)[][]): VillageMergeBoard => {
+  let id = 1;
+  return rows.map((row) =>
+    row.map((value) => (value === null ? null : { id: id++, value })),
+  );
+};
+
+const valuesFromBoard = (board: VillageMergeBoard): (number | null)[][] =>
+  board.map((row) => row.map((tile) => tile?.value ?? null));
+
+const makeGame = (
+  rows: (number | null)[][],
+  overrides: Partial<VillageMergeSavedGame> = {},
+): VillageMergeSavedGame => ({
+  board: boardFromValues(rows),
+  score: 0,
+  moveCount: 0,
+  hasWon: false,
+  keepPlaying: false,
+  isGameOver: false,
+  nextTileId: 100,
+  ...overrides,
+});
+
+const baseSnapshot = (
+  overrides: Partial<TavernProgressSnapshot> = {},
+): TavernProgressSnapshot => ({
+  maxMainBuildingLevel: 1,
+  highestVillagePopulation: 2,
+  totalPopulation: 2,
+  villageCount: 1,
+  heroLevel: 0,
+  builtBuildingIds: new Set(['MAIN_BUILDING']),
+  villageMergeHighestTile: 0,
+  ...overrides,
+});
+
+describe('village-merge-engine', () => {
+  test('creates an initial 4x4 board with exactly two starter tiles', () => {
+    const game = createInitialVillageMergeGame(() => 0.1);
+    const values = valuesFromBoard(game.board)
+      .flat()
+      .filter((v): v is number => v !== null);
+
+    expect(values).toHaveLength(2);
+    expect(values.every((value) => value === 2 || value === 4)).toBe(true);
+    expect(game.score).toBe(0);
+    expect(game.isGameOver).toBe(false);
+    expect(game.hasWon).toBe(false);
+  });
+
+  test('merges each tile at most once per move and scores merged values', () => {
+    const game = makeGame([
+      [2, 2, 2, 2],
+      [4, 2, 2, null],
+      [null, null, null, null],
+      [null, null, null, null],
+    ]);
+
+    const result = applyVillageMergeMove(game, 'left', () => 0);
+
+    expect(result.moved).toBe(true);
+    expect(result.gainedScore).toBe(12);
+    expect(result.game.score).toBe(12);
+    expect(result.game.moveCount).toBe(1);
+
+    const row0 = valuesFromBoard(result.game.board)[0];
+    const row1 = valuesFromBoard(result.game.board)[1];
+    // Row 0: [2, 2, 2, 2] -> [4, 4, null, null] (spawn lands at first empty cell [0,2])
+    expect(row0?.[0]).toBe(4);
+    expect(row0?.[1]).toBe(4);
+    // Row 1: [4, 2, 2, null] -> [4, 4, null, null] (not [8, ...])
+    expect(row1).toEqual([4, 4, null, null]);
+  });
+
+  test('slides and merges cleanly in right, up, and down directions', () => {
+    const rightResult = applyVillageMergeMove(
+      makeGame([
+        [null, 2, null, 2],
+        [null, null, null, null],
+        [null, null, null, null],
+        [null, null, null, null],
+      ]),
+      'right',
+      () => 0,
+    );
+    expect(valuesFromBoard(rightResult.game.board)[0]?.[3]).toBe(4);
+    expect(rightResult.gainedScore).toBe(4);
+
+    const downResult = applyVillageMergeMove(
+      makeGame([
+        [8, null, null, null],
+        [null, null, null, null],
+        [8, null, null, null],
+        [null, null, null, null],
+      ]),
+      'down',
+      () => 0,
+    );
+    expect(valuesFromBoard(downResult.game.board)[3]?.[0]).toBe(16);
+    expect(downResult.gainedScore).toBe(16);
+
+    const upResult = applyVillageMergeMove(
+      makeGame([
+        [null, null, null, null],
+        [16, null, null, null],
+        [null, null, null, null],
+        [16, null, null, null],
+      ]),
+      'up',
+      () => 0,
+    );
+    expect(valuesFromBoard(upResult.game.board)[0]?.[0]).toBe(32);
+    expect(upResult.gainedScore).toBe(32);
+  });
+
+  test('does not spawn a tile or increment moveCount on a no-op move', () => {
+    const game = makeGame([
+      [2, 4, null, null],
+      [null, null, null, null],
+      [null, null, null, null],
+      [null, null, null, null],
+    ]);
+
+    const result = applyVillageMergeMove(game, 'left', () => 0);
+
+    expect(result.moved).toBe(false);
+    expect(result.game).toBe(game);
+  });
+
+  test('triggers victory on reaching 2048 and supports endless mode after keepPlaying', () => {
+    const game = makeGame([
+      [1024, 1024, null, null],
+      [null, null, null, null],
+      [null, null, null, null],
+      [null, null, null, null],
+    ]);
+
+    const winResult = applyVillageMergeMove(game, 'left', () => 0);
+    expect(winResult.justWon).toBe(true);
+    expect(winResult.game.hasWon).toBe(true);
+    expect(winResult.game.score).toBe(2048);
+
+    // Moves are paused while victory overlay is shown (keepPlaying = false)
+    const blocked = applyVillageMergeMove(winResult.game, 'right', () => 0);
+    expect(blocked.moved).toBe(false);
+
+    // After keepPlaying = true, player can continue toward 4096
+    const endless = applyVillageMergeMove(
+      { ...winResult.game, keepPlaying: true },
+      'right',
+      () => 0,
+    );
+    expect(endless.moved).toBe(true);
+  });
+
+  test('detects game over only when no empty cells and no adjacent matches remain', () => {
+    const lockedBoard = boardFromValues([
+      [2, 4, 8, 16],
+      [32, 64, 128, 256],
+      [2, 4, 8, 16],
+      [32, 64, 128, 256],
+    ]);
+    expect(canMakeAnyMove(lockedBoard)).toBe(false);
+
+    const mergeableFullBoard = boardFromValues([
+      [2, 4, 8, 16],
+      [32, 64, 128, 256],
+      [2, 4, 8, 16],
+      [32, 64, 256, 256],
+    ]);
+    expect(canMakeAnyMove(mergeableFullBoard)).toBe(true);
+  });
+
+  test('maps classic 2-2048 progression and endless tiles to village illustrations', () => {
+    expect(getVillageMergeTileMetadata(2).buildingId).toBe('WHEAT_FIELD');
+    expect(getVillageMergeTileMetadata(16).buildingId).toBe('IRON_MINE');
+    expect(getVillageMergeTileMetadata(256).buildingId).toBe('BARRACKS');
+    expect(getVillageMergeTileMetadata(2048).buildingId).toBe('MAIN_BUILDING');
+    expect(getVillageMergeTileMetadata(4096).buildingId).toBe('HEROS_MANSION');
+    expect(getVillageMergeTileMetadata(8192).buildingId).toBe('TREASURY');
+  });
+});
+
+describe('tavern-achievements and storage', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetTavernStoreCacheForTests();
+  });
+
+  test('unlocks Village Merge early via Main Building Lv. 3 or 25 population', () => {
+    const firstFoundations = TAVERN_ACHIEVEMENT_BY_ID.get('first-foundations')!;
+
+    expect(
+      firstFoundations.evaluate(
+        baseSnapshot({ maxMainBuildingLevel: 2, highestVillagePopulation: 15 }),
+      ).met,
+    ).toBe(false);
+
+    expect(
+      firstFoundations.evaluate(
+        baseSnapshot({ maxMainBuildingLevel: 3, highestVillagePopulation: 10 }),
+      ).met,
+    ).toBe(true);
+
+    expect(
+      firstFoundations.evaluate(
+        baseSnapshot({ maxMainBuildingLevel: 1, highestVillagePopulation: 25 }),
+      ).met,
+    ).toBe(true);
+  });
+
+  test('evaluates newly met achievements and unlocks Village Merge across browser storage', () => {
+    const initial = getTavernState();
+    expect(isTavernGameUnlocked(initial, 'village-merge')).toBe(false);
+
+    const newlyMet = getNewlyMetAchievementIds(
+      initial,
+      baseSnapshot({
+        maxMainBuildingLevel: 3,
+        highestVillagePopulation: 20,
+        totalPopulation: 20,
+        builtBuildingIds: new Set(['MAIN_BUILDING', 'MARKETPLACE']),
+      }),
+    );
+
+    expect(newlyMet).toContain('first-foundations');
+    expect(newlyMet).toContain('merchant-guild');
+
+    const unlocked = unlockTavernAchievements(newlyMet);
+    expect(unlocked).toEqual(newlyMet);
+
+    const updated = getTavernState();
+    expect(isTavernGameUnlocked(updated, 'village-merge')).toBe(true);
+    expect(getUnseenUnlockedAchievements(updated)).toEqual(newlyMet);
+
+    markAllTavernAchievementsSeen();
+    expect(getUnseenUnlockedAchievements(getTavernState())).toEqual([]);
+  });
+
+  test('persists Village Merge progress, discovered tiles, and number toggle safely', () => {
+    const saved = makeGame(
+      [
+        [2, 64, null, null],
+        [null, 256, null, null],
+        [null, null, null, null],
+        [null, null, null, null],
+      ],
+      { score: 1420, moveCount: 35 },
+    );
+
+    saveVillageMergeProgress(saved, { incrementGamesPlayed: true });
+    setVillageMergeShowNumbers(false);
+
+    const raw = window.localStorage.getItem(TAVERN_STORAGE_KEY);
+    expect(raw).not.toBeNull();
+
+    const reparsed = parseTavernState(raw);
+    expect(reparsed.villageMerge.bestScore).toBe(1420);
+    expect(reparsed.villageMerge.highestTile).toBe(256);
+    expect(reparsed.villageMerge.gamesPlayed).toBe(1);
+    expect(reparsed.villageMerge.showNumbers).toBe(false);
+    expect(reparsed.villageMerge.discoveredTiles).toEqual([2, 64, 256]);
+    expect(reparsed.villageMerge.savedGame?.moveCount).toBe(35);
+  });
+
+  test('initializes a starter board once via ensureInitialVillageMergeGame', () => {
+    ensureInitialVillageMergeGame();
+    const first = getTavernState().villageMerge;
+    expect(first.savedGame).not.toBeNull();
+    expect(first.gamesPlayed).toBe(1);
+    expect(first.discoveredTiles.length).toBeGreaterThanOrEqual(1);
+
+    // Calling again is a no-op once a saved board exists
+    ensureInitialVillageMergeGame();
+    expect(getTavernState().villageMerge.gamesPlayed).toBe(1);
+  });
+
+  test('falls back cleanly when localStorage contains malformed JSON', () => {
+    expect(parseTavernState('{not valid json')).toEqual(
+      createDefaultTavernState(),
+    );
+    expect(parseTavernState(JSON.stringify({ villageMerge: { savedGame: { board: [] } } }))
+      .villageMerge.savedGame).toBeNull();
+  });
+});

@@ -230,3 +230,29 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/components/construction-queue.tsx`
   - `apps/web/app/(game)/(village-slug)/components/training-queue.tsx`
   - `apps/web/app/(game)/(village-slug)/components/troop-list.tsx`
+
+---
+
+## Village Tavern & Optional Mini-Games
+
+### Achievement-Unlocked Village Tavern & Village Merge (2048)
+- **What changed:** Added an optional **Village Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) featuring an extensible browser-wide **Achievements** & **Games** hub with **Village Merge (2048)** as its first playable mini-game.
+- **Why it helps:** Gives players a completely optional, zero-balance-impact distraction while waiting on building timers—and surfaces unlockable mini-games and milestones right alongside Village and Global quests—without cluttering the illustrated Resources or Village views or touching core game mechanics / `.sqlite` saves.
+- **How it works:**
+  - Tracks account/browser-wide **Village Milestones** and **Tavern Mastery** achievements in `localStorage` (`pillage-first:tavern:v1`) from live village, population, building, and hero progress, notifying via illustrated toast and an unseen dot when unlocked.
+  - Unlocks **Village Merge (2048)** early via the **First Foundations** milestone (Main Building Level 3 or 25 village population) with live progress bars before unlock in both the Tavern modal and the **Quests → Tavern** tab (with a one-click **Play** button once unlocked).
+  - Maps classic `2`–`2048` tiles (plus endless `4096` / `8192`) to custom bold stylized medieval SVG emblems (`Wheat` stem → `Wood` logs → `Clay` bricks → `Iron` ingots → `Granary` sack → `Warehouse` chest → `Marketplace` stall → `Barracks` shield & swords → `Smithy` anvil → `Town Hall` banner → `Main Building` castle keep → `Hero's Mansion` plumed helm → `Treasury` crown) inside strict `aspect-square` cells with compact bottom-right value badges, an optional **Numbers / Art only** toggle, a discovered-tile progression strip, auto-saved boards, keyboard (`Arrows` / `WASD`) and touch swipe controls, and a live active-construction countdown banner at the top of the Tavern modal.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/components/tavern/village-merge-engine.ts`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/village-merge-icons.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/village-merge-game.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-achievements.ts`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-achievements-list.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-storage.ts`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-dialog.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-watcher.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/use-tavern-progress.ts`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/__tests__/tavern.test.ts`
+  - `apps/web/app/(game)/(village-slug)/(quests)/page.tsx`
+  - `apps/web/app/(game)/(village-slug)/layout.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/construction-queue.tsx`

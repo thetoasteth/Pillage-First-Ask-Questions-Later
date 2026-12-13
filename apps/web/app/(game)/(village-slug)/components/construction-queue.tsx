@@ -11,6 +11,7 @@ import {
   LuCircleAlert,
   LuClock,
   LuConstruction,
+  LuDices,
   LuGripVertical,
 } from 'react-icons/lu';
 import { MdCancel } from 'react-icons/md';
@@ -401,12 +402,14 @@ type ConstructionQueueContentProps = {
   isExtended: boolean;
   onClose: () => void;
   onToggle: () => void;
+  onOpenTavern?: () => void;
 };
 
 const ConstructionQueueContent = ({
   isExtended,
   onClose,
   onToggle,
+  onOpenTavern,
 }: ConstructionQueueContentProps) => {
   const { t } = useTranslation();
   const { mutate: cancelConstruction } = useCancelConstruction();
@@ -602,6 +605,21 @@ const ConstructionQueueContent = ({
           {totalCost}
           <ul className="flex max-w-full flex-col items-stretch gap-1 overflow-visible rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
             {slots.map((slot) => renderSlot(slot, true))}
+            {orderedEvents.length > 0 && onOpenTavern && (
+              <li className="pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenTavern();
+                  }}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-sm border border-border/70 bg-muted/60 px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  <LuDices className="size-3.5 shrink-0" />
+                  <span>{t('Waiting? Visit Village Tavern')}</span>
+                </button>
+              </li>
+            )}
           </ul>
         </>
       )}
@@ -666,7 +684,13 @@ const ConstructionQueueContent = ({
   );
 };
 
-export const ConstructionQueue = () => {
+type ConstructionQueueProps = {
+  onOpenTavern?: () => void;
+};
+
+export const ConstructionQueue = ({
+  onOpenTavern,
+}: ConstructionQueueProps = {}) => {
   const { shouldShowSidebars } = useGameLayoutState();
   const [isExtended, setIsExtended] = useState<boolean>(false);
 
@@ -679,6 +703,7 @@ export const ConstructionQueue = () => {
       <ConstructionQueueContent
         isExtended={isExtended}
         onClose={() => setIsExtended(false)}
+        onOpenTavern={onOpenTavern}
         onToggle={() => setIsExtended((current) => !current)}
       />
     </Suspense>
