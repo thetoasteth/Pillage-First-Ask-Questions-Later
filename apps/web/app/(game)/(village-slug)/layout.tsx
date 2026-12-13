@@ -1639,6 +1639,7 @@ const GameLayout = memo<Route.ComponentProps>(
                   <Tooltip
                     id="general-tooltip"
                     className="text-xs!"
+                    hidden={!isWiderThanLg}
                   />
                   <Suspense fallback={null}>
                     <GameKeyboardShortcuts
