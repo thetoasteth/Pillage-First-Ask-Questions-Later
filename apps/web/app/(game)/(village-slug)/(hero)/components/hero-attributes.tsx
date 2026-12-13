@@ -102,6 +102,14 @@ export const HeroAttributes = () => {
     calculateHeroLevel(experience);
   const gameWorldSpeed = server.configuration.speed;
   const effectiveHealthRegeneration = healthRegeneration * gameWorldSpeed;
+  const sharedProduction =
+    selectableAttributes.resourceProduction *
+    sharedProductionPerPoint *
+    gameWorldSpeed;
+  const focusedProduction =
+    selectableAttributes.resourceProduction *
+    focusedProductionPerPoint *
+    gameWorldSpeed;
 
   const [attributes, setAttributes] = useState(selectableAttributes);
 
@@ -550,9 +558,9 @@ export const HeroAttributes = () => {
                       ? sharedProductionPerPoint
                       : focusedProductionPerPoint;
                   const savedBonus =
-                    selectableAttributes.resourceProduction *
-                    ratePerPoint *
-                    gameWorldSpeed;
+                    option.value === 'shared'
+                      ? sharedProduction
+                      : focusedProduction;
                   const stagedBonus =
                     attributes.resourceProduction *
                     ratePerPoint *
@@ -591,10 +599,10 @@ export const HeroAttributes = () => {
                         {t(option.labelKey)}
                       </span>
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        +{formatNumber(savedBonus)} / h
+                        {`+${formatNumber(savedBonus)} / h`}
                         {stagedExtra > 0 && (
                           <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                            (+{formatNumber(stagedExtra)})
+                            {`(+${formatNumber(stagedExtra)})`}
                           </span>
                         )}
                       </span>
