@@ -39,6 +39,7 @@ import { InformationPopover } from 'app/(game)/components/information-popover';
 import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Alert } from 'app/components/ui/alert';
+import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import {
   Dialog,
@@ -122,9 +123,29 @@ export const BuildingCard = ({
   );
 };
 
+const ORDINAL_SUFFIX_BY_CATEGORY: Record<Intl.LDMLPluralRule, string> = {
+  zero: 'th',
+  one: 'st',
+  two: 'nd',
+  few: 'rd',
+  many: 'th',
+  other: 'th',
+};
+
+export const formatOrdinal = (value: number): string => {
+  const category = new Intl.PluralRules('en-US', { type: 'ordinal' }).select(
+    value,
+  );
+  return `${value}${ORDINAL_SUFFIX_BY_CATEGORY[category]}`;
+};
+
 export const BuildingOverview = () => {
   const { t } = useTranslation();
-  const { buildingId, buildingInstanceNumber } = use(BuildingCardContext);
+  const {
+    buildingId,
+    buildingInstanceNumber,
+    buildingConstructionReadinessAssessment,
+  } = use(BuildingCardContext);
   const { actualLevel, virtualLevel, isUpgrading, isDowngrading } =
     use(BuildingFieldContext);
 
@@ -134,20 +155,55 @@ export const BuildingOverview = () => {
   );
   const buildingName = t(`BUILDINGS.${building.id}.NAME`);
 
-  const buildingHeading =
+  const additionalInstanceNumber =
     buildingInstanceNumber !== undefined && buildingInstanceNumber > 1
-      ? `${buildingInstanceNumber}. ${buildingName}`
-      : buildingName;
+      ? buildingInstanceNumber
+      : null;
+  const amountRequirement =
+    buildingConstructionReadinessAssessment?.assessedRequirements.find(
+      (requirement) => requirement.type === 'amount',
+    );
+  const isAwaitingMaxLevelCopy =
+    additionalInstanceNumber !== null &&
+    amountRequirement !== undefined &&
+    !amountRequirement.fulfilled;
 
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex flex-col gap-1 md:max-w-4/5">
-        <Text
-          as="h2"
-          className="inline-flex"
-        >
-          {buildingHeading}
-        </Text>
+      <div className="flex flex-col gap-1 pr-10 sm:pr-0 md:max-w-4/5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Text
+            as="h2"
+            className="inline-flex"
+          >
+            {buildingName}
+          </Text>
+          {additionalInstanceNumber !== null && (
+            <Badge variant="secondary">
+              {t('{{ordinal}} copy', {
+                ordinal: formatOrdinal(additionalInstanceNumber),
+              })}
+            </Badge>
+          )}
+        </div>
+        {additionalInstanceNumber !== null && (
+          <Text className="text-xs text-muted-foreground">
+            {isAwaitingMaxLevelCopy
+              ? t(
+                  'Additional copy — upgrade an existing {{building}} to max level ({{maxLevel}}) to unlock.',
+                  {
+                    building: buildingName,
+                    maxLevel: building.maxLevel,
+                  },
+                )
+              : t(
+                  'Additional copy — stacks with your existing {{building}} in this village.',
+                  {
+                    building: buildingName,
+                  },
+                )}
+          </Text>
+        )}
       </div>
       {(isUpgrading || isDowngrading) && (
         <span className="inline-flex text-warning">
@@ -673,7 +729,8 @@ export const BuildingRequirements = () => {
             <Fragment key={assessedRequirement.id}>
               <li
                 className={clsx(
-                  assessedRequirement.type !== 'or' && 'whitespace-nowrap',
+                  assessedRequirement.type === 'building' &&
+                    'whitespace-nowrap',
                 )}
               >
                 <Text>
@@ -703,6 +760,7 @@ export const BuildingRequirements = () => {
                   {assessedRequirement.type === 'amount' &&
                     instanceAlreadyExists && (
                       <>
+                        {t('Existing')}{' '}
                         <VillageBuildingLink buildingId={buildingId} />{' '}
                         <span
                           className={clsx(
@@ -710,7 +768,7 @@ export const BuildingRequirements = () => {
                               'text-destructive',
                           )}
                         >
-                          {t('level {{level}}', { level: maxLevel })}
+                          {t('level {{level}} (max)', { level: maxLevel })}
                         </span>
                       </>
                     )}
