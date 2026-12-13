@@ -57,28 +57,13 @@ const getLinkHitboxClassName = (
   return 'absolute inset-x-[8%] top-[10%] bottom-[4%] rounded-2xl pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
 };
 
-const getBadgePositionClassName = (
-  buildingFieldId: number,
-  buildingId: BuildingFieldType['buildingId'],
-): string => {
-  if (buildingFieldId === 40) {
-    // Keep wall level centered directly on the compact gatehouse crest
-    return 'absolute absolute-centering pointer-events-none z-20';
-  }
+const getBadgePositionClassName = (buildingFieldId: number): string => {
   if (buildingFieldId <= 18) {
     // Anchor on the lower-right edge of each resource patch without spilling into neighbors
     return 'absolute right-[20%] bottom-[20%] pointer-events-none z-20';
   }
-  if (buildingId === 'MAIN_BUILDING') {
-    // Sit beside the lower-right turret base so slot 36's roof never clips the badge
-    return 'absolute right-[11%] bottom-[32%] pointer-events-none z-20';
-  }
-  if (buildingId === 'CRANNY') {
-    // Rest on the right grassy mound slope so the cellar entrance stays unobstructed
-    return 'absolute right-[10%] bottom-[16%] pointer-events-none z-20';
-  }
-  // Anchor cleanly at the bottom-right base of village buildings
-  return 'absolute right-[10%] bottom-[10%] pointer-events-none z-20';
+  // Center level badges directly on village buildings (including Main Building and Wall)
+  return 'absolute absolute-centering pointer-events-none z-20';
 };
 
 const noop = () => {};
@@ -143,7 +128,7 @@ const OccupiedBuildingFieldContent = ({
         {...linkProps}
       />
       {/* Building/resource name labels are intentionally omitted on illustrated map views; names appear in hover tooltips. */}
-      <div className={getBadgePositionClassName(buildingFieldId, buildingId)}>
+      <div className={getBadgePositionClassName(buildingFieldId)}>
         <BuildingUpgradeIndicator
           isHovered={isHovered}
           buildingField={buildingField}
