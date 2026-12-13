@@ -280,8 +280,8 @@ export const ServerCard = ({ server }: ServerCardProps) => {
         {activeLease && (
           <Badge variant={isLeasedByThisDevice ? 'secondary' : 'outline'}>
             {isLeasedByThisDevice
-              ? 'Checked out on this device'
-              : `In use on ${activeLease.deviceName}`}
+              ? 'Active on this device'
+              : `Active on ${activeLease.deviceName}`}
           </Badge>
         )}
       </div>

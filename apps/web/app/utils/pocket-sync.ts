@@ -43,6 +43,7 @@ export type PocketStartupProgress = {
 export type PocketSyncState = {
   conflictLease?: PublicWorldLease;
   conflictServerVersion?: number;
+  hasUnsyncedLocalChanges?: boolean;
   lastError: string | null;
   lastSyncedAt: number | null;
   latencyMs: number | null;

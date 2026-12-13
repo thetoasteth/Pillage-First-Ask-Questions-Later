@@ -1342,6 +1342,146 @@ parentPort.on('message', (msg) => {
     const worldMeta = await manager.getWorld('s-sync');
     assert.equal(worldMeta?.syncVersion, 5);
     assert.equal(worldMeta?.lease, undefined);
+
+    // Server-mode single-device lease: Device A opens with deviceId, Device B
+    // is blocked on /open and /checkout, lease-events SSE broadcasts takeover.
+    const openA = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/open', {
+        body: JSON.stringify({ deviceId: 'srv-a', deviceName: 'MacBook' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(openA.status, 200);
+    const openBodyA = (await openA.json()) as {
+      lease: { deviceName: string; mode: string };
+      leaseId: string;
+      serverTime: number;
+      version: number;
+    };
+    assert.equal(openBodyA.lease.deviceName, 'MacBook');
+    assert.equal(openBodyA.lease.mode, 'server');
+    assert.equal(typeof openBodyA.serverTime, 'number');
+
+    // Subscribe to lease-events SSE for Device A.
+    const sseController = new AbortController();
+    const leaseSseRes = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/lease-events', {
+        signal: sseController.signal,
+      }),
+    );
+    assert.equal(leaseSseRes.status, 200);
+    assert.match(
+      leaseSseRes.headers.get('content-type') ?? '',
+      /text\/event-stream/u,
+    );
+    const sseReader = leaseSseRes.body!.getReader();
+    const decoder = new TextDecoder();
+    const firstChunk = await sseReader.read();
+    const firstFrame = decoder.decode(firstChunk.value);
+    assert.match(firstFrame, /"type":"lease-changed"/u);
+    assert.match(firstFrame, /"deviceName":"MacBook"/u);
+
+    // Device A RPC with its own X-Lease-Id succeeds.
+    const rpcAOk = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/rpc', {
+        body: JSON.stringify({
+          body: { val: 'from-a' },
+          context: { playerId: 1 },
+          method: 'POST',
+          url: '/note',
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Lease-Id': openBodyA.leaseId,
+        },
+        method: 'POST',
+      }),
+    );
+    assert.equal(rpcAOk.status, 200);
+
+    // Device B without force is blocked on both /open (423) and /checkout (409).
+    const openBBlocked = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/open', {
+        body: JSON.stringify({ deviceId: 'srv-b', deviceName: 'Phone' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(openBBlocked.status, 423);
+
+    // Device B forces takeover via /checkout -> lease-events SSE immediately notifies Device A.
+    const takeoverPhone = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/checkout', {
+        body: JSON.stringify({
+          deviceId: 'srv-b',
+          deviceName: 'Phone',
+          force: true,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(takeoverPhone.status, 200);
+    const phoneCheckout = (await takeoverPhone.json()) as {
+      leaseId: string;
+      version: number;
+    };
+
+    const secondChunk = await sseReader.read();
+    const secondFrame = decoder.decode(secondChunk.value);
+    assert.match(secondFrame, /"deviceName":"Phone"/u);
+    sseController.abort();
+    await sseReader.cancel().catch(() => {});
+
+    // Device A RPC now rejected with 423 and Phone's lease metadata.
+    const rpcADisplaced = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/rpc', {
+        body: JSON.stringify({
+          body: null,
+          context: { playerId: 1 },
+          method: 'GET',
+          url: '/note',
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Lease-Id': openBodyA.leaseId,
+        },
+        method: 'POST',
+      }),
+    );
+    assert.equal(rpcADisplaced.status, 423);
+
+    // Heartbeat with mismatched baseVersion returns 409 VERSION_CONFLICT.
+    const hbStaleVersion = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/heartbeat', {
+        body: JSON.stringify({
+          baseVersion: 1,
+          leaseId: phoneCheckout.leaseId,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(hbStaleVersion.status, 409);
+    assert.equal(
+      ((await hbStaleVersion.json()) as { code: string }).code,
+      'VERSION_CONFLICT',
+    );
+
+    // Waiting past leaseTimeoutMs (120ms) still lets Phone renew if nobody else took over.
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    const hbRenewAfterIdle = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/heartbeat', {
+        body: JSON.stringify({
+          baseVersion: phoneCheckout.version,
+          leaseId: phoneCheckout.leaseId,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(hbRenewAfterIdle.status, 200);
   } finally {
     await manager.closeAll();
     await cleanup();

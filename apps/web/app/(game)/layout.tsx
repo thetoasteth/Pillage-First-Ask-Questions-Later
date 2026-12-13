@@ -16,6 +16,7 @@ import { env } from '@pillage-first/utils/env';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { GameStartupSplash } from 'app/(game)/components/game-startup-splash';
 import { Notifier } from 'app/(game)/components/notifier';
+import { PocketDeviceLockOverlay } from 'app/(game)/components/pocket-device-lock-overlay';
 import { serverExistAndLockMiddleware } from 'app/(game)/middleware/server-already-open-middleware';
 import { ApiProvider } from 'app/(game)/providers/api-provider';
 import { getGameWorldListing } from 'app/(public)/(game-worlds)/utils/game-world-listing';
@@ -163,6 +164,7 @@ const LayoutContent = memo<Route.ComponentProps>(
               >
                 <Outlet />
                 <Notifier serverSlug={serverSlug} />
+                <PocketDeviceLockOverlay />
               </ApiProvider>
             </Suspense>
           </GameStartupSplash>

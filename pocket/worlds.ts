@@ -31,12 +31,23 @@ const rpcTimeoutMs = 30_000;
 const closeTimeoutMs = 10_000;
 const sseKeepaliveMs = 25_000;
 
+export type LeaseMode = 'local' | 'server';
+
 export type PublicWorldLease = {
   acquiredAt: number;
   deviceId: string;
   deviceName: string;
   expiresAt: number;
   lastSyncedAt?: number;
+  mode?: LeaseMode;
+};
+
+export type LeaseChangeEvent = {
+  lease: PublicWorldLease | null;
+  leaseId: string | null;
+  serverTime: number;
+  type: 'lease-changed';
+  version: number;
 };
 
 type StoredWorldLease = PublicWorldLease & {
@@ -342,7 +353,12 @@ export class WorldManager {
   readonly #leaseTimeoutMs: number;
   readonly #maxSnapshotBackups: number;
   readonly #activeWorlds = new Map<string, ActiveWorld>();
+  readonly #leaseSubscribers = new Map<
+    string,
+    Set<(event: LeaseChangeEvent) => void>
+  >();
   #indexCache: WorldIndexFile | null = null;
+  #indexWriteChain: Promise<void> = Promise.resolve();
 
   public constructor({
     dataDir,
@@ -387,7 +403,37 @@ export class WorldManager {
       ...(lease.lastSyncedAt !== undefined
         ? { lastSyncedAt: lease.lastSyncedAt }
         : {}),
+      ...(lease.mode ? { mode: lease.mode } : {}),
     };
+  }
+
+  #buildLeaseChangeEvent(
+    entry?: WorldIndexEntry,
+    now = Date.now(),
+  ): LeaseChangeEvent {
+    const activeLease = this.#getActiveLease(entry, now);
+    return {
+      lease: this.#toPublicLease(activeLease, now) ?? null,
+      leaseId: activeLease?.leaseId ?? null,
+      serverTime: now,
+      type: 'lease-changed',
+      version: entry?.version ?? 1,
+    };
+  }
+
+  #notifyLeaseChange(slug: string, entry?: WorldIndexEntry): void {
+    const subscribers = this.#leaseSubscribers.get(slug);
+    if (!subscribers || subscribers.size === 0) {
+      return;
+    }
+    const event = this.#buildLeaseChangeEvent(entry);
+    for (const listener of subscribers) {
+      try {
+        listener(event);
+      } catch {
+        // Individual subscriber failure does not affect others.
+      }
+    }
   }
 
   #attachSyncMetadata(
@@ -467,11 +513,17 @@ export class WorldManager {
   }
 
   async #saveIndex(index: WorldIndexFile): Promise<void> {
-    await this.#ensureWorldsDir();
     this.#indexCache = index;
-    const tempPath = `${this.#indexPath}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    await writeFile(tempPath, `${JSON.stringify(index, null, 2)}\n`, 'utf8');
-    await rename(tempPath, this.#indexPath);
+    const serialized = `${JSON.stringify(index, null, 2)}\n`;
+    const run = async () => {
+      await this.#ensureWorldsDir();
+      const tempPath = `${this.#indexPath}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+      await writeFile(tempPath, serialized, 'utf8');
+      await rename(tempPath, this.#indexPath);
+    };
+    const next = this.#indexWriteChain.then(run, run);
+    this.#indexWriteChain = next.catch(() => {});
+    return next;
   }
 
   async #upsertIndexEntry(
@@ -803,6 +855,12 @@ export class WorldManager {
           break;
         }
         case 'notification': {
+          if (
+            isRecord(message.event) &&
+            message.event.eventKey === 'event:success'
+          ) {
+            void this.#bumpVersionOnServerWrite(slug).catch(() => {});
+          }
           for (const subscriber of active.sseSubscribers) {
             try {
               subscriber(message.event);
@@ -887,27 +945,75 @@ export class WorldManager {
     return entry;
   }
 
-  async #assertNotLeased(slug: string, force = false): Promise<void> {
+  async #assertLeaseAllowsServerAccess(
+    slug: string,
+    options: { force?: boolean; leaseId?: string } = {},
+  ): Promise<void> {
     const index = await this.#loadIndex();
     const entry = index.worlds[slug];
-    if (!entry?.lease) {
+    if (!entry) {
       return;
     }
 
     const now = Date.now();
-    if (entry.lease.expiresAt <= now || force) {
-      delete entry.lease;
-      await this.#saveIndex(index);
-      return;
+    const activeLease = this.#getActiveLease(entry, now);
+
+    if (activeLease) {
+      if (
+        options.leaseId &&
+        activeLease.mode === 'server' &&
+        activeLease.leaseId === options.leaseId
+      ) {
+        if (activeLease.expiresAt - now < this.#leaseTimeoutMs / 2) {
+          activeLease.expiresAt = now + this.#leaseTimeoutMs;
+          await this.#saveIndex(index);
+        }
+        return;
+      }
+
+      if (options.force) {
+        delete entry.lease;
+        await this.#saveIndex(index);
+        this.#notifyLeaseChange(slug, entry);
+        return;
+      }
+
+      throw {
+        code: 'WORLD_CHECKED_OUT',
+        lease: this.#toPublicLease(activeLease, now),
+        message: `This game world is currently open on ${activeLease.deviceName}.`,
+        name: 'WorldCheckedOutError',
+        version: entry.version ?? 1,
+      };
     }
 
-    throw {
-      code: 'WORLD_CHECKED_OUT',
-      lease: this.#toPublicLease(entry.lease, now),
-      message: `This game world is currently checked out on ${entry.lease.deviceName}.`,
-      name: 'WorldCheckedOutError',
-      version: entry.version ?? 1,
-    };
+    // No active lease currently. If the caller sent a server-mode leaseId,
+    // allow renewing if it was still the most recent lease (expired while idle)
+    // and nobody else took over or checked in; otherwise reject as displaced.
+    if (options.leaseId) {
+      if (
+        entry.lease &&
+        entry.lease.mode === 'server' &&
+        entry.lease.leaseId === options.leaseId
+      ) {
+        entry.lease.expiresAt = now + this.#leaseTimeoutMs;
+        await this.#saveIndex(index);
+        return;
+      }
+
+      throw {
+        code: 'LEASE_LOST',
+        message: 'World session is no longer active on this device.',
+        name: 'WorldCheckedOutError',
+        version: entry.version ?? 1,
+      };
+    }
+
+    if (entry.lease) {
+      delete entry.lease;
+      await this.#saveIndex(index);
+      this.#notifyLeaseChange(slug, entry);
+    }
   }
 
   async #bumpVersionOnServerWrite(slug: string): Promise<void> {
@@ -922,13 +1028,88 @@ export class WorldManager {
 
   public async openWorld(
     slug: string,
-    options: { force?: boolean } = {},
-  ): Promise<WorldServerMetadata> {
-    await this.#assertNotLeased(slug, options.force === true);
+    options: { deviceId?: string; deviceName?: string; force?: boolean } = {},
+  ): Promise<{
+    lease?: PublicWorldLease;
+    leaseId?: string;
+    server: WorldServerMetadata;
+    serverTime: number;
+    version: number;
+  }> {
+    const now = Date.now();
+
+    if (options.deviceId) {
+      const entry = await this.#ensureIndexEntry(slug);
+      if (!entry) {
+        throw makeError(
+          'MissingGameWorldDatabaseError',
+          'The database for this game world could not be found on the server.',
+        );
+      }
+
+      const activeLease = this.#getActiveLease(entry, now);
+      if (
+        activeLease &&
+        activeLease.deviceId !== options.deviceId &&
+        !options.force
+      ) {
+        throw {
+          code: 'WORLD_CHECKED_OUT',
+          lease: this.#toPublicLease(activeLease, now),
+          message: `This game world is currently open on ${activeLease.deviceName}.`,
+          name: 'WorldCheckedOutError',
+          version: entry.version ?? 1,
+        };
+      }
+
+      const active = await this.#getOrOpenActiveWorld(slug);
+      const server = await active.readyPromise;
+      active.worker.postMessage({ type: 'wake' });
+
+      const nextLease: StoredWorldLease = {
+        acquiredAt: now,
+        deviceId: options.deviceId,
+        deviceName: (options.deviceName ?? 'Browser').slice(0, 80) || 'Browser',
+        expiresAt: now + this.#leaseTimeoutMs,
+        leaseId: randomUUID(),
+        mode: 'server',
+      };
+
+      const index = await this.#loadIndex();
+      const current = index.worlds[slug] ?? entry;
+      const { lease: _oldLease, syncVersion: _oldVersion, ...cleanServer } =
+        server;
+      current.lease = nextLease;
+      current.version = current.version ?? 1;
+      current.server = {
+        ...cleanServer,
+        lastOpenedAt: now,
+      };
+      index.worlds[slug] = current;
+      await this.#saveIndex(index);
+      this.#notifyLeaseChange(slug, current);
+
+      return {
+        lease: this.#toPublicLease(nextLease, now)!,
+        leaseId: nextLease.leaseId,
+        server: this.#attachSyncMetadata(current.server, current),
+        serverTime: now,
+        version: current.version,
+      };
+    }
+
+    await this.#assertLeaseAllowsServerAccess(slug, {
+      force: options.force === true,
+    });
     const active = await this.#getOrOpenActiveWorld(slug);
     const server = await active.readyPromise;
     active.worker.postMessage({ type: 'wake' });
-    return this.#upsertIndexEntry(server, Date.now());
+    const saved = await this.#upsertIndexEntry(server, now);
+    return {
+      server: saved,
+      serverTime: now,
+      version: saved.syncVersion ?? 1,
+    };
   }
 
   public async rpc(
@@ -936,11 +1117,15 @@ export class WorldManager {
     payload: {
       body: unknown;
       context: { playerId: number };
+      leaseId?: string;
       method: string;
       url: string;
     },
   ): Promise<{ binary: boolean; data: unknown }> {
-    await this.#assertNotLeased(slug, false);
+    await this.#assertLeaseAllowsServerAccess(slug, {
+      force: false,
+      leaseId: payload.leaseId,
+    });
     const active = await this.#getOrOpenActiveWorld(slug);
     const id = active.nextRequestId++;
 
@@ -990,6 +1175,7 @@ export class WorldManager {
     | {
         conflict: true;
         lease: PublicWorldLease;
+        serverTime: number;
         version: number;
       }
     | {
@@ -997,6 +1183,7 @@ export class WorldManager {
         lease: PublicWorldLease;
         leaseId: string;
         server: WorldServerMetadata;
+        serverTime: number;
         version: number;
       }
   > {
@@ -1020,6 +1207,7 @@ export class WorldManager {
       return {
         conflict: true,
         lease: this.#toPublicLease(activeLease, now)!,
+        serverTime: now,
         version,
       };
     }
@@ -1034,6 +1222,7 @@ export class WorldManager {
       deviceName: options.deviceName.slice(0, 80) || 'Browser',
       expiresAt: now + this.#leaseTimeoutMs,
       leaseId: randomUUID(),
+      mode: 'local',
       ...(activeLease?.deviceId === options.deviceId &&
       activeLease.lastSyncedAt !== undefined
         ? { lastSyncedAt: activeLease.lastSyncedAt }
@@ -1050,12 +1239,14 @@ export class WorldManager {
     };
     index.worlds[slug] = current;
     await this.#saveIndex(index);
+    this.#notifyLeaseChange(slug, current);
 
     return {
       conflict: false,
       lease: this.#toPublicLease(nextLease, now)!,
       leaseId: nextLease.leaseId,
       server: this.#attachSyncMetadata(current.server, current),
+      serverTime: now,
       version: current.version,
     };
   }
@@ -1063,9 +1254,16 @@ export class WorldManager {
   public async heartbeatWorld(
     slug: string,
     leaseId: string,
+    options?: { baseVersion?: number },
   ): Promise<
-    | { expiresAt: number; ok: true; version: number }
-    | { lease?: PublicWorldLease; ok: false; version: number }
+    | { expiresAt: number; ok: true; serverTime: number; version: number }
+    | {
+        code: 'LEASE_LOST' | 'VERSION_CONFLICT';
+        lease?: PublicWorldLease;
+        ok: false;
+        serverTime: number;
+        version: number;
+      }
   > {
     const entry = await this.#ensureIndexEntry(slug);
     if (!entry) {
@@ -1076,10 +1274,37 @@ export class WorldManager {
     const version = entry.version ?? 1;
     const activeLease = this.#getActiveLease(entry, now);
 
-    if (!activeLease || activeLease.leaseId !== leaseId) {
+    if (activeLease && activeLease.leaseId !== leaseId) {
       return {
+        code: 'LEASE_LOST',
+        lease: this.#toPublicLease(activeLease, now),
+        ok: false,
+        serverTime: now,
+        version,
+      };
+    }
+
+    // Allow renewing our own lease even if it expired while this device slept,
+    // as long as no other device checked out or cleared it and the version still matches.
+    if (!entry.lease || entry.lease.leaseId !== leaseId) {
+      return {
+        code: 'LEASE_LOST',
         ...(activeLease ? { lease: this.#toPublicLease(activeLease, now) } : {}),
         ok: false,
+        serverTime: now,
+        version,
+      };
+    }
+
+    if (
+      options?.baseVersion !== undefined &&
+      options.baseVersion !== version
+    ) {
+      return {
+        code: 'VERSION_CONFLICT',
+        ...(activeLease ? { lease: this.#toPublicLease(activeLease, now) } : {}),
+        ok: false,
+        serverTime: now,
         version,
       };
     }
@@ -1088,10 +1313,12 @@ export class WorldManager {
     const current = index.worlds[slug] ?? entry;
     if (!current.lease || current.lease.leaseId !== leaseId) {
       return {
+        code: 'LEASE_LOST',
         ...(current.lease
           ? { lease: this.#toPublicLease(current.lease, now) }
           : {}),
         ok: false,
+        serverTime: now,
         version: current.version ?? 1,
       };
     }
@@ -1102,6 +1329,7 @@ export class WorldManager {
     return {
       expiresAt: current.lease.expiresAt,
       ok: true,
+      serverTime: now,
       version: current.version ?? 1,
     };
   }
@@ -1124,6 +1352,7 @@ export class WorldManager {
       if (entry.lease) {
         delete entry.lease;
         await this.#saveIndex(index);
+        this.#notifyLeaseChange(slug, entry);
       }
       return { ok: true, version };
     }
@@ -1134,6 +1363,7 @@ export class WorldManager {
 
     delete entry.lease;
     await this.#saveIndex(index);
+    this.#notifyLeaseChange(slug, entry);
     return { ok: true, version };
   }
 
@@ -1253,6 +1483,7 @@ export class WorldManager {
         expiresAt,
         lastSyncedAt: syncedAt,
         leaseId: options.leaseId || current.lease?.leaseId || randomUUID(),
+        mode: 'local',
       };
 
       const nextEntry: WorldIndexEntry = {
@@ -1263,6 +1494,7 @@ export class WorldManager {
       };
       index.worlds[slug] = nextEntry;
       await this.#saveIndex(index);
+      this.#notifyLeaseChange(slug, nextEntry);
 
       return {
         conflict: null,
@@ -1275,6 +1507,25 @@ export class WorldManager {
       await rm(stagedPath, { force: true });
       throw error;
     }
+  }
+
+  public subscribeLeaseEvents(
+    slug: string,
+    listener: (event: LeaseChangeEvent) => void,
+  ): () => void {
+    let set = this.#leaseSubscribers.get(slug);
+    if (!set) {
+      set = new Set();
+      this.#leaseSubscribers.set(slug, set);
+    }
+    set.add(listener);
+
+    return () => {
+      set?.delete(listener);
+      if (set && set.size === 0) {
+        this.#leaseSubscribers.delete(slug);
+      }
+    };
   }
 
   public async subscribeEvents(
@@ -1827,7 +2078,7 @@ export class WorldManager {
 
     // Routes with :slug
     const slugMatch =
-      /^\/api\/worlds\/([^/]+)(?:\/(open|rpc|events|export|duplicate|checkout|heartbeat|checkin|snapshot))?$/u.exec(
+      /^\/api\/worlds\/([^/]+)(?:\/(open|rpc|events|lease-events|export|duplicate|checkout|heartbeat|checkin|snapshot))?$/u.exec(
         pathname,
       );
     if (!slugMatch) {
@@ -1858,10 +2109,43 @@ export class WorldManager {
 
     // POST /api/worlds/:slug/open
     if (action === 'open' && method === 'POST') {
-      const force = url.searchParams.get('force') === '1';
+      let body: Record<string, unknown> | null = null;
+      const contentType = request.headers.get('content-type') ?? '';
+      if (contentType.includes('application/json') && request.body) {
+        try {
+          const parsed = await request.json();
+          if (isRecord(parsed)) {
+            body = parsed;
+          }
+        } catch {
+          return jsonResponse({ error: 'Request body must be JSON.' }, 400);
+        }
+      }
+
+      const force = url.searchParams.get('force') === '1' || body?.force === true;
+      const deviceId =
+        typeof body?.deviceId === 'string' && body.deviceId.trim().length > 0
+          ? body.deviceId.trim().slice(0, 128)
+          : undefined;
+      const deviceName =
+        typeof body?.deviceName === 'string' &&
+        body.deviceName.trim().length > 0
+          ? body.deviceName.trim().slice(0, 80)
+          : undefined;
+
       try {
-        const server = await this.openWorld(slug, { force });
-        return jsonResponse({ server });
+        const result = await this.openWorld(slug, {
+          ...(deviceId ? { deviceId } : {}),
+          ...(deviceName ? { deviceName } : {}),
+          force,
+        });
+        return jsonResponse({
+          ...(result.lease ? { lease: result.lease } : {}),
+          ...(result.leaseId ? { leaseId: result.leaseId } : {}),
+          server: result.server,
+          serverTime: result.serverTime,
+          version: result.version,
+        });
       } catch (error) {
         const serialized =
           isRecord(error) && typeof error.name === 'string'
@@ -1871,7 +2155,8 @@ export class WorldManager {
                 error instanceof Error ? error.message : 'Unable to open world.',
               );
         const extra =
-          isRecord(error) && error.code === 'WORLD_CHECKED_OUT'
+          isRecord(error) &&
+          (error.code === 'WORLD_CHECKED_OUT' || error.code === 'LEASE_LOST')
             ? {
                 code: error.code,
                 lease: error.lease,
@@ -1930,6 +2215,7 @@ export class WorldManager {
           lease: result.lease,
           leaseId: result.leaseId,
           server: result.server,
+          serverTime: result.serverTime,
           version: result.version,
         });
       } catch (error) {
@@ -1966,14 +2252,25 @@ export class WorldManager {
         return jsonResponse({ error: 'leaseId is required.' }, 400);
       }
 
+      const baseVersion =
+        typeof body.baseVersion === 'number' && Number.isInteger(body.baseVersion)
+          ? body.baseVersion
+          : undefined;
+
       try {
-        const result = await this.heartbeatWorld(slug, body.leaseId.trim());
+        const result = await this.heartbeatWorld(slug, body.leaseId.trim(), {
+          baseVersion,
+        });
         if (!result.ok) {
           return jsonResponse(
             {
-              code: 'LEASE_LOST',
-              error: 'World lease is no longer active on this device.',
+              code: result.code,
+              error:
+                result.code === 'VERSION_CONFLICT'
+                  ? 'A newer version of this world already exists on the Pocket server.'
+                  : 'World lease is no longer active on this device.',
               lease: result.lease,
+              serverTime: result.serverTime,
               version: result.version,
             },
             409,
@@ -1982,6 +2279,7 @@ export class WorldManager {
         return jsonResponse({
           expiresAt: result.expiresAt,
           ok: true,
+          serverTime: result.serverTime,
           version: result.version,
         });
       } catch (error) {
@@ -2186,10 +2484,13 @@ export class WorldManager {
         return jsonResponse({ error: 'Invalid RPC request payload.' }, 400);
       }
 
+      const leaseId = request.headers.get('x-lease-id')?.trim() || undefined;
+
       try {
         const result = await this.rpc(slug, {
           body: body.body ?? null,
           context: { playerId: body.context.playerId },
+          ...(leaseId ? { leaseId } : {}),
           method: body.method,
           url: body.url,
         });
@@ -2214,14 +2515,97 @@ export class WorldManager {
                 'Error',
                 error instanceof Error ? error.message : 'RPC error.',
               );
+        const extra =
+          isRecord(error) &&
+          (error.code === 'WORLD_CHECKED_OUT' || error.code === 'LEASE_LOST')
+            ? {
+                code: error.code,
+                lease: error.lease,
+                version: error.version,
+              }
+            : {};
         return jsonResponse(
           {
             error: serialized,
             eventKey: 'event:error',
+            ...extra,
           },
           statusForSerializedError(serialized),
         );
       }
+    }
+
+    // GET /api/worlds/:slug/lease-events (SSE — lightweight active-device lease notifications)
+    if (action === 'lease-events' && method === 'GET') {
+      const entry = await this.#ensureIndexEntry(slug);
+      if (!entry) {
+        return jsonResponse({ error: 'Game world not found.' }, 404);
+      }
+
+      const encoder = new TextEncoder();
+      let unsubscribe: (() => void) | null = null;
+      let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+
+      const stream = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          const closeStream = () => {
+            if (keepaliveTimer) {
+              clearInterval(keepaliveTimer);
+              keepaliveTimer = null;
+            }
+            if (unsubscribe) {
+              unsubscribe();
+              unsubscribe = null;
+            }
+            try {
+              controller.close();
+            } catch {}
+          };
+
+          const send = (chunk: string) => {
+            try {
+              controller.enqueue(encoder.encode(chunk));
+            } catch {
+              closeStream();
+            }
+          };
+
+          unsubscribe = this.subscribeLeaseEvents(slug, (event) => {
+            send(`data: ${JSON.stringify(event)}\n\n`);
+          });
+
+          const initial = this.#buildLeaseChangeEvent(entry);
+          send(`data: ${JSON.stringify(initial)}\n\n`);
+
+          keepaliveTimer = setInterval(() => {
+            send(': keepalive\n\n');
+          }, sseKeepaliveMs);
+          keepaliveTimer.unref();
+
+          request.signal.addEventListener('abort', closeStream, { once: true });
+        },
+        cancel: () => {
+          if (keepaliveTimer) {
+            clearInterval(keepaliveTimer);
+            keepaliveTimer = null;
+          }
+          if (unsubscribe) {
+            unsubscribe();
+            unsubscribe = null;
+          }
+        },
+      });
+
+      return new Response(stream, {
+        headers: {
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'X-Accel-Buffering': 'no',
+          'X-Content-Type-Options': 'nosniff',
+        },
+        status: 200,
+      });
     }
 
     // GET /api/worlds/:slug/events (SSE)
@@ -2229,9 +2613,13 @@ export class WorldManager {
       const encoder = new TextEncoder();
       let unsubscribe: (() => void) | null = null;
       let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+      const leaseId = url.searchParams.get('leaseId')?.trim() || undefined;
 
       try {
-        await this.#assertNotLeased(slug, false);
+        await this.#assertLeaseAllowsServerAccess(slug, {
+          force: false,
+          leaseId,
+        });
         // Ensure world is open before establishing SSE stream so errors return JSON status.
         await this.#getOrOpenActiveWorld(slug);
       } catch (error) {

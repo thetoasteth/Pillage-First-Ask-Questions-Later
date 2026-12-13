@@ -1,12 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import {
-  use,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { use, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   LuCloud,
   LuCloudOff,
@@ -88,26 +82,12 @@ export const PocketSyncStatusDot = () => {
 
 const PocketSyncStatusDotInner = () => {
   const { serverSlug } = use(ApiContext);
-  const notifiedConflictRef = useRef(false);
 
   const syncState = useSyncExternalStore(
     (onStoreChange) => subscribePocketSyncState(serverSlug, onStoreChange),
     () => getPocketSyncState(serverSlug),
     () => getPocketSyncState(serverSlug),
   );
-
-  useEffect(() => {
-    if (syncState.status === 'conflict' && !notifiedConflictRef.current) {
-      notifiedConflictRef.current = true;
-      toast.error('World sync conflict', {
-        description: syncState.conflictLease?.deviceName
-          ? `${syncState.conflictLease.deviceName} took over this world. Open Preferences to resolve.`
-          : 'Another device modified this world. Open Preferences to resolve.',
-      });
-    } else if (syncState.status !== 'conflict') {
-      notifiedConflictRef.current = false;
-    }
-  }, [syncState.conflictLease?.deviceName, syncState.status]);
 
   if (syncState.status === 'conflict') {
     return (
@@ -355,7 +335,9 @@ const PocketSyncSettingsSectionInner = () => {
       <Text className="text-sm text-muted-foreground">
         {syncState.mode === 'local'
           ? `Playing locally on this device and syncing snapshots to your Pocket every 2 minutes (last synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}).`
-          : 'Playing directly on your Pocket server.'}
+          : 'Playing directly on your Pocket server.'}{' '}
+        Only one device can play a world at a time — opening it elsewhere locks
+        this device automatically.
         {syncState.latencyMs !== null && (
           <>
             {' '}
@@ -421,49 +403,58 @@ const PocketSyncSettingsSectionInner = () => {
         </div>
       )}
 
-      {syncState.mode === 'local' && syncState.status !== 'conflict' && (
-        <div className="flex flex-wrap gap-2">
-          {syncNow && (
+        {syncState.mode === 'local' && syncState.status !== 'conflict' && (
+          <div className="flex flex-wrap gap-2">
+            {syncNow && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isBusy || syncState.status === 'syncing'}
+                onClick={handleManualSync}
+              >
+                <LuRefreshCw
+                  className={clsx(
+                    'size-3.5',
+                    (isBusy || syncState.status === 'syncing') && 'animate-spin',
+                  )}
+                />
+                Sync now
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
               disabled={isBusy || syncState.status === 'syncing'}
-              onClick={handleManualSync}
+              onClick={handleReloadFromServer}
             >
-              <LuRefreshCw
-                className={clsx(
-                  'size-3.5',
-                  (isBusy || syncState.status === 'syncing') && 'animate-spin',
-                )}
-              />
-              Sync now
+              <LuCloud className="size-3.5" />
+              Reload from server
             </Button>
-          )}
-          {exportLocalBackup && (
+            {exportLocalBackup && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isBusy}
+                onClick={handleDownloadBackup}
+              >
+                <LuDownload className="size-3.5" />
+                Download backup
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
               disabled={isBusy}
-              onClick={handleDownloadBackup}
+              onClick={() => {
+                clearPreloadedAssetsMarker();
+                window.location.reload();
+              }}
             >
-              <LuDownload className="size-3.5" />
-              Download backup
+              <LuRefreshCw className="size-3.5" />
+              Re-download local assets
             </Button>
-          )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={isBusy}
-            onClick={() => {
-              clearPreloadedAssetsMarker();
-              window.location.reload();
-            }}
-          >
-            <LuRefreshCw className="size-3.5" />
-            Re-download local assets
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
 
       <div className="flex flex-col gap-1.5 pt-1">
         <div className="text-sm font-semibold text-foreground">

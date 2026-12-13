@@ -4,12 +4,23 @@ import type { Server } from '@pillage-first/types/models/server';
 import { deserializeError } from '@pillage-first/utils/errors';
 import type { GameWorldListingEntry } from 'app/(public)/(game-worlds)/utils/game-world-listing';
 
+export type LeaseMode = 'local' | 'server';
+
 export type PublicWorldLease = {
   acquiredAt: number;
   deviceId: string;
   deviceName: string;
   expiresAt: number;
   lastSyncedAt?: number;
+  mode?: LeaseMode;
+};
+
+export type LeaseChangeEvent = {
+  lease: PublicWorldLease | null;
+  leaseId: string | null;
+  serverTime: number;
+  type: 'lease-changed';
+  version: number;
 };
 
 export class WorldCheckedOutError extends Error {
@@ -136,12 +147,31 @@ export const fetchServerWorldExists = async (
 
 export const openServerWorld = async (
   slug: string,
-  options?: { force?: boolean },
-): Promise<GameWorldListingEntry> => {
+  options?: { deviceId?: string; deviceName?: string; force?: boolean },
+): Promise<{
+  lease?: PublicWorldLease;
+  leaseId?: string;
+  server: GameWorldListingEntry;
+  serverTime?: number;
+  version: number;
+}> => {
   const query = options?.force ? '?force=1' : '';
+  const hasDeviceBody = Boolean(options?.deviceId);
   const response = await fetch(
     `/api/worlds/${encodeURIComponent(slug)}/open${query}`,
     {
+      ...(hasDeviceBody
+        ? {
+            body: JSON.stringify({
+              deviceId: options?.deviceId,
+              deviceName: options?.deviceName,
+              force: options?.force === true,
+            }),
+            headers: {
+              'Content-Type': 'application/json',
+            },
+          }
+        : {}),
       cache: 'no-store',
       method: 'POST',
     },
@@ -173,9 +203,19 @@ export const openServerWorld = async (
   }
 
   const payload = (await response.json()) as {
+    lease?: PublicWorldLease;
+    leaseId?: string;
     server: GameWorldListingEntry;
+    serverTime?: number;
+    version?: number;
   };
-  return payload.server;
+  return {
+    lease: payload.lease,
+    leaseId: payload.leaseId,
+    server: payload.server,
+    serverTime: payload.serverTime,
+    version: payload.version ?? payload.server.syncVersion ?? 1,
+  };
 };
 
 export const checkoutServerWorld = async (
@@ -231,11 +271,17 @@ export const checkoutServerWorld = async (
 export const heartbeatServerWorld = async (
   slug: string,
   leaseId: string,
-): Promise<{ expiresAt: number; version: number }> => {
+  options?: { baseVersion?: number },
+): Promise<{ expiresAt: number; serverTime?: number; version: number }> => {
   const response = await fetch(
     `/api/worlds/${encodeURIComponent(slug)}/heartbeat`,
     {
-      body: JSON.stringify({ leaseId }),
+      body: JSON.stringify({
+        ...(options?.baseVersion !== undefined
+          ? { baseVersion: options.baseVersion }
+          : {}),
+        leaseId,
+      }),
       cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
@@ -246,13 +292,14 @@ export const heartbeatServerWorld = async (
 
   if (response.status === 409) {
     const payload = await parseJsonSafe<{
+      code?: 'LEASE_LOST' | 'VERSION_CONFLICT';
       error?: string;
       lease?: PublicWorldLease;
       version?: number;
     }>(response);
     throw new WorldSyncConflictError(
       slug,
-      'LEASE_LOST',
+      payload?.code === 'VERSION_CONFLICT' ? 'VERSION_CONFLICT' : 'LEASE_LOST',
       payload?.version ?? 1,
       payload?.lease,
       payload?.error,
@@ -263,7 +310,11 @@ export const heartbeatServerWorld = async (
     await throwResponseError(response);
   }
 
-  return (await response.json()) as { expiresAt: number; version: number };
+  return (await response.json()) as {
+    expiresAt: number;
+    serverTime?: number;
+    version: number;
+  };
 };
 
 export const checkinServerWorld = async (
@@ -504,10 +555,18 @@ export const rpcServerWorld = async (
   request: {
     body?: unknown;
     context: RequestContext;
+    leaseId?: string;
     method: string;
     url: string;
   },
 ): Promise<{ data: unknown }> => {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (request.leaseId) {
+    headers['X-Lease-Id'] = request.leaseId;
+  }
+
   const response = await fetch(`/api/worlds/${encodeURIComponent(slug)}/rpc`, {
     body: JSON.stringify({
       body: request.body ?? null,
@@ -516,11 +575,29 @@ export const rpcServerWorld = async (
       url: request.url,
     }),
     cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers,
     method: 'POST',
   });
+
+  if (response.status === 423) {
+    const payload = await parseJsonSafe<{
+      code?: string;
+      error?: string | SerializedError;
+      lease?: PublicWorldLease;
+      version?: number;
+    }>(response);
+    const message =
+      typeof payload?.error === 'string'
+        ? payload.error
+        : payload?.error?.message;
+    throw new WorldSyncConflictError(
+      slug,
+      'LEASE_LOST',
+      payload?.version ?? 1,
+      payload?.lease,
+      message,
+    );
+  }
 
   if (!response.ok) {
     await throwResponseError(response);
@@ -535,8 +612,22 @@ export const rpcServerWorld = async (
   return (await response.json()) as { data: unknown };
 };
 
-export const createServerWorldEventsSource = (slug: string): EventSource => {
-  return new EventSource(`/api/worlds/${encodeURIComponent(slug)}/events`);
+export const createServerWorldEventsSource = (
+  slug: string,
+  leaseId?: string,
+): EventSource => {
+  const query = leaseId ? `?leaseId=${encodeURIComponent(leaseId)}` : '';
+  return new EventSource(
+    `/api/worlds/${encodeURIComponent(slug)}/events${query}`,
+  );
+};
+
+export const createServerWorldLeaseEventsSource = (
+  slug: string,
+): EventSource => {
+  return new EventSource(
+    `/api/worlds/${encodeURIComponent(slug)}/lease-events`,
+  );
 };
 
 export const createServerWorld = async (

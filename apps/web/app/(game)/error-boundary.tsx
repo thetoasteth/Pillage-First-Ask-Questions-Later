@@ -63,25 +63,27 @@ export const ErrorBoundary = () => {
         >
           <GameErrorContent
             variant="warning"
-            title="World is open on another device"
-            message={`Currently checked out on ${error.lease.deviceName} (${syncedText}).`}
+            title="World is active on another device"
+            message={`Currently open on ${error.lease.deviceName} (${syncedText}).`}
             description={
               <p className="text-foreground">
-                To keep your progress consistent, only one device plays a world
-                locally at a time. You can close it on the other device, or take
-                over here right now using the latest synced snapshot (v
-                {error.version}).
+                Only one device can play a world at a time so your stats and
+                progress stay in sync. Taking over here will lock the session on{' '}
+                <strong>{error.lease.deviceName}</strong> and load the latest
+                synced save (v{error.version}).
               </p>
             }
             steps={
               <>
                 <li>
-                  If the other device is still open, returning to Game worlds
-                  there uploads its latest progress and releases the lock.
+                  For the cleanest handoff, click <strong>Logout</strong> (or
+                  return to Game worlds) on {error.lease.deviceName} first so
+                  any recent progress finishes syncing.
                 </li>
                 <li>
-                  Otherwise, click <strong>Take over on this device</strong> to
-                  start playing locally here from the latest synced snapshot.
+                  Otherwise, click <strong>Play on this device</strong> below to
+                  lock {error.lease.deviceName} and continue here from the
+                  latest server save.
                 </li>
               </>
             }
@@ -91,24 +93,12 @@ export const ErrorBoundary = () => {
                   onClick={() => {
                     setPendingWorldOpenAction(error.slug, {
                       forceCheckout: true,
-                      preferMode: 'local',
+                      resolution: 'use-server',
                     });
                     window.location.reload();
                   }}
                 >
-                  Take over on this device
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setPendingWorldOpenAction(error.slug, {
-                      forceCheckout: true,
-                      preferMode: 'server',
-                    });
-                    window.location.reload();
-                  }}
-                >
-                  Open on Pocket server
+                  Play on this device (locks other device)
                 </Button>
                 <Link
                   to="/game-worlds"

@@ -200,20 +200,22 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/fixed-width-layout.tsx`
   - `apps/web/app/utils/time.ts`
 
-### Hybrid Local Play & Background Pocket Sync (Check-Out / Check-In)
-- **What changed:** Added a hybrid play mode that runs the game engine locally in the browser's OPFS SQLite Web Worker on high-latency HTTPS connections while keeping the Pocket server (`/data`) as the authoritative store with single-writer leases, Brotli/gzip snapshot transfers, rolling backups, and 2-minute background sync.
-- **Why it helps:** Eliminates multi-hundred-millisecond remote round trips on every click (e.g. switching between Resources and Village over Tailscale from another country) while keeping worlds synced and recoverable across devices.
+### Hybrid Local Play, Single-Device Lock & Background Pocket Sync
+- **What changed:** Added a hybrid play mode that runs the game engine locally in the browser's OPFS SQLite Web Worker on high-latency HTTPS connections while keeping the Pocket server (`/data`) as the authoritative store with single-active-device leases (for both Local and Server modes), instant SSE lock notifications, a full-screen **Playing on another device** lock overlay, Brotli/gzip snapshot transfers, rolling backups, server clock offset compensation, and reliable wake/logout sync.
+- **Why it helps:** Eliminates multi-hundred-millisecond remote round trips on every click (e.g. switching between Resources and Village over Tailscale) while making it impossible for two devices to silently diverge and show different stats.
 - **How it works:**
-  - **Auto mode** (default) measures Pocket `/health` RTT and automatically checks out the world locally when latency is ≥ 80 ms on a secure HTTPS origin (with manual **Auto / This device / Pocket server** toggles on `/game-worlds` and in the in-game sync status pill).
-  - Downloads a Brotli-compressed snapshot once (skipping the download if the browser's OPFS copy already matches the server version), runs every query and action locally in <5 ms, and uploads gzipped snapshots every 2 minutes, when hiding the tab, and on logout.
-  - Prevents silent overwrites with single-writer leases, active-device badges on world cards, take-over & unsynced-local conflict screens, one-click `.sqlite3` local backup downloads, and 5 rolling server backups per world.
+  - **One active device at a time:** Both Local and Server sessions hold an exclusive lease on the Pocket server and subscribe to lightweight `/api/worlds/:slug/lease-events` SSE updates (plus immediate lease checks on tab wake/focus). Opening or taking over a world on another device locks the previous device immediately behind a full-screen overlay with a one-click **Play on this device** takeover (plus backup/overwrite choices if unsynced local edits exist).
+  - **Auto mode** (default) measures Pocket `/health` RTT and automatically checks out the world locally when latency is ≥ 50 ms on a secure HTTPS origin (with manual **Auto / This device / Server** toggles in **Preferences → Pocket sync & local play** and an explicit **Reload from server** button).
+  - Downloads a Brotli-compressed snapshot once (skipping when the OPFS copy already matches the server version unless explicitly reloading from server), runs every query and action locally in <5 ms, hashes the local DB on manual **Sync now** and logout (with a 45s remote-friendly timeout and visible warning if offline) before releasing the lease, and keeps 5 rolling server backups per world.
 - **Key files:**
   - `pocket/worlds.ts`
   - `pocket/handler.ts`
   - `apps/web/app/utils/server-worlds-api.ts`
   - `apps/web/app/utils/pocket-sync.ts`
+  - `apps/web/app/(game)/utils/timer.ts`
   - `apps/web/app/(game)/workers/stage-world-snapshot-worker.ts`
   - `apps/web/app/(game)/providers/utils/api-worker-manager.ts`
+  - `apps/web/app/(game)/components/pocket-device-lock-overlay.tsx`
   - `apps/web/app/(game)/(village-slug)/components/pocket-sync-indicator.tsx`
   - `apps/web/app/(game)/error-boundary.tsx`
   - `apps/web/app/(public)/(game-worlds)/(index)/page.tsx`
