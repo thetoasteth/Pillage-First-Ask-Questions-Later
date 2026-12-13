@@ -237,20 +237,48 @@ const fetchAssetManifest = async (
   if (cachedManifest) {
     return cachedManifest;
   }
-  const response = await fetch('/api/assets-manifest', {
-    cache: 'no-cache',
-    method: 'GET',
-    signal,
-  });
-  if (!response.ok) {
-    return null;
+
+  let controller: AbortController | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let effectiveSignal = signal;
+
+  if (typeof AbortController !== 'undefined') {
+    controller = new AbortController();
+    if (signal) {
+      if (signal.aborted) {
+        controller.abort();
+      } else {
+        signal.addEventListener('abort', () => controller?.abort(), {
+          once: true,
+        });
+      }
+    }
+    timer = setTimeout(() => controller?.abort(), 4_000);
+    effectiveSignal = controller.signal;
   }
-  const manifest = (await response.json()) as AssetManifest;
-  if (!manifest?.files || manifest.files.length === 0) {
+
+  try {
+    const response = await fetch('/api/assets-manifest', {
+      cache: 'no-cache',
+      method: 'GET',
+      signal: effectiveSignal,
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const manifest = (await response.json()) as AssetManifest;
+    if (!manifest?.files || manifest.files.length === 0) {
+      return null;
+    }
+    cachedManifest = manifest;
+    return manifest;
+  } catch {
     return null;
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
-  cachedManifest = manifest;
-  return manifest;
 };
 
 const toCacheMatchingUrl = (assetPath: string): string => {
@@ -265,23 +293,100 @@ const toCacheMatchingUrl = (assetPath: string): string => {
   return assetPath;
 };
 
-let inFlightPreload: Promise<void> | null = null;
-let activeAbortController: AbortController | null = null;
+const matchAnyLocalCache = async (
+  localCache: Cache | null,
+  url: string,
+): Promise<Response | undefined> => {
+  if (localCache) {
+    const hit = await localCache.match(url, { ignoreSearch: true });
+    if (hit) {
+      return hit;
+    }
+  }
+  if (typeof window !== 'undefined' && 'caches' in window) {
+    try {
+      const anyHit = await window.caches.match(url, { ignoreSearch: true });
+      if (anyHit) {
+        return anyHit;
+      }
+    } catch {
+      // Ignore cache lookup failures.
+    }
+  }
+  return undefined;
+};
 
+const pruneStaleBuildAssets = async (
+  manifest: AssetManifest,
+): Promise<void> => {
+  const cache = await openLocalAssetsCache();
+  if (!cache) {
+    return;
+  }
+  try {
+    const validPaths = new Set(manifest.files.map((item) => item.path));
+    const keys = await cache.keys();
+    await Promise.all(
+      keys.map(async (req) => {
+        const pathname = new URL(req.url).pathname;
+        const isBuildHashedAsset =
+          pathname.startsWith('/assets/') ||
+          pathname.startsWith('/react-icons-sprite-');
+        if (isBuildHashedAsset && !validPaths.has(pathname)) {
+          await cache.delete(req).catch(() => {});
+        }
+      }),
+    );
+  } catch {
+    // Best-effort pruning.
+  }
+};
+
+let inFlightPreload: Promise<void> | null = null;
+let releaseBlockingWait: (() => void) | null = null;
+
+/**
+ * Unblocks the startup splash immediately when the user clicks Skip, letting
+ * any remaining asset downloads finish silently in the background instead of
+ * aborting and re-downloading from scratch on the next visit.
+ */
 export const skipActiveAssetPreload = (): void => {
-  activeAbortController?.abort();
+  const release = releaseBlockingWait;
+  releaseBlockingWait = null;
+  release?.();
 };
 
 const downloadManifestEntries = async (
   entries: AssetManifestEntry[],
   options: {
-    signal?: AbortSignal;
     onProgress?: (progress: AssetPreloadProgress) => void;
   } = {},
-): Promise<{ aborted: boolean; failedFiles: number; totalFiles: number }> => {
+): Promise<{ failedFiles: number; totalFiles: number }> => {
   const cache = await openLocalAssetsCache();
-  const totalFiles = entries.length;
-  const rawTotalBytes = entries.reduce((sum, item) => sum + item.size, 0);
+  const missingEntries: AssetManifestEntry[] = [];
+
+  // Check which entries are already cached (including Workbox precache) before
+  // reporting progress or issuing any network requests.
+  await Promise.all(
+    entries.map(async (entry) => {
+      const url = toCacheMatchingUrl(entry.path);
+      const cachedRes = await matchAnyLocalCache(cache, url);
+      if (cachedRes) {
+        if (isIllustrationPath(entry.path)) {
+          await registerBlobUrl(entry.path, cachedRes);
+        }
+        return;
+      }
+      missingEntries.push(entry);
+    }),
+  );
+
+  const totalFiles = missingEntries.length;
+  if (totalFiles === 0) {
+    return { failedFiles: 0, totalFiles: 0 };
+  }
+
+  const rawTotalBytes = missingEntries.reduce((sum, item) => sum + item.size, 0);
   const totalBytes = Math.max(1, rawTotalBytes);
   let completedFiles = 0;
   let completedBytes = 0;
@@ -304,54 +409,35 @@ const downloadManifestEntries = async (
 
   emit();
 
-  if (totalFiles === 0) {
-    return { aborted: false, failedFiles: 0, totalFiles: 0 };
-  }
-
   const worker = async () => {
-    while (!options.signal?.aborted) {
+    while (true) {
       const index = cursor;
       cursor += 1;
       if (index >= totalFiles) {
         return;
       }
 
-      const entry = entries[index]!;
+      const entry = missingEntries[index]!;
       const url = toCacheMatchingUrl(entry.path);
       try {
-        // Reuse previously cached entries across updates (unchanged illustrations/icons).
-        let cachedRes = cache
-          ? await cache.match(url, { ignoreSearch: false })
-          : undefined;
-
-        if (!cachedRes) {
-          const fetched = await fetch(url, {
-            cache: 'force-cache',
-            credentials: 'same-origin',
-            method: 'GET',
-            signal: options.signal,
-          });
-          if (fetched.ok) {
-            if (cache) {
-              await cache.put(url, fetched.clone()).catch(() => {});
-            }
-            cachedRes = fetched;
-          } else {
-            failedFiles += 1;
+        const fetched = await fetch(url, {
+          cache: 'force-cache',
+          credentials: 'same-origin',
+          method: 'GET',
+        });
+        if (fetched.ok) {
+          if (cache) {
+            await cache.put(url, fetched.clone()).catch(() => {});
           }
-        }
-
-        if (cachedRes) {
           if (isIllustrationPath(entry.path)) {
-            await registerBlobUrl(entry.path, cachedRes);
+            await registerBlobUrl(entry.path, fetched);
           } else {
-            await cachedRes.arrayBuffer().catch(() => {});
+            await fetched.arrayBuffer().catch(() => {});
           }
+        } else {
+          failedFiles += 1;
         }
       } catch {
-        if (options.signal?.aborted) {
-          return;
-        }
         failedFiles += 1;
       }
 
@@ -365,7 +451,6 @@ const downloadManifestEntries = async (
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
   return {
-    aborted: Boolean(options.signal?.aborted),
     failedFiles,
     totalFiles,
   };
@@ -400,54 +485,80 @@ export const preloadPocketAssetsIfNeeded = async (options?: {
     return;
   }
 
-  if (inFlightPreload) {
-    return inFlightPreload;
+  // Returning browser after a Pocket rebuild/update: already-cached assets
+  // hydrate immediately so startup is instant, while any changed chunks or
+  // newly added illustrations warm up silently in the background.
+  const runInBackground = !options?.force && alreadyLoaded !== null;
+  if (runInBackground) {
+    await hydrateIllustrationBlobUrlsFromCache();
   }
 
-  const run = async (): Promise<void> => {
-    const controller = new AbortController();
-    activeAbortController = controller;
-
-    try {
-      const manifest = await fetchAssetManifest(controller.signal);
-      if (!manifest) {
-        return;
-      }
-
-      if (!options?.force && alreadyLoaded === manifest.buildId) {
-        await hydrateIllustrationBlobUrlsFromCache();
-        return;
-      }
-
-      const coreEntries = manifest.files.filter(
-        (entry) => !isTribeIllustrationPath(entry.path),
-      );
-      const result = await downloadManifestEntries(coreEntries, {
-        onProgress: options?.onProgress,
-        signal: controller.signal,
-      });
-
-      if (
-        !result.aborted &&
-        result.failedFiles <= Math.max(2, Math.floor(result.totalFiles * 0.02))
-      ) {
-        setPreloadedAssetsBuildId(manifest.buildId);
-        hydratedDefaultFromCache = true;
-      }
-    } catch {
-      // Aborted (user clicked Skip) or network hiccup — allow entering the game.
-    } finally {
-      if (activeAbortController === controller) {
-        activeAbortController = null;
-      }
+  const startPreload = () => {
+    if (inFlightPreload) {
+      return inFlightPreload;
     }
+
+    const run = async (): Promise<void> => {
+      try {
+        const manifest = await fetchAssetManifest();
+        if (!manifest) {
+          await hydrateIllustrationBlobUrlsFromCache();
+          return;
+        }
+
+        if (!options?.force && alreadyLoaded === manifest.buildId) {
+          await hydrateIllustrationBlobUrlsFromCache();
+          return;
+        }
+
+        const coreEntries = manifest.files.filter(
+          (entry) => !isTribeIllustrationPath(entry.path),
+        );
+        const result = await downloadManifestEntries(coreEntries, {
+          onProgress: runInBackground ? undefined : options?.onProgress,
+        });
+
+        if (
+          result.failedFiles <=
+          Math.max(2, Math.floor(result.totalFiles * 0.02))
+        ) {
+          setPreloadedAssetsBuildId(manifest.buildId);
+          hydratedDefaultFromCache = true;
+          void pruneStaleBuildAssets(manifest);
+        }
+      } catch {
+        // Network hiccup — allow entering the game with cached/on-demand assets.
+      }
+    };
+
+    inFlightPreload = run().finally(() => {
+      inFlightPreload = null;
+    });
+    return inFlightPreload;
   };
 
-  inFlightPreload = run().finally(() => {
-    inFlightPreload = null;
-  });
+  const task = startPreload();
+  if (runInBackground) {
+    return;
+  }
 
-  return inFlightPreload;
+  // On a brand-new browser (cold cache), await initial download unless the
+  // user clicks Skip (which unblocks startup while finishing in background).
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (releaseBlockingWait === finish) {
+        releaseBlockingWait = null;
+      }
+      resolve();
+    };
+    releaseBlockingWait = finish;
+    void task.finally(finish);
+  });
 };
 
 /**
@@ -503,7 +614,6 @@ export const preloadTribeIllustrationsIfNeeded = async (
 
       const result = await downloadManifestEntries(tribeEntries);
       if (
-        !result.aborted &&
         result.failedFiles <= Math.max(1, Math.floor(result.totalFiles * 0.02))
       ) {
         setPreloadedTribeBuildId(tribe, manifest.buildId);

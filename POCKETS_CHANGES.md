@@ -108,3 +108,4 @@
 - Persist Village Tavern achievements and Village Merge (2048) boards in /data/tavern.json across devices
 - Refine Village Tavern and Village Merge dark-mode board and dialog palette
 - Fix false device-lockouts after mobile backgrounding or offline periods and allow offline local play recovery
+- Make local asset preloading skip already-cached files, run rebuild deltas silently in the background, and prune stale build chunks
