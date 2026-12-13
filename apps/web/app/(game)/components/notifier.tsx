@@ -8,6 +8,7 @@ import type {
   ScheduledBuildingConstructionCancelledNotificationEvent,
 } from '@pillage-first/types/api-events';
 import type { Server } from '@pillage-first/types/models/server';
+import type { Tribe } from '@pillage-first/types/models/tribe';
 import type { Troop } from '@pillage-first/types/models/troop';
 import type { Village } from '@pillage-first/types/models/village';
 import { formatNumber } from '@pillage-first/utils/format';
@@ -29,6 +30,7 @@ import {
 import { tileIdToCoordinates } from '@pillage-first/utils/map';
 import { usePlayerVillageListing } from 'app/(game)/(village-slug)/hooks/use-player-village-listing';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
+import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { useApiWorker } from 'app/(game)/hooks/use-api-worker';
 import { isGameNotificationEnabled } from 'app/(game)/hooks/use-game-notification-preferences';
 import { useGameToast } from 'app/(game)/hooks/use-game-toast';
@@ -50,6 +52,7 @@ type NotificationFactoryArgs = {
   t: TFunction;
   mapSize: Server['configuration']['mapSize'];
   playerVillagesMap: Map<Village['id'], Village['name']>;
+  tribe: Tribe;
 };
 
 type NotificationInfo = {
@@ -146,7 +149,7 @@ const getGatheredResourcesText = (
 
 const getEventResolvedInfo = (
   event: EventApiNotificationEvent,
-  { t, mapSize, playerVillagesMap }: NotificationFactoryArgs,
+  { t, mapSize, playerVillagesMap, tribe }: NotificationFactoryArgs,
 ): NotificationInfo | undefined => {
   if (isBuildingLevelChangeEvent(event)) {
     const villageName = playerVillagesMap.get(event.villageId)!;
@@ -178,7 +181,8 @@ const getEventResolvedInfo = (
       browserBody: villageName,
       browserEnabledByDefault: true,
       illustrationSrc:
-        getBuildingIllustrationSrc(event.buildingId, { level }) ?? undefined,
+        getBuildingIllustrationSrc(event.buildingId, { level, tribe }) ??
+        undefined,
       body: t(
         isDowngradeEvent
           ? '{{buildingName}} was downgraded to level {{level}} in {{villageName}}'
@@ -206,7 +210,8 @@ const getEventResolvedInfo = (
       browserTitle: t('{{unitName}} researched', { unitName }),
       browserBody: villageName,
       browserEnabledByDefault: true,
-      illustrationSrc: '/illustrations/building-academy.webp',
+      illustrationSrc:
+        getBuildingIllustrationSrc('ACADEMY', { tribe }) ?? undefined,
     };
   }
 
@@ -228,7 +233,8 @@ const getEventResolvedInfo = (
       }),
       browserBody: villageName,
       browserEnabledByDefault: true,
-      illustrationSrc: '/illustrations/building-smithy.webp',
+      illustrationSrc:
+        getBuildingIllustrationSrc('SMITHY', { tribe }) ?? undefined,
       body: t(
         '{{unitName}} was upgraded to level {{level}} in {{villageName}}',
         {
@@ -286,7 +292,8 @@ const getEventResolvedInfo = (
       toastTitle: t('Gathering expedition returned to {{villageName}}', {
         villageName,
       }),
-      illustrationSrc: '/illustrations/building-gatherers-hut.webp',
+      illustrationSrc:
+        getBuildingIllustrationSrc('GATHERERS_HUT', { tribe }) ?? undefined,
       body: t('{{resources}} gathered by {{count}} troops', {
         count: troopAmount,
         resources: getGatheredResourcesText(troopAmount, t),
@@ -301,7 +308,8 @@ const getEventResolvedInfo = (
       toastTitle: t('Hunting party returned to {{villageName}}', {
         villageName,
       }),
-      illustrationSrc: '/illustrations/building-hunters-lodge.webp',
+      illustrationSrc:
+        getBuildingIllustrationSrc('HUNTERS_LODGE', { tribe }) ?? undefined,
       body: t('Hunting party returned with captured animals.', {
         level: event.huntingPartyLevel,
       }),
@@ -313,7 +321,7 @@ const getEventResolvedInfo = (
 
 const getEventCreatedInfo = (
   event: EventApiNotificationEvent,
-  { t, mapSize, playerVillagesMap }: NotificationFactoryArgs,
+  { t, mapSize, playerVillagesMap, tribe }: NotificationFactoryArgs,
 ): NotificationInfo | undefined => {
   if (isBuildingLevelChangeEvent(event)) {
     const villageName = playerVillagesMap.get(event.villageId)!;
@@ -333,7 +341,8 @@ const getEventCreatedInfo = (
         },
       ),
       illustrationSrc:
-        getBuildingIllustrationSrc(event.buildingId, { level }) ?? undefined,
+        getBuildingIllustrationSrc(event.buildingId, { level, tribe }) ??
+        undefined,
     };
   }
 
@@ -346,7 +355,8 @@ const getEventCreatedInfo = (
         unitName,
         villageName,
       }),
-      illustrationSrc: '/illustrations/building-academy.webp',
+      illustrationSrc:
+        getBuildingIllustrationSrc('ACADEMY', { tribe }) ?? undefined,
     };
   }
 
@@ -364,7 +374,8 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
-      illustrationSrc: '/illustrations/building-smithy.webp',
+      illustrationSrc:
+        getBuildingIllustrationSrc('SMITHY', { tribe }) ?? undefined,
     };
   }
 
@@ -460,7 +471,8 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
-      illustrationSrc: '/illustrations/building-gatherers-hut.webp',
+      illustrationSrc:
+        getBuildingIllustrationSrc('GATHERERS_HUT', { tribe }) ?? undefined,
     };
   }
 
@@ -475,7 +487,8 @@ const getEventCreatedInfo = (
           villageName,
         },
       ),
-      illustrationSrc: '/illustrations/building-hunters-lodge.webp',
+      illustrationSrc:
+        getBuildingIllustrationSrc('HUNTERS_LODGE', { tribe }) ?? undefined,
     };
   }
 
@@ -515,7 +528,7 @@ const getEventCreatedInfo = (
 
 const getScheduledBuildingConstructionCancelledInfo = (
   event: ScheduledBuildingConstructionCancelledNotificationEvent,
-  { t, playerVillagesMap }: NotificationFactoryArgs,
+  { t, playerVillagesMap, tribe }: NotificationFactoryArgs,
 ): NotificationInfo => {
   const villageName = playerVillagesMap.get(event.villageId)!;
   const buildingName = t(`BUILDINGS.${event.buildingId}.NAME`);
@@ -552,7 +565,8 @@ const getScheduledBuildingConstructionCancelledInfo = (
       },
     ),
     illustrationSrc:
-      getBuildingIllustrationSrc(event.buildingId, { level }) ?? undefined,
+      getBuildingIllustrationSrc(event.buildingId, { level, tribe }) ??
+      undefined,
     body,
   };
 };
@@ -570,6 +584,7 @@ export const Notifier = ({ serverSlug }: NotifierProps) => {
   const isTabFocused = useTabFocus();
   const { server, mapSize } = useServer();
   const { playerVillages } = usePlayerVillageListing();
+  const tribe = useTribe();
 
   const playerVillagesMap = useMemo(() => {
     return new Map<Village['id'], Village['name']>(
@@ -638,6 +653,7 @@ export const Notifier = ({ serverSlug }: NotifierProps) => {
           t,
           mapSize,
           playerVillagesMap,
+          tribe,
         });
 
         if (info) {
@@ -654,6 +670,7 @@ export const Notifier = ({ serverSlug }: NotifierProps) => {
           t,
           mapSize,
           playerVillagesMap,
+          tribe,
         });
 
         await notify(
@@ -688,6 +705,7 @@ export const Notifier = ({ serverSlug }: NotifierProps) => {
         t,
         mapSize,
         playerVillagesMap,
+        tribe,
       });
 
       if (!info) {
@@ -707,6 +725,7 @@ export const Notifier = ({ serverSlug }: NotifierProps) => {
     server,
     mapSize,
     playerVillagesMap,
+    tribe,
     subscribeToApiWorkerNotifications,
   ]);
 

@@ -95,3 +95,4 @@
 - Make scheduled cost card flush with the screen edge like other queue panels
 - Rename Pockets Version badge to Pockets Edition linking to this repository and add padding around the bottom GitHub link
 - Merge upstream 0.4.89 hotfixes for animal wheat consumption, cookie initialization, and hero attributes
+- Add Roman tribe artwork pack (backdrops, wood biome, and core buildings) with lazy tribe-scoped asset preloading

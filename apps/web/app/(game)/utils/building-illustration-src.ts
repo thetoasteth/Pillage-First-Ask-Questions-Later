@@ -1,9 +1,50 @@
 import type { BuildingId } from '@pillage-first/types/models/building';
+import type { Tribe } from '@pillage-first/types/models/tribe';
 import { resolveCachedAssetUrl } from 'app/utils/pocket-asset-preloader';
 
 type GetBuildingIllustrationSrcOptions = {
   level?: number;
   highRes?: boolean;
+  tribe?: Tribe;
+};
+
+type GetBackdropIllustrationSrcOptions = {
+  wallLevel: number;
+  tribe?: Tribe;
+};
+
+/**
+ * Filenames that have dedicated tribe-themed overrides under
+ * `/illustrations/tribes/<tribe>/` (plus `full/` for WebP illustrations).
+ * Anything not listed here falls back seamlessly to the default European set
+ * under `/illustrations/` with zero 404 requests.
+ */
+export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
+  Record<Tribe, ReadonlySet<string>>
+> = {
+  romans: new Set([
+    'valley-backdrop.jpg',
+    'valley-backdrop-unwalled.jpg',
+    'village-backdrop.jpg',
+    'village-backdrop-unwalled.jpg',
+    'biome-wood.webp',
+    'building-main.webp',
+    'building-barracks.webp',
+    'building-marketplace.webp',
+  ]),
+};
+
+const resolveIllustrationPath = (
+  filename: string,
+  { highRes = false, tribe }: { highRes?: boolean; tribe?: Tribe } = {},
+): string => {
+  const hasTribeOverride =
+    tribe !== undefined &&
+    (TRIBE_ILLUSTRATION_OVERRIDES[tribe]?.has(filename) ?? false);
+  const root = hasTribeOverride
+    ? `/illustrations/tribes/${tribe}`
+    : '/illustrations';
+  return highRes ? `${root}/full/${filename}` : `${root}/${filename}`;
 };
 
 const isResourceFieldBuilding = (buildingId: BuildingId): boolean =>
@@ -11,6 +52,15 @@ const isResourceFieldBuilding = (buildingId: BuildingId): boolean =>
   buildingId === 'CLAY_PIT' ||
   buildingId === 'IRON_MINE' ||
   buildingId === 'WHEAT_FIELD';
+
+export const getBackdropIllustrationSrc = (
+  kind: 'valley' | 'village',
+  { wallLevel, tribe }: GetBackdropIllustrationSrcOptions,
+): string => {
+  const filename =
+    wallLevel > 0 ? `${kind}-backdrop.jpg` : `${kind}-backdrop-unwalled.jpg`;
+  return resolveCachedAssetUrl(resolveIllustrationPath(filename, { tribe }));
+};
 
 export const getBuildingIllustrationSrc = (
   buildingId: BuildingId,
@@ -20,12 +70,10 @@ export const getBuildingIllustrationSrc = (
   return path ? resolveCachedAssetUrl(path) : null;
 };
 
-const getRawBuildingIllustrationSrc = (
+const getBuildingIllustrationFilename = (
   buildingId: BuildingId,
-  { level, highRes = false }: GetBuildingIllustrationSrcOptions = {},
+  level?: number,
 ): string | null => {
-  const basePath = highRes ? '/illustrations/full' : '/illustrations';
-
   if (
     buildingId === 'ROMAN_WALL' ||
     buildingId === 'GAUL_WALL' ||
@@ -40,78 +88,89 @@ const getRawBuildingIllustrationSrc = (
   }
 
   if (level === 0 && !isResourceFieldBuilding(buildingId)) {
-    return `${basePath}/building-scaffolding.webp`;
+    return 'building-scaffolding.webp';
   }
 
   switch (buildingId) {
     case 'WOODCUTTER':
-      return `${basePath}/biome-wood.webp`;
+      return 'biome-wood.webp';
     case 'CLAY_PIT':
-      return `${basePath}/biome-clay.webp`;
+      return 'biome-clay.webp';
     case 'IRON_MINE':
-      return `${basePath}/biome-iron.webp`;
+      return 'biome-iron.webp';
     case 'WHEAT_FIELD':
-      return `${basePath}/biome-wheat.webp`;
+      return 'biome-wheat.webp';
     case 'MAIN_BUILDING':
-      return `${basePath}/building-main.webp`;
+      return 'building-main.webp';
     case 'WAREHOUSE':
     case 'GREAT_WAREHOUSE':
-      return `${basePath}/building-warehouse.webp`;
+      return 'building-warehouse.webp';
     case 'GRANARY':
     case 'GREAT_GRANARY':
-      return `${basePath}/building-granary.webp`;
+      return 'building-granary.webp';
     case 'BARRACKS':
     case 'GREAT_BARRACKS':
-      return `${basePath}/building-barracks.webp`;
+      return 'building-barracks.webp';
     case 'STABLE':
     case 'GREAT_STABLE':
     case 'HORSE_DRINKING_TROUGH':
-      return `${basePath}/building-stable.webp`;
+      return 'building-stable.webp';
     case 'MARKETPLACE':
     case 'TRADE_OFFICE':
-      return `${basePath}/building-marketplace.webp`;
+      return 'building-marketplace.webp';
     case 'RALLY_POINT':
     case 'TOURNAMENT_SQUARE':
-      return `${basePath}/building-rally-point.webp`;
+      return 'building-rally-point.webp';
     case 'WORKSHOP':
     case 'STONEMASON':
-      return `${basePath}/building-workshop.webp`;
+      return 'building-workshop.webp';
     case 'ACADEMY':
-      return `${basePath}/building-academy.webp`;
+      return 'building-academy.webp';
     case 'SMITHY':
     case 'IRON_FOUNDRY':
-      return `${basePath}/building-smithy.webp`;
+      return 'building-smithy.webp';
     case 'BAKERY':
     case 'BRICKYARD':
-      return `${basePath}/building-bakery.webp`;
+      return 'building-bakery.webp';
     case 'RESIDENCE':
     case 'COMMAND_CENTER':
-      return `${basePath}/building-residence.webp`;
+      return 'building-residence.webp';
     case 'HEROS_MANSION':
-      return `${basePath}/building-heros-mansion.webp`;
+      return 'building-heros-mansion.webp';
     case 'GATHERERS_HUT':
-      return `${basePath}/building-gatherers-hut.webp`;
+      return 'building-gatherers-hut.webp';
     case 'SAWMILL':
-      return `${basePath}/building-sawmill.webp`;
+      return 'building-sawmill.webp';
     case 'HUNTERS_LODGE':
     case 'TRAPPER':
-      return `${basePath}/building-hunters-lodge.webp`;
+      return 'building-hunters-lodge.webp';
     case 'GRAIN_MILL':
-      return `${basePath}/building-grain-mill.webp`;
+      return 'building-grain-mill.webp';
     case 'CRANNY':
-      return `${basePath}/building-cranny.webp`;
+      return 'building-cranny.webp';
     case 'HOSPITAL':
     case 'ASCLEPEION':
-      return `${basePath}/building-hospital.webp`;
+      return 'building-hospital.webp';
     case 'WATERWORKS':
-      return `${basePath}/building-waterworks.webp`;
+      return 'building-waterworks.webp';
     case 'BREWERY':
-      return `${basePath}/building-brewery.webp`;
+      return 'building-brewery.webp';
     case 'TREASURY':
-      return `${basePath}/building-treasury.webp`;
+      return 'building-treasury.webp';
     case 'EMBASSY':
-      return `${basePath}/building-embassy.webp`;
+      return 'building-embassy.webp';
     case 'TOWN_HALL':
-      return `${basePath}/building-town-hall.webp`;
+      return 'building-town-hall.webp';
   }
+};
+
+const getRawBuildingIllustrationSrc = (
+  buildingId: BuildingId,
+  { level, highRes = false, tribe }: GetBuildingIllustrationSrcOptions = {},
+): string | null => {
+  const filename = getBuildingIllustrationFilename(buildingId, level);
+  if (!filename) {
+    return null;
+  }
+  return resolveIllustrationPath(filename, { highRes, tribe });
 };

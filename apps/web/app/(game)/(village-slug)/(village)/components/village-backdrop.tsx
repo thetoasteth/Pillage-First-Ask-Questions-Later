@@ -1,6 +1,8 @@
 import { memo } from 'react';
 import type { Building } from '@pillage-first/types/models/building';
-import { resolveCachedAssetUrl } from 'app/utils/pocket-asset-preloader';
+import type { Tribe } from '@pillage-first/types/models/tribe';
+import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
+import { getBackdropIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
 
 const wallBuildingIds = new Set<Building['id']>([
   'ROMAN_WALL',
@@ -23,16 +25,15 @@ const fullBleedBackdropClassName =
 
 type BackdropWithWallProps = {
   fullBleed?: boolean;
+  tribe?: Tribe;
   wallLevel: number;
 };
 
 export const ResourcesBackdrop = memo(
-  ({ fullBleed = false, wallLevel }: BackdropWithWallProps) => {
-    const src = resolveCachedAssetUrl(
-      wallLevel > 0
-        ? '/illustrations/valley-backdrop.jpg'
-        : '/illustrations/valley-backdrop-unwalled.jpg',
-    );
+  ({ fullBleed = false, tribe: tribeProp, wallLevel }: BackdropWithWallProps) => {
+    const activeTribe = useTribe();
+    const tribe = tribeProp ?? activeTribe;
+    const src = getBackdropIllustrationSrc('valley', { tribe, wallLevel });
 
     return (
       <img
@@ -49,12 +50,10 @@ export const ResourcesBackdrop = memo(
 );
 
 export const VillageBackdrop = memo(
-  ({ fullBleed = false, wallLevel }: BackdropWithWallProps) => {
-    const src = resolveCachedAssetUrl(
-      wallLevel > 0
-        ? '/illustrations/village-backdrop.jpg'
-        : '/illustrations/village-backdrop-unwalled.jpg',
-    );
+  ({ fullBleed = false, tribe: tribeProp, wallLevel }: BackdropWithWallProps) => {
+    const activeTribe = useTribe();
+    const tribe = tribeProp ?? activeTribe;
+    const src = getBackdropIllustrationSrc('village', { tribe, wallLevel });
 
     return (
       <img

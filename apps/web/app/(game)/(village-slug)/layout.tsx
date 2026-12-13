@@ -9,6 +9,7 @@ import {
   Suspense,
   use,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
 } from 'react';
@@ -76,6 +77,7 @@ import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
 import { useHeroAdventures } from 'app/(game)/(village-slug)/hooks/use-hero-adventures';
 import { usePlayerVillageListing } from 'app/(game)/(village-slug)/hooks/use-player-village-listing';
 import { usePreferences } from 'app/(game)/(village-slug)/hooks/use-preferences';
+import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { useUnreadReportCount } from 'app/(game)/(village-slug)/hooks/use-unread-report-count';
 import { CurrentVillageBuildingQueueContextProvider } from 'app/(game)/(village-slug)/providers/current-village-building-queue-provider';
 import { CurrentVillageComputedEffectsContext } from 'app/(game)/(village-slug)/providers/current-village-computed-effects-context';
@@ -85,6 +87,7 @@ import { GameLayoutContext } from 'app/(game)/(village-slug)/providers/game-layo
 import { GameLayoutProvider } from 'app/(game)/(village-slug)/providers/game-layout-provider';
 import { VillageSlugProvider } from 'app/(game)/(village-slug)/providers/village-slug-provider';
 import { GameStartupContentReady } from 'app/(game)/components/game-startup-splash';
+import { preloadTribeIllustrationsIfNeeded } from 'app/utils/pocket-asset-preloader';
 import { Icon } from 'app/components/icon';
 import {
   POCKETS_EDITION_REPO_URL,
@@ -1518,6 +1521,16 @@ const DesktopAttributionFooter = () => {
   );
 };
 
+const TribeAssetPreloader = () => {
+  const tribe = useTribe();
+
+  useEffect(() => {
+    void preloadTribeIllustrationsIfNeeded(tribe);
+  }, [tribe]);
+
+  return null;
+};
+
 const GameLayout = memo<Route.ComponentProps>(
   ({ params }) => {
     const { villageSlug } = params;
@@ -1550,6 +1563,7 @@ const GameLayout = memo<Route.ComponentProps>(
                       isShortcutsDialogOpen={isShortcutsDialogOpen}
                       onOpenShortcutsDialog={openShortcutsDialog}
                     />
+                    <TribeAssetPreloader />
                   </Suspense>
                   <TopNavigation
                     onDeveloperToolsToggle={toggleDeveloperTools}

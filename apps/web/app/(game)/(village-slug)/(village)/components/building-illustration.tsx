@@ -1,5 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import type { BuildingId } from '@pillage-first/types/models/building';
+import type { Tribe } from '@pillage-first/types/models/tribe';
+import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
 
 type BuildingIllustrationProps = {
@@ -7,6 +9,7 @@ type BuildingIllustrationProps = {
   level: number;
   fieldId?: number;
   highRes?: boolean;
+  tribe?: Tribe;
   className?: string;
 };
 
@@ -57,8 +60,9 @@ const renderBuildingArtwork = (
   buildingId: BuildingId,
   level: number,
   highRes = false,
+  tribe?: Tribe,
 ): ReactNode => {
-  const src = getBuildingIllustrationSrc(buildingId, { level, highRes });
+  const src = getBuildingIllustrationSrc(buildingId, { level, highRes, tribe });
 
   if (!src) {
     return <GatehouseWallMarker level={level} />;
@@ -77,8 +81,11 @@ export const BuildingIllustration = memo(
     level,
     fieldId,
     highRes = false,
+    tribe: tribeProp,
     className,
   }: BuildingIllustrationProps) => {
+    const activeTribe = useTribe();
+    const tribe = tribeProp ?? activeTribe;
     const shouldMirror =
       fieldId !== undefined && MIRRORED_RESOURCE_FIELD_IDS.has(fieldId);
 
@@ -94,7 +101,7 @@ export const BuildingIllustration = memo(
             shouldMirror ? 'translate(100, 0) scale(-1, 1)' : undefined
           }
         >
-          {renderBuildingArtwork(buildingId, level, highRes)}
+          {renderBuildingArtwork(buildingId, level, highRes, tribe)}
         </g>
       </svg>
     );
