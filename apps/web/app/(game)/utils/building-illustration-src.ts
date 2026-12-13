@@ -103,38 +103,49 @@ const getBuildingIllustrationFilename = (
     case 'MAIN_BUILDING':
       return 'building-main.webp';
     case 'WAREHOUSE':
-    case 'GREAT_WAREHOUSE':
       return 'building-warehouse.webp';
+    case 'GREAT_WAREHOUSE':
+      return 'building-great-warehouse.webp';
     case 'GRANARY':
-    case 'GREAT_GRANARY':
       return 'building-granary.webp';
+    case 'GREAT_GRANARY':
+      return 'building-great-granary.webp';
     case 'BARRACKS':
-    case 'GREAT_BARRACKS':
       return 'building-barracks.webp';
+    case 'GREAT_BARRACKS':
+      return 'building-great-barracks.webp';
     case 'STABLE':
-    case 'GREAT_STABLE':
-    case 'HORSE_DRINKING_TROUGH':
       return 'building-stable.webp';
+    case 'GREAT_STABLE':
+      return 'building-great-stable.webp';
+    case 'HORSE_DRINKING_TROUGH':
+      return 'building-horse-drinking-trough.webp';
     case 'MARKETPLACE':
-    case 'TRADE_OFFICE':
       return 'building-marketplace.webp';
+    case 'TRADE_OFFICE':
+      return 'building-trade-office.webp';
     case 'RALLY_POINT':
-    case 'TOURNAMENT_SQUARE':
       return 'building-rally-point.webp';
+    case 'TOURNAMENT_SQUARE':
+      return 'building-tournament-square.webp';
     case 'WORKSHOP':
-    case 'STONEMASON':
       return 'building-workshop.webp';
+    case 'STONEMASON':
+      return 'building-stonemason.webp';
     case 'ACADEMY':
       return 'building-academy.webp';
     case 'SMITHY':
-    case 'IRON_FOUNDRY':
       return 'building-smithy.webp';
+    case 'IRON_FOUNDRY':
+      return 'building-iron-foundry.webp';
     case 'BAKERY':
-    case 'BRICKYARD':
       return 'building-bakery.webp';
+    case 'BRICKYARD':
+      return 'building-brickyard.webp';
     case 'RESIDENCE':
-    case 'COMMAND_CENTER':
       return 'building-residence.webp';
+    case 'COMMAND_CENTER':
+      return 'building-command-center.webp';
     case 'HEROS_MANSION':
       return 'building-heros-mansion.webp';
     case 'GATHERERS_HUT':
@@ -142,15 +153,17 @@ const getBuildingIllustrationFilename = (
     case 'SAWMILL':
       return 'building-sawmill.webp';
     case 'HUNTERS_LODGE':
-    case 'TRAPPER':
       return 'building-hunters-lodge.webp';
+    case 'TRAPPER':
+      return 'building-trapper.webp';
     case 'GRAIN_MILL':
       return 'building-grain-mill.webp';
     case 'CRANNY':
       return 'building-cranny.webp';
     case 'HOSPITAL':
-    case 'ASCLEPEION':
       return 'building-hospital.webp';
+    case 'ASCLEPEION':
+      return 'building-asclepeion.webp';
     case 'WATERWORKS':
       return 'building-waterworks.webp';
     case 'BREWERY':
