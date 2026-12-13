@@ -99,8 +99,11 @@ const SYNC_META_KEY_PREFIX = 'pillage-first:pocket-sync:';
 /** Auto mode chooses local play whenever measured RTT meets or exceeds this. */
 export const AUTO_LOCAL_PLAY_LATENCY_THRESHOLD_MS = 50;
 
-/** Background sync interval while playing locally (2 minutes). */
+/** Background sync / heartbeat interval while playing locally (2 minutes). */
 export const POCKET_LOCAL_SYNC_INTERVAL_MS = 2 * 60 * 1000;
+
+/** Quick debounced sync delay after player actions (10 seconds). */
+export const POCKET_ACTION_SYNC_DEBOUNCE_MS = 10 * 1000;
 
 export const isBrowserLocalPlaySupported = (): boolean => {
   if (typeof window === 'undefined') {

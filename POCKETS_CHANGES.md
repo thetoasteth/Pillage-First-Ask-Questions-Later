@@ -109,3 +109,4 @@
 - Refine Village Tavern and Village Merge dark-mode board and dialog palette
 - Fix false device-lockouts after mobile backgrounding or offline periods and allow offline local play recovery
 - Make local asset preloading skip already-cached files, run rebuild deltas silently in the background, and prune stale build chunks
+- Sync local-mode actions after 10s debounce and stop passive timers from triggering unsynced-change warnings on device handoff

@@ -334,7 +334,7 @@ const PocketSyncSettingsSectionInner = () => {
 
       <Text className="text-sm text-muted-foreground">
         {syncState.mode === 'local'
-          ? `Playing locally on this device and syncing snapshots to your Pocket every 2 minutes (last synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}).`
+          ? `Playing locally on this device and syncing snapshots to your Pocket ~10s after actions and every 2 minutes (last synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}).`
           : 'Playing directly on your Pocket server.'}{' '}
         Only one device can play a world at a time — opening it elsewhere locks
         this device automatically.

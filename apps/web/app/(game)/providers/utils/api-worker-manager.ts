@@ -23,6 +23,7 @@ import {
   getPocketDeviceIdentity,
   hasOpfsWorldDatabase,
   LocalDirtyConflictError,
+  POCKET_ACTION_SYNC_DEBOUNCE_MS,
   POCKET_LOCAL_SYNC_INTERVAL_MS,
   resolveEffectivePlayMode,
   setLocalWorldSyncMeta,
@@ -808,10 +809,19 @@ const createBorrowedWorldHandle = async (
 
     let isClosed = false;
     let isClosing = false;
+    let hasPassiveChanges = false;
     let closePromise: Promise<void> | null = null;
     let inFlightSync: Promise<boolean> | null = null;
+    let quickSyncTimer: ReturnType<typeof setTimeout> | null = null;
     let lastSyncAttemptAt = 0;
     let closeLeaseWatcher: (() => void) | null = null;
+
+    const clearQuickSyncTimer = () => {
+      if (quickSyncTimer !== null) {
+        window.clearTimeout(quickSyncTimer);
+        quickSyncTimer = null;
+      }
+    };
 
     const persistMeta = () => {
       setLocalWorldSyncMeta({
@@ -836,6 +846,7 @@ const createBorrowedWorldHandle = async (
         return;
       }
       hasConflict = true;
+      clearQuickSyncTimer();
       if (closeLeaseWatcher) {
         closeLeaseWatcher();
         closeLeaseWatcher = null;
@@ -852,14 +863,36 @@ const createBorrowedWorldHandle = async (
       });
     };
 
-    const markDirty = () => {
+    const scheduleQuickActionSync = () => {
+      if (isClosed || isClosing || hasConflict) {
+        return;
+      }
+      clearQuickSyncTimer();
+      quickSyncTimer = window.setTimeout(() => {
+        quickSyncTimer = null;
+        if (!isClosed && !isClosing && !hasConflict && isDirty) {
+          void runSync({ timeoutMs: 30_000 });
+        }
+      }, POCKET_ACTION_SYNC_DEBOUNCE_MS);
+    };
+
+    const markDirty = (source: 'manual' | 'passive' = 'manual') => {
       if (isClosed) {
         return;
       }
+      if (source === 'passive') {
+        // Passive background timer completions (buildings/troops finishing)
+        // still upload on the regular sync cycle, but do NOT flag unsynced
+        // manual progress that would warn on another device taking over.
+        hasPassiveChanges = true;
+        return;
+      }
+
       if (!isDirty) {
         isDirty = true;
         persistMeta();
       }
+      scheduleQuickActionSync();
       if (!hasConflict && !inFlightSync) {
         updatePocketSyncState(serverSlug, {
           hasUnsyncedLocalChanges: true,
@@ -996,6 +1029,7 @@ const createBorrowedWorldHandle = async (
       }
 
       const task = (async (): Promise<boolean> => {
+        clearQuickSyncTimer();
         lastSyncAttemptAt = Date.now();
 
         if (!(await ensureLeaseForSync(syncOptions?.force === true))) {
@@ -1004,6 +1038,7 @@ const createBorrowedWorldHandle = async (
 
         const shouldSerialize =
           isDirty ||
+          hasPassiveChanges ||
           syncOptions?.force === true ||
           syncOptions?.checkHash === true;
 
@@ -1091,6 +1126,7 @@ const createBorrowedWorldHandle = async (
             });
             baseVersion = hb.version;
             isDirty = false;
+            hasPassiveChanges = false;
             lastSyncedAt = Date.now();
             persistMeta();
             startLeaseWatcher();
@@ -1108,10 +1144,13 @@ const createBorrowedWorldHandle = async (
             return true;
           }
 
-          // Clear dirty flag before awaiting upload; if new mutations happen
-          // while the upload is in flight, markDirty() sets it back to true.
-          const dirtyBeforeUpload = isDirty || hash !== lastSyncedHash;
+          // Clear dirty flags before awaiting upload; if new mutations happen
+          // while the upload is in flight, markDirty() sets them back to true.
+          const manualDirtyBeforeUpload = isDirty;
+          const passiveDirtyBeforeUpload =
+            hasPassiveChanges || (!isDirty && hash !== lastSyncedHash);
           isDirty = false;
+          hasPassiveChanges = false;
 
           try {
             const uploaded = await uploadServerWorldSnapshot(
@@ -1147,9 +1186,12 @@ const createBorrowedWorldHandle = async (
             });
             return true;
           } catch (error) {
-            if (dirtyBeforeUpload) {
+            if (manualDirtyBeforeUpload) {
               isDirty = true;
               persistMeta();
+            }
+            if (passiveDirtyBeforeUpload) {
+              hasPassiveChanges = true;
             }
             throw error;
           }
@@ -1164,6 +1206,7 @@ const createBorrowedWorldHandle = async (
                 const hash = await sha256Hex(bytes);
                 if (hash === lastSyncedHash) {
                   isDirty = false;
+                  hasPassiveChanges = false;
                   lastSyncedAt = Date.now();
                   persistMeta();
                   updatePocketSyncState(serverSlug, {
@@ -1195,6 +1238,7 @@ const createBorrowedWorldHandle = async (
                 lastSyncedHash = hash;
                 lastSyncedAt = uploaded.syncedAt;
                 isDirty = false;
+                hasPassiveChanges = false;
                 hasConflict = false;
                 persistMeta();
                 updatePocketSyncState(serverSlug, {
@@ -1272,7 +1316,7 @@ const createBorrowedWorldHandle = async (
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        if (isDirty && !hasConflict && Date.now() - lastSyncAttemptAt >= 15_000) {
+        if (isDirty && !hasConflict && Date.now() - lastSyncAttemptAt >= 5_000) {
           void runSync({ timeoutMs: 30_000 });
         }
         return;
@@ -1304,11 +1348,12 @@ const createBorrowedWorldHandle = async (
     window.addEventListener('online', handleOnline);
 
     // Track resolved background events (buildings finishing, troops arriving)
-    // as dirty so passive progress syncs on the next 2-minute cycle.
+    // as passive progress so they upload on the 2-minute cycle without
+    // falsely flagging unsynced manual changes on device handoff.
     const unsubscribeDirtyWatcher =
       localHandle.subscribeToApiWorkerNotifications((event) => {
         if (isEventResolvedSuccessfullyNotificationMessageEvent(event)) {
-          markDirty();
+          markDirty('passive');
         }
       });
 
@@ -1339,6 +1384,7 @@ const createBorrowedWorldHandle = async (
 
       closePromise ??= (async () => {
         isClosing = true;
+        clearQuickSyncTimer();
         window.clearInterval(syncTimer);
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         window.removeEventListener('focus', handleFocus);
@@ -1400,7 +1446,7 @@ const createBorrowedWorldHandle = async (
         }
         const result = await inner(url, init);
         if (method !== 'GET' && method !== 'HEAD') {
-          markDirty();
+          markDirty('manual');
         }
         return result;
       };
