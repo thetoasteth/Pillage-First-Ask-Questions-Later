@@ -93,3 +93,5 @@
 - Unify dock background, backdrop-blur, shadow clipping, and icon button padding across Stationed Troops, Training Queue, and Construction Queue HUD panels
 - Unify construction queue corner radii with nested panel corners
 - Make scheduled cost card flush with the screen edge like other queue panels
+- Rename Pockets Version badge to Pockets Edition linking to this repository and add padding around the bottom GitHub link
+- Merge upstream 0.4.89 hotfixes for animal wheat consumption, cookie initialization, and hero attributes

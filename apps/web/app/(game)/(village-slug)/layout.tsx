@@ -87,9 +87,9 @@ import { VillageSlugProvider } from 'app/(game)/(village-slug)/providers/village
 import { GameStartupContentReady } from 'app/(game)/components/game-startup-splash';
 import { Icon } from 'app/components/icon';
 import {
-  POCKETS_URL,
+  POCKETS_EDITION_REPO_URL,
+  PocketsEditionBadge,
   PocketsIcon,
-  PocketsVersionBadge,
   UPSTREAM_REPO_URL,
   UpstreamAttributionLink,
 } from 'app/components/pockets-brand';
@@ -967,7 +967,7 @@ const TopNavigation = ({
                     className="h-5 w-auto select-none"
                   />
                 </Link>
-                <PocketsVersionBadge
+                <PocketsEditionBadge
                   size="xs"
                   showTooltip
                 />
@@ -1236,7 +1236,7 @@ const MobileMoreNavigation = () => {
             nativeButton={false}
             render={
               <a
-                href={POCKETS_URL}
+                href={POCKETS_EDITION_REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mx-1 my-1 flex items-center justify-center gap-1.5 rounded-md border border-[#ECECEC]/15 bg-[#181816] px-2.5 py-1.5 text-xs text-[#ECECEC] transition-colors hover:border-[#6BCB8B]/55 hover:bg-[#222220] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BCB8B]/60"
@@ -1249,7 +1249,7 @@ const MobileMoreNavigation = () => {
                   Pockets
                 </span>
                 <span className="font-medium text-[#6BCB8B]">
-                  {t('Version')}
+                  {t('Edition')}
                 </span>
               </a>
             }
@@ -1512,7 +1512,7 @@ const DesktopAttributionFooter = () => {
   }
 
   return (
-    <footer className="hidden lg:flex justify-center py-3">
+    <footer className="hidden lg:flex justify-center px-4 py-8">
       <UpstreamAttributionLink className="text-muted-foreground/75" />
     </footer>
   );

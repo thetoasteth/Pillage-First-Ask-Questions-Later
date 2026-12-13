@@ -10,7 +10,7 @@ import { IoCreate } from 'react-icons/io5';
 import { LuBookMarked, LuMoon, LuSun } from 'react-icons/lu';
 import { Link, useLocation } from 'react-router';
 import {
-  PocketsVersionBadge,
+  PocketsEditionBadge,
   UpstreamAttributionLink,
 } from 'app/components/pockets-brand';
 import { Text } from 'app/components/text';
@@ -195,7 +195,7 @@ export const MobileNavigation = () => {
                 {t('Edition')}
               </Text>
               <div className="flex flex-col items-start gap-2">
-                <PocketsVersionBadge />
+                <PocketsEditionBadge />
                 <UpstreamAttributionLink
                   label={t('Forked from Pillage First! by Jure Rotar')}
                 />

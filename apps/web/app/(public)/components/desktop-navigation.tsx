@@ -9,7 +9,7 @@ import { IoIosChatbubbles } from 'react-icons/io';
 import { IoCreate } from 'react-icons/io5';
 import { LuBookMarked, LuMoon, LuSun } from 'react-icons/lu';
 import { Link, type LinkProps, useLocation } from 'react-router';
-import { PocketsVersionBadge } from 'app/components/pockets-brand';
+import { PocketsEditionBadge } from 'app/components/pockets-brand';
 import { Button } from 'app/components/ui/button';
 import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
@@ -206,7 +206,7 @@ const DesktopNavigationContent = () => {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <PocketsVersionBadge />
+          <PocketsEditionBadge />
           <Button
             variant="outline"
             size="icon"

@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { FaGithub } from 'react-icons/fa6';
 
 export const POCKETS_URL = 'https://github.com/runpockets/pockets';
+export const POCKETS_EDITION_REPO_URL =
+  'https://github.com/thetoasteth/Pillage-First-Ask-Questions-Later';
 export const UPSTREAM_REPO_URL =
   'https://github.com/jurerotar/Pillage-First-Ask-Questions-Later';
 
@@ -58,26 +60,26 @@ export const PocketsIcon = ({
   );
 };
 
-type PocketsVersionBadgeProps = {
+type PocketsEditionBadgeProps = {
   size?: 'xs' | 'sm' | 'md';
   className?: string;
   showTooltip?: boolean;
 };
 
-export const PocketsVersionBadge = ({
+export const PocketsEditionBadge = ({
   size = 'md',
   className,
   showTooltip = false,
-}: PocketsVersionBadgeProps) => {
+}: PocketsEditionBadgeProps) => {
   const { t } = useTranslation();
   const tooltip = t('Self-hosted Pockets edition of Pillage First!');
 
   return (
     <a
-      href={POCKETS_URL}
+      href={POCKETS_EDITION_REPO_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={t('Pockets Version')}
+      aria-label={t('Pockets Edition')}
       title={showTooltip ? undefined : tooltip}
       data-tooltip-id={showTooltip ? 'general-tooltip' : undefined}
       data-tooltip-content={showTooltip ? tooltip : undefined}
@@ -100,7 +102,7 @@ export const PocketsVersionBadge = ({
       <span className="font-mono font-semibold tracking-[-0.02em]">
         Pockets
       </span>
-      <span className="font-medium text-[#6BCB8B]">{t('Version')}</span>
+      <span className="font-medium text-[#6BCB8B]">{t('Edition')}</span>
     </a>
   );
 };

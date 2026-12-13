@@ -6,8 +6,8 @@ import { PageMetadata } from 'app/(public)/components/page-metadata';
 import { PageContents } from 'app/components/page-contents';
 import {
   POCKETS_URL,
+  PocketsEditionBadge,
   PocketsIcon,
-  PocketsVersionBadge,
   UPSTREAM_REPO_URL,
 } from 'app/components/pockets-brand';
 import { Text } from 'app/components/text';
@@ -336,7 +336,7 @@ const HomePage = () => {
       <main>
         <div className="max-w-7xl mx-auto flex py-8 lg:py-12 lg:-mt-6 flex-col lg:flex-row gap-2 px-2 justify-center items-center">
           <section className="flex flex-col flex-1 gap-4 justify-center">
-            <PocketsVersionBadge className="w-fit" />
+            <PocketsEditionBadge className="w-fit" />
             <Text
               as="h1"
               className="text-3xl font-medium leading-tight lg:text-5xl"

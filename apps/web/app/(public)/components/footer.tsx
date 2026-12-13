@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import type { UIColorScheme } from '@pillage-first/types/models/preferences';
 import { env } from '@pillage-first/utils/env';
 import {
-  PocketsVersionBadge,
+  PocketsEditionBadge,
   UpstreamAttributionLink,
 } from 'app/components/pockets-brand';
 import { Text } from 'app/components/text';
@@ -120,7 +120,7 @@ export const Footer = () => {
               {t('Edition & attribution')}
             </Text>
             <div className="flex flex-col items-start gap-2">
-              <PocketsVersionBadge />
+              <PocketsEditionBadge />
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {t(
                   'Self-hosted on Pockets with server-side persistence and visual enhancements.',

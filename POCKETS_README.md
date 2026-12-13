@@ -75,7 +75,7 @@ Custom artwork for all 4 resource types and all 25 village buildings, with click
 
 - **Light & dark themes:** Refined typography, contrast, and a dark slate palette with a 1-click theme toggle in the top bar.
 - **Illustrated notifications:** Concise browser notifications with building/resource icons and matching thumbnails on in-app toasts.
-- **Pockets branding:** Clean **Pillage First!** header with a compact **Pockets Version** badge and upstream attribution links.
+- **Pockets branding:** Clean **Pillage First!** header with a compact **Pockets Edition** badge linking to this repository and upstream attribution links.
 
 ---
 
