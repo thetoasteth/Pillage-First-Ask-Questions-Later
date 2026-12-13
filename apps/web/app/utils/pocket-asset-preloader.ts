@@ -1,7 +1,9 @@
+import { useSyncExternalStore } from 'react';
 import type { Tribe } from '@pillage-first/types/models/tribe';
 import { env } from '@pillage-first/utils/env';
 
 export type AssetManifestEntry = {
+  hash?: string;
   path: string;
   size: number;
 };
@@ -21,11 +23,13 @@ export type AssetPreloadProgress = {
 };
 
 /** Shared with Workbox CacheFirst in vite.config.ts. */
-export const POCKET_LOCAL_ASSETS_CACHE_NAME = 'pillage-first-local-assets-v1';
+export const POCKET_LOCAL_ASSETS_CACHE_NAME = 'pillage-first-local-assets-v2';
+const LEGACY_LOCAL_ASSETS_CACHE_NAMES = ['pillage-first-local-assets-v1'];
 
 const PRELOADED_BUILD_KEY = 'pillage-first:preloaded-build-id';
 const PRELOADED_TRIBE_BUILD_KEY_PREFIX =
   'pillage-first:preloaded-tribe-build-id:';
+const ILLUSTRATION_HASHES_KEY = 'pillage-first:illustration-hashes-v1';
 const TRIBE_ILLUSTRATIONS_PREFIX = '/illustrations/tribes/';
 const PRELOAD_CONCURRENCY = 12;
 
@@ -33,10 +37,92 @@ const PRELOAD_CONCURRENCY = 12;
 // instantaneously (<1 ms) even on iOS Safari / WebViews before SW activation.
 const cachedBlobUrls = new Map<string, string>();
 const warmedBackdropImages = new Set<HTMLImageElement>();
+const cachedAssetListeners = new Set<() => void>();
+let cachedAssetVersion = 0;
 let hydratedDefaultFromCache = false;
 const hydratedTribesFromCache = new Set<Tribe>();
 let cachedManifest: AssetManifest | null = null;
 const inFlightTribePreloads = new Map<Tribe, Promise<void>>();
+let legacyCachesPruned = false;
+
+const notifyCachedAssetListeners = (): void => {
+  cachedAssetVersion += 1;
+  for (const listener of cachedAssetListeners) {
+    listener();
+  }
+};
+
+const subscribeCachedAssets = (listener: () => void): (() => void) => {
+  cachedAssetListeners.add(listener);
+  return () => {
+    cachedAssetListeners.delete(listener);
+  };
+};
+
+const getCachedAssetVersion = (): number => cachedAssetVersion;
+
+/**
+ * Re-renders artwork components automatically if background preloading swaps in
+ * updated illustration blobs after an app rebuild.
+ */
+export const useCachedAssetVersion = (): number =>
+  useSyncExternalStore(
+    subscribeCachedAssets,
+    getCachedAssetVersion,
+    getCachedAssetVersion,
+  );
+
+const readStoredIllustrationHashes = (): Record<string, string> => {
+  if (typeof window === 'undefined') {
+    return {};
+  }
+  try {
+    const raw = window.localStorage.getItem(ILLUSTRATION_HASHES_KEY);
+    if (!raw) {
+      return {};
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object'
+      ? (parsed as Record<string, string>)
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeStoredIllustrationHashes = (
+  hashes: Record<string, string>,
+): void => {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(
+      ILLUSTRATION_HASHES_KEY,
+      JSON.stringify(hashes),
+    );
+  } catch {
+    // Ignore storage errors.
+  }
+};
+
+export const isCachedIllustrationFresh = (
+  entry: AssetManifestEntry,
+  cachedResponse: Response,
+  storedHashes: Record<string, string>,
+): boolean => {
+  if (!isIllustrationPath(entry.path)) {
+    return true;
+  }
+  if (entry.hash) {
+    return storedHashes[entry.path] === entry.hash;
+  }
+  const contentLength = Number(cachedResponse.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > 0) {
+    return contentLength === entry.size;
+  }
+  return true;
+};
 
 export const resolveCachedAssetUrl = (assetPath: string): string => {
   return cachedBlobUrls.get(assetPath) ?? assetPath;
@@ -85,15 +171,22 @@ const shouldPreDecodeImage = (path: string): boolean => {
 const registerBlobUrl = async (
   path: string,
   response: Response,
+  { force = false }: { force?: boolean } = {},
 ): Promise<void> => {
-  if (!isIllustrationPath(path) || cachedBlobUrls.has(path)) {
+  if (!isIllustrationPath(path) || (!force && cachedBlobUrls.has(path))) {
     return;
   }
 
   try {
+    const previousUrl = cachedBlobUrls.get(path);
     const blob = await response.blob();
     const blobUrl = URL.createObjectURL(blob);
     cachedBlobUrls.set(path, blobUrl);
+    notifyCachedAssetListeners();
+
+    if (previousUrl && previousUrl !== blobUrl) {
+      setTimeout(() => URL.revokeObjectURL(previousUrl), 30_000);
+    }
 
     if (shouldPreDecodeImage(path) && typeof Image !== 'undefined') {
       const img = new Image();
@@ -110,6 +203,12 @@ const registerBlobUrl = async (
 const openLocalAssetsCache = async (): Promise<Cache | null> => {
   if (typeof window === 'undefined' || !('caches' in window)) {
     return null;
+  }
+  if (!legacyCachesPruned) {
+    legacyCachesPruned = true;
+    for (const legacyName of LEGACY_LOCAL_ASSETS_CACHE_NAMES) {
+      void window.caches.delete(legacyName).catch(() => {});
+    }
   }
   try {
     return await window.caches.open(POCKET_LOCAL_ASSETS_CACHE_NAME);
@@ -148,8 +247,13 @@ export const hydrateIllustrationBlobUrlsFromCache = async (
     const requests = await cache.keys();
     await Promise.all(
       requests.map(async (req) => {
-        const pathname = new URL(req.url).pathname;
-        if (!isIllustrationPath(pathname) || cachedBlobUrls.has(pathname)) {
+        const parsed = new URL(req.url);
+        const pathname = parsed.pathname;
+        if (
+          parsed.search ||
+          !isIllustrationPath(pathname) ||
+          cachedBlobUrls.has(pathname)
+        ) {
           return;
         }
         if (tribe) {
@@ -230,6 +334,7 @@ export const clearPreloadedAssetsMarker = (): void => {
   }
   try {
     window.localStorage.removeItem(PRELOADED_BUILD_KEY);
+    window.localStorage.removeItem(ILLUSTRATION_HASHES_KEY);
     const keysToRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const key = window.localStorage.key(i);
@@ -245,6 +350,9 @@ export const clearPreloadedAssetsMarker = (): void => {
   }
   if ('caches' in window) {
     void window.caches.delete(POCKET_LOCAL_ASSETS_CACHE_NAME).catch(() => {});
+    for (const legacyName of LEGACY_LOCAL_ASSETS_CACHE_NAMES) {
+      void window.caches.delete(legacyName).catch(() => {});
+    }
   }
   hydratedDefaultFromCache = false;
   hydratedTribesFromCache.clear();
@@ -348,11 +456,20 @@ const pruneStaleBuildAssets = async (
     const keys = await cache.keys();
     await Promise.all(
       keys.map(async (req) => {
-        const pathname = new URL(req.url).pathname;
+        const parsed = new URL(req.url);
+        const pathname = parsed.pathname;
         const isBuildHashedAsset =
           pathname.startsWith('/assets/') ||
           pathname.startsWith('/react-icons-sprite-');
-        if (isBuildHashedAsset && !validPaths.has(pathname)) {
+        const isStaleIllustrationQuery =
+          isIllustrationPath(pathname) && parsed.search !== '';
+        const isRemovedIllustration =
+          isIllustrationPath(pathname) && !validPaths.has(pathname);
+        if (
+          (isBuildHashedAsset && !validPaths.has(pathname)) ||
+          isStaleIllustrationQuery ||
+          isRemovedIllustration
+        ) {
           await cache.delete(req).catch(() => {});
         }
       }),
@@ -383,21 +500,33 @@ const downloadManifestEntries = async (
   } = {},
 ): Promise<{ failedFiles: number; totalFiles: number }> => {
   const cache = await openLocalAssetsCache();
-  const missingEntries: AssetManifestEntry[] = [];
+  const storedHashes = readStoredIllustrationHashes();
+  let hashesDirty = false;
+  const missingEntries: Array<{ entry: AssetManifestEntry; stale: boolean }> =
+    [];
 
   // Check which entries are already cached (including Workbox precache) before
-  // reporting progress or issuing any network requests.
+  // reporting progress or issuing any network requests. Unhashed illustrations
+  // also verify their content hash/size so replaced artwork always refreshes.
   await Promise.all(
     entries.map(async (entry) => {
       const url = toCacheMatchingUrl(entry.path);
       const cachedRes = await matchAnyLocalCache(cache, url);
       if (cachedRes) {
-        if (isIllustrationPath(entry.path)) {
-          await registerBlobUrl(entry.path, cachedRes);
+        if (isCachedIllustrationFresh(entry, cachedRes, storedHashes)) {
+          if (isIllustrationPath(entry.path)) {
+            await registerBlobUrl(entry.path, cachedRes);
+          }
+          return;
         }
+        // Stale illustration at the same URL — purge before fetching fresh copy.
+        if (cache) {
+          await cache.delete(url, { ignoreSearch: true }).catch(() => {});
+        }
+        missingEntries.push({ entry, stale: true });
         return;
       }
-      missingEntries.push(entry);
+      missingEntries.push({ entry, stale: false });
     }),
   );
 
@@ -406,7 +535,10 @@ const downloadManifestEntries = async (
     return { failedFiles: 0, totalFiles: 0 };
   }
 
-  const rawTotalBytes = missingEntries.reduce((sum, item) => sum + item.size, 0);
+  const rawTotalBytes = missingEntries.reduce(
+    (sum, item) => sum + item.entry.size,
+    0,
+  );
   const totalBytes = Math.max(1, rawTotalBytes);
   let completedFiles = 0;
   let completedBytes = 0;
@@ -437,11 +569,17 @@ const downloadManifestEntries = async (
         return;
       }
 
-      const entry = missingEntries[index]!;
+      const { entry, stale } = missingEntries[index]!;
       const url = toCacheMatchingUrl(entry.path);
+      const isIllustration = isIllustrationPath(entry.path);
+      const versionTag = entry.hash ?? String(entry.size);
+      const fetchUrl =
+        isIllustration && (stale || entry.hash)
+          ? `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(versionTag)}`
+          : url;
       try {
-        const fetched = await fetch(url, {
-          cache: 'force-cache',
+        const fetched = await fetch(fetchUrl, {
+          cache: stale || isIllustration ? 'reload' : 'force-cache',
           credentials: 'same-origin',
           method: 'GET',
         });
@@ -449,8 +587,12 @@ const downloadManifestEntries = async (
           if (cache) {
             await cache.put(url, fetched.clone()).catch(() => {});
           }
-          if (isIllustrationPath(entry.path)) {
-            await registerBlobUrl(entry.path, fetched);
+          if (isIllustration) {
+            if (entry.hash) {
+              storedHashes[entry.path] = entry.hash;
+              hashesDirty = true;
+            }
+            await registerBlobUrl(entry.path, fetched, { force: stale });
           } else {
             await fetched.arrayBuffer().catch(() => {});
           }
@@ -469,6 +611,10 @@ const downloadManifestEntries = async (
 
   const workerCount = Math.min(PRELOAD_CONCURRENCY, totalFiles);
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  if (hashesDirty) {
+    writeStoredIllustrationHashes(storedHashes);
+  }
 
   return {
     failedFiles,

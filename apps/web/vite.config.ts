@@ -78,6 +78,7 @@ const viteConfig = defineViteConfig({
         // The adapter treats versioned icon URLs as literal file paths.
         includeManifestIcons: false,
         generateSW: {
+          cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
           globPatterns: [
@@ -96,13 +97,24 @@ const viteConfig = defineViteConfig({
           runtimeCaching: [
             {
               urlPattern: ({ sameOrigin, url }) =>
+                sameOrigin && url.pathname.startsWith('/illustrations/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'pillage-first-local-assets-v2',
+                expiration: {
+                  maxEntries: 1000,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+              },
+            },
+            {
+              urlPattern: ({ sameOrigin, url }) =>
                 sameOrigin &&
-                (url.pathname.startsWith('/illustrations/') ||
-                  url.pathname.startsWith('/graphic-packs/') ||
+                (url.pathname.startsWith('/graphic-packs/') ||
                   url.pathname.startsWith('/assets/')),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'pillage-first-local-assets-v1',
+                cacheName: 'pillage-first-local-assets-v2',
                 matchOptions: {
                   ignoreSearch: true,
                 },

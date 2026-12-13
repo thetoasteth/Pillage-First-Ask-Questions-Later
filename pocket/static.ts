@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import {
@@ -182,6 +183,7 @@ const resolveSafePath = (
 };
 
 export type AssetManifestEntry = {
+  hash?: string;
   path: string;
   size: number;
 };
@@ -212,6 +214,7 @@ const collectPreloadFiles = async (
   relDir: string,
   recursive: boolean,
   out: AssetManifestEntry[],
+  includeHash = false,
 ): Promise<void> => {
   const fullDir = relDir ? join(rootDir, relDir) : rootDir;
   let entries;
@@ -228,7 +231,7 @@ const collectPreloadFiles = async (
     const relPath = relDir ? `${relDir}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
       if (recursive) {
-        await collectPreloadFiles(rootDir, relPath, true, out);
+        await collectPreloadFiles(rootDir, relPath, true, out, includeHash);
       }
       continue;
     }
@@ -245,9 +248,19 @@ const collectPreloadFiles = async (
     }
 
     try {
-      const info = await stat(join(rootDir, relPath));
+      const fullPath = join(rootDir, relPath);
+      const info = await stat(fullPath);
       if (info.isFile()) {
-        out.push({ path: `/${relPath}`, size: info.size });
+        if (includeHash) {
+          const buf = await readFile(fullPath);
+          const hash = createHash('sha256')
+            .update(buf)
+            .digest('hex')
+            .slice(0, 8);
+          out.push({ hash, path: `/${relPath}`, size: info.size });
+        } else {
+          out.push({ path: `/${relPath}`, size: info.size });
+        }
       }
     } catch {
       // Ignore vanished files.
@@ -267,8 +280,15 @@ export const buildAssetManifest = async (
   const files: AssetManifestEntry[] = [];
 
   await collectPreloadFiles(resolvedClientDir, 'assets', true, files);
-  // Include all gameplay and high-res modal illustrations for zero-latency remote play.
-  await collectPreloadFiles(resolvedClientDir, 'illustrations', true, files);
+  // Include all gameplay and high-res modal illustrations with content hashes so
+  // replaced artwork at the same URL always invalidates client Cache Storage.
+  await collectPreloadFiles(
+    resolvedClientDir,
+    'illustrations',
+    true,
+    files,
+    true,
+  );
   await collectPreloadFiles(resolvedClientDir, 'graphic-packs', true, files);
 
   // Include root-level icon sprite & logo SVGs (exclude sw.js / workbox-*).

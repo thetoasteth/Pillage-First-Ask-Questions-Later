@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   getTribeIllustrationPackChain,
+  isCachedIllustrationFresh,
   isIllustrationForTribe,
   isTribeIllustrationPath,
 } from '../pocket-asset-preloader';
@@ -59,5 +60,55 @@ describe('pocket-asset-preloader tribe scoping helpers', () => {
     expect(
       isIllustrationForTribe('/illustrations/valley-backdrop.jpg', 'egyptians'),
     ).toBe(false);
+  });
+
+  test('detects stale cached illustrations when content hash or byte size changes', () => {
+    const cachedResponse = new Response('abc', {
+      headers: { 'content-length': '1234' },
+    });
+
+    expect(
+      isCachedIllustrationFresh(
+        {
+          hash: 'a1b2c3d4',
+          path: '/illustrations/tribes/romans/building-main.webp',
+          size: 1234,
+        },
+        cachedResponse,
+        { '/illustrations/tribes/romans/building-main.webp': 'a1b2c3d4' },
+      ),
+    ).toBe(true);
+
+    expect(
+      isCachedIllustrationFresh(
+        {
+          hash: 'deadbeef',
+          path: '/illustrations/tribes/romans/building-main.webp',
+          size: 25538,
+        },
+        cachedResponse,
+        { '/illustrations/tribes/romans/building-main.webp': 'a1b2c3d4' },
+      ),
+    ).toBe(false);
+
+    expect(
+      isCachedIllustrationFresh(
+        {
+          path: '/illustrations/tribes/romans/building-main.webp',
+          size: 25538,
+        },
+        cachedResponse,
+        {},
+      ),
+    ).toBe(false);
+
+    // Build-hashed JS/CSS assets rely on filename hashes and stay fresh.
+    expect(
+      isCachedIllustrationFresh(
+        { path: '/assets/chunk-abc123.js', size: 9999 },
+        cachedResponse,
+        {},
+      ),
+    ).toBe(true);
   });
 });

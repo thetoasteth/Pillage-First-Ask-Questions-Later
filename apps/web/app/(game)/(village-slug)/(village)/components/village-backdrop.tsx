@@ -3,6 +3,7 @@ import type { Building } from '@pillage-first/types/models/building';
 import type { Tribe } from '@pillage-first/types/models/tribe';
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { getBackdropIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
+import { useCachedAssetVersion } from 'app/utils/pocket-asset-preloader';
 
 const wallBuildingIds = new Set<Building['id']>([
   'ROMAN_WALL',
@@ -31,6 +32,7 @@ type BackdropWithWallProps = {
 
 export const ResourcesBackdrop = memo(
   ({ fullBleed = false, tribe: tribeProp, wallLevel }: BackdropWithWallProps) => {
+    useCachedAssetVersion();
     const activeTribe = useTribe();
     const tribe = tribeProp ?? activeTribe;
     const src = getBackdropIllustrationSrc('valley', { tribe, wallLevel });
@@ -51,6 +53,7 @@ export const ResourcesBackdrop = memo(
 
 export const VillageBackdrop = memo(
   ({ fullBleed = false, tribe: tribeProp, wallLevel }: BackdropWithWallProps) => {
+    useCachedAssetVersion();
     const activeTribe = useTribe();
     const tribe = tribeProp ?? activeTribe;
     const src = getBackdropIllustrationSrc('village', { tribe, wallLevel });

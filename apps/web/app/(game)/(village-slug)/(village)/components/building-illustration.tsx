@@ -3,6 +3,7 @@ import type { BuildingId } from '@pillage-first/types/models/building';
 import type { Tribe } from '@pillage-first/types/models/tribe';
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
+import { useCachedAssetVersion } from 'app/utils/pocket-asset-preloader';
 
 type BuildingIllustrationProps = {
   buildingId: BuildingId;
@@ -84,6 +85,7 @@ export const BuildingIllustration = memo(
     tribe: tribeProp,
     className,
   }: BuildingIllustrationProps) => {
+    useCachedAssetVersion();
     const activeTribe = useTribe();
     const tribe = tribeProp ?? activeTribe;
     const shouldMirror =
