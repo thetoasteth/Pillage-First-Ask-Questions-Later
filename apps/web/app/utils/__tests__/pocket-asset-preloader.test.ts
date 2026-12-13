@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  getTribeIllustrationPackChain,
   isIllustrationForTribe,
   isTribeIllustrationPath,
 } from '../pocket-asset-preloader';
@@ -24,7 +25,13 @@ describe('pocket-asset-preloader tribe scoping helpers', () => {
     ).toBe(true);
   });
 
-  test('matches only the requested tribe pack path', () => {
+  test('matches only the requested tribe pack chain (including shared fallbacks)', () => {
+    expect(getTribeIllustrationPackChain('egyptians')).toEqual(['egyptians']);
+    expect(getTribeIllustrationPackChain('spartans')).toEqual([
+      'spartans',
+      'romans',
+    ]);
+
     expect(
       isIllustrationForTribe(
         '/illustrations/tribes/egyptians/valley-backdrop.jpg',
@@ -35,6 +42,18 @@ describe('pocket-asset-preloader tribe scoping helpers', () => {
       isIllustrationForTribe(
         '/illustrations/tribes/egyptians/valley-backdrop.jpg',
         'romans',
+      ),
+    ).toBe(false);
+    expect(
+      isIllustrationForTribe(
+        '/illustrations/tribes/romans/building-warehouse.webp',
+        'spartans',
+      ),
+    ).toBe(true);
+    expect(
+      isIllustrationForTribe(
+        '/illustrations/tribes/huns/building-warehouse.webp',
+        'spartans',
       ),
     ).toBe(false);
     expect(

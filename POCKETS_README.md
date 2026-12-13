@@ -81,9 +81,17 @@ Custom artwork for all 4 resource types and all 37 village buildings (plus Under
 
 Tribe-themed illustration packs live under `/illustrations/tribes/<tribe>/` and are loaded and cached **only when you play that tribe**, while other tribes reuse the default European set without extra downloads.
 
-- **Egyptians (Complete Pack):** Dedicated Nile oasis valley & courtyard backdrops (walled Egyptian Stone Wall + unwalled), all 4 desert/Nile resource biomes, and all 33 Egyptian sandstone buildings & construction scaffolding.
-- **Teutons (Complete Pack):** Dedicated Earth Wall valley & courtyard backdrops paired with the northern European unwalled backdrops, pine-valley biomes, and medieval half-timbered buildings.
-- **Romans (In Progress):** Dedicated Mediterranean Tuscan valley & courtyard backdrops (walled City Wall + unwalled), cypress/olive Woodcutter biome, and classical travertine Main Building, Barracks, and Marketplace (falling back cleanly to default art for remaining buildings).
+- **Egyptians:** Dedicated Nile oasis valley & courtyard backdrops (walled Egyptian Stone Wall + unwalled) and 33 Egyptian sandstone buildings & construction scaffolding.
+- **Romans:** Dedicated Mediterranean Tuscan valley & courtyard backdrops (walled City Wall + unwalled) and 21 bold, high-readability classical Roman buildings.
+- **Teutons:** Dedicated Earth Wall valley & courtyard backdrops paired with the northern European unwalled backdrops and medieval buildings.
+- **Gauls:** Dedicated Celtic woodland valley & courtyard backdrops (walled wooden Palisade + unwalled) and 19 Celtic timber-and-thatch buildings.
+- **Huns:** Dedicated golden Eurasian steppe valley & courtyard backdrops (walled staked Makeshift Wall + unwalled) and 19 Hunnic yurt-and-timber buildings.
+- **Spartans:** Dedicated Peloponnesian Laconia valley & courtyard backdrops (walled Cyclopean Defensive Wall + unwalled) and 8 Greek landmark buildings, sharing classical Roman utility buildings via cross-tribe pack fallback alongside Greek Asclepeion art.
+- All tribes share the unified feathered Woodcutter, Clay Pit, Iron Mine, and Wheat Field resource sprites.
+
+| Romans (City Wall) | Gauls (Palisade) | Huns (Makeshift Wall) | Spartans (Defensive Wall) | Teutons (Earth Wall) |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Roman Village Courtyard](./apps/web/public/illustrations/tribes/romans/village-backdrop.jpg) | ![Gaulish Village Courtyard](./apps/web/public/illustrations/tribes/gauls/village-backdrop.jpg) | ![Hunnic Village Courtyard](./apps/web/public/illustrations/tribes/huns/village-backdrop.jpg) | ![Spartan Village Courtyard](./apps/web/public/illustrations/tribes/spartans/village-backdrop.jpg) | ![Teutonic Village Courtyard](./apps/web/public/illustrations/tribes/teutons/village-backdrop.jpg) |
 
 | Egyptian Valley (Walled) | Egyptian Village Courtyard (Walled) |
 | :---: | :---: |
@@ -111,7 +119,7 @@ Focused on planning clarity and everyday ergonomics without changing game balanc
 - **Hero, Adventures & Auctions:** Restored desktop Hero HUD (HP/XP bars and status), Adventures status strip with paginated past adventures log, and responsive non-clipping tables across Auctions, Reports, Statistics, and Overview.
 - **Planning & Safety Aids:** Storage full/empty countdown tooltips, quest reward overflow warnings, live troop travel/carry previews, Marketplace **Split evenly**, building search, **Buildable now** filters, clearer additional-copy badges and max-level unlock hints for extra Granaries/Warehouses/Crannies, confirmation prompts on destructive actions, and global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`t`/`[`/`]`/`?`).
 - **Getting Started Guide:** In-app `/getting-started` guide under Resources navigation.
-- **Optional Village Tavern & Village Merge (2048):** Achievement-unlocked **Village Tavern** modal (`T` shortcut, top bar, mobile **More** menu, expanded Construction Queue link, and **Quests → Tavern** tab) with a live active-build countdown banner and **Village Merge (2048)** (unlocked early at Main Building Lv. 3 or 25 population) featuring bold stylized medieval emblems (`Wheat` → `Wood` → `Clay` → `Iron` → `Castle`), toggleable `2`–`2048` badges, discovered-tile strip, and auto-saved boards persisted in `/data/tavern.json` across devices—zero balance or SQLite save-schema changes.
+- **Optional Tavern & Pillage 2048:** Achievement-unlocked **Tavern** modal (`T` shortcut, top bar, mobile **More** menu, expanded Construction Queue link, and **Quests → Tavern** tab) with a live active-build countdown banner and **Pillage 2048** (unlocked early at Main Building Lv. 3 or 25 population) featuring bold stylized medieval emblems (`Wheat` → `Wood` → `Clay` → `Iron` → `Castle`), toggleable `2`–`2048` badges, discovered-tile strip, and auto-saved boards persisted in `/data/tavern.json` across devices—zero balance or SQLite save-schema changes.
 
 ---
 

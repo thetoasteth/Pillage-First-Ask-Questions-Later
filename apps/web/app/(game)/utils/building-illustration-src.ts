@@ -1,6 +1,9 @@
 import type { BuildingId } from '@pillage-first/types/models/building';
 import type { Tribe } from '@pillage-first/types/models/tribe';
-import { resolveCachedAssetUrl } from 'app/utils/pocket-asset-preloader';
+import {
+  getTribeIllustrationPackChain,
+  resolveCachedAssetUrl,
+} from 'app/utils/pocket-asset-preloader';
 
 type GetBuildingIllustrationSrcOptions = {
   level?: number;
@@ -16,8 +19,9 @@ type GetBackdropIllustrationSrcOptions = {
 /**
  * Filenames that have dedicated tribe-themed overrides under
  * `/illustrations/tribes/<tribe>/` (plus `full/` for WebP illustrations).
- * Anything not listed here falls back seamlessly to the default European set
- * under `/illustrations/` with zero 404 requests.
+ * Resolution walks `getTribeIllustrationPackChain(tribe)` (allowing cross-tribe
+ * sharing such as Spartans reusing Roman Mediterranean assets) and falls back
+ * seamlessly to the default European set under `/illustrations/` with zero 404s.
  */
 export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
   Record<Tribe, ReadonlySet<string>>
@@ -27,10 +31,6 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'valley-backdrop-unwalled.jpg',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
-    'biome-wood.webp',
-    'biome-clay.webp',
-    'biome-iron.webp',
-    'biome-wheat.webp',
     'building-scaffolding.webp',
     'building-main.webp',
     'building-warehouse.webp',
@@ -74,10 +74,91 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'valley-backdrop-unwalled.jpg',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
-    'biome-wood.webp',
+    'building-main.webp',
+    'building-warehouse.webp',
+    'building-great-warehouse.webp',
+    'building-granary.webp',
+    'building-great-granary.webp',
+    'building-barracks.webp',
+    'building-great-barracks.webp',
+    'building-stable.webp',
+    'building-great-stable.webp',
+    'building-marketplace.webp',
+    'building-trade-office.webp',
+    'building-rally-point.webp',
+    'building-tournament-square.webp',
+    'building-workshop.webp',
+    'building-academy.webp',
+    'building-residence.webp',
+    'building-heros-mansion.webp',
+    'building-hospital.webp',
+    'building-treasury.webp',
+    'building-embassy.webp',
+    'building-town-hall.webp',
+  ]),
+  gauls: new Set([
+    'valley-backdrop.jpg',
+    'valley-backdrop-unwalled.jpg',
+    'village-backdrop.jpg',
+    'village-backdrop-unwalled.jpg',
+    'building-main.webp',
+    'building-warehouse.webp',
+    'building-great-warehouse.webp',
+    'building-granary.webp',
+    'building-great-granary.webp',
+    'building-barracks.webp',
+    'building-great-barracks.webp',
+    'building-stable.webp',
+    'building-great-stable.webp',
+    'building-marketplace.webp',
+    'building-rally-point.webp',
+    'building-workshop.webp',
+    'building-academy.webp',
+    'building-residence.webp',
+    'building-heros-mansion.webp',
+    'building-hospital.webp',
+    'building-treasury.webp',
+    'building-embassy.webp',
+    'building-town-hall.webp',
+  ]),
+  huns: new Set([
+    'valley-backdrop.jpg',
+    'valley-backdrop-unwalled.jpg',
+    'village-backdrop.jpg',
+    'village-backdrop-unwalled.jpg',
+    'building-main.webp',
+    'building-warehouse.webp',
+    'building-great-warehouse.webp',
+    'building-granary.webp',
+    'building-great-granary.webp',
+    'building-barracks.webp',
+    'building-great-barracks.webp',
+    'building-stable.webp',
+    'building-great-stable.webp',
+    'building-marketplace.webp',
+    'building-rally-point.webp',
+    'building-workshop.webp',
+    'building-academy.webp',
+    'building-residence.webp',
+    'building-heros-mansion.webp',
+    'building-hospital.webp',
+    'building-treasury.webp',
+    'building-embassy.webp',
+    'building-town-hall.webp',
+  ]),
+  spartans: new Set([
+    'valley-backdrop.jpg',
+    'valley-backdrop-unwalled.jpg',
+    'village-backdrop.jpg',
+    'village-backdrop-unwalled.jpg',
     'building-main.webp',
     'building-barracks.webp',
-    'building-marketplace.webp',
+    'building-great-barracks.webp',
+    'building-rally-point.webp',
+    'building-academy.webp',
+    'building-heros-mansion.webp',
+    'building-treasury.webp',
+    'building-town-hall.webp',
   ]),
 };
 
@@ -85,11 +166,14 @@ const resolveIllustrationPath = (
   filename: string,
   { highRes = false, tribe }: { highRes?: boolean; tribe?: Tribe } = {},
 ): string => {
-  const hasTribeOverride =
-    tribe !== undefined &&
-    (TRIBE_ILLUSTRATION_OVERRIDES[tribe]?.has(filename) ?? false);
-  const root = hasTribeOverride
-    ? `/illustrations/tribes/${tribe}`
+  const matchedTribe =
+    tribe !== undefined
+      ? getTribeIllustrationPackChain(tribe).find((packTribe) =>
+          TRIBE_ILLUSTRATION_OVERRIDES[packTribe]?.has(filename),
+        )
+      : undefined;
+  const root = matchedTribe
+    ? `/illustrations/tribes/${matchedTribe}`
     : '/illustrations';
   return highRes ? `${root}/full/${filename}` : `${root}/${filename}`;
 };

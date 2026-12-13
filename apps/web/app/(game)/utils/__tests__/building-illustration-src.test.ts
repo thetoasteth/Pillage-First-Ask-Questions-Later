@@ -63,10 +63,10 @@ describe('building-illustration-src', () => {
         level: 0,
         tribe: 'egyptians',
       }),
-    ).toBe('/illustrations/tribes/egyptians/biome-wheat.webp');
+    ).toBe('/illustrations/biome-wheat.webp');
   });
 
-  test('resolves Egyptian tribe overrides and falls back cleanly for non-Egyptian exclusive buildings', () => {
+  test('resolves Egyptian tribe overrides and shares default resource biomes cleanly', () => {
     expect(
       getBuildingIllustrationSrc('MAIN_BUILDING', {
         level: 5,
@@ -89,32 +89,66 @@ describe('building-illustration-src', () => {
       getBuildingIllustrationSrc('TRAPPER', { level: 1, tribe: 'egyptians' }),
     ).toBe('/illustrations/building-trapper.webp');
 
-    // Roman overrides resolve to Roman pack and fall back for un-overridden buildings
+    // Resource biomes are shared across all tribes
+    expect(
+      getBuildingIllustrationSrc('WHEAT_FIELD', { level: 1, tribe: 'romans' }),
+    ).toBe('/illustrations/biome-wheat.webp');
+    expect(
+      getBuildingIllustrationSrc('WOODCUTTER', { level: 1, tribe: 'huns' }),
+    ).toBe('/illustrations/biome-wood.webp');
+
+    // Romans, Gauls, Huns, and Spartans resolve their dedicated tribe buildings
     expect(
       getBuildingIllustrationSrc('MAIN_BUILDING', { level: 1, tribe: 'romans' }),
     ).toBe('/illustrations/tribes/romans/building-main.webp');
     expect(
-      getBuildingIllustrationSrc('ACADEMY', { level: 1, tribe: 'romans' }),
-    ).toBe('/illustrations/building-academy.webp');
+      getBuildingIllustrationSrc('BARRACKS', { level: 1, tribe: 'gauls' }),
+    ).toBe('/illustrations/tribes/gauls/building-barracks.webp');
+    expect(
+      getBuildingIllustrationSrc('STABLE', { level: 1, tribe: 'huns' }),
+    ).toBe('/illustrations/tribes/huns/building-stable.webp');
+    expect(
+      getBuildingIllustrationSrc('BARRACKS', { level: 1, tribe: 'spartans' }),
+    ).toBe('/illustrations/tribes/spartans/building-barracks.webp');
 
-    // Teutons share default buildings and use Earth Wall backdrops when walled
+    // Spartans share Roman Mediterranean utility buildings via pack fallback, and default Greek Asclepeion
+    expect(
+      getBuildingIllustrationSrc('WAREHOUSE', { level: 1, tribe: 'spartans' }),
+    ).toBe('/illustrations/tribes/romans/building-warehouse.webp');
+    expect(
+      getBuildingIllustrationSrc('ASCLEPEION', { level: 1, tribe: 'spartans' }),
+    ).toBe('/illustrations/building-asclepeion.webp');
+
+    // Teutons share default medieval northern European buildings
     expect(
       getBuildingIllustrationSrc('MAIN_BUILDING', {
         level: 1,
         tribe: 'teutons',
       }),
     ).toBe('/illustrations/building-main.webp');
+
+    // Tribe backdrops resolve per tribe (with Teutons sharing default unwalled backdrops)
     expect(
       getBackdropIllustrationSrc('village', { wallLevel: 1, tribe: 'teutons' }),
     ).toBe('/illustrations/tribes/teutons/village-backdrop.jpg');
     expect(
       getBackdropIllustrationSrc('village', { wallLevel: 0, tribe: 'teutons' }),
     ).toBe('/illustrations/village-backdrop-unwalled.jpg');
-
-    // Tribes without dedicated overrides use the default European set
     expect(
-      getBuildingIllustrationSrc('MAIN_BUILDING', { level: 1, tribe: 'gauls' }),
-    ).toBe('/illustrations/building-main.webp');
+      getBackdropIllustrationSrc('village', { wallLevel: 1, tribe: 'romans' }),
+    ).toBe('/illustrations/tribes/romans/village-backdrop.jpg');
+    expect(
+      getBackdropIllustrationSrc('village', {
+        wallLevel: 1,
+        tribe: 'spartans',
+      }),
+    ).toBe('/illustrations/tribes/spartans/village-backdrop.jpg');
+    expect(
+      getBackdropIllustrationSrc('village', {
+        wallLevel: 0,
+        tribe: 'spartans',
+      }),
+    ).toBe('/illustrations/tribes/spartans/village-backdrop-unwalled.jpg');
   });
 
   test('resolves walled and unwalled backdrops per tribe with fallback', () => {
@@ -133,6 +167,12 @@ describe('building-illustration-src', () => {
 
     expect(
       getBackdropIllustrationSrc('village', { wallLevel: 1, tribe: 'gauls' }),
+    ).toBe('/illustrations/tribes/gauls/village-backdrop.jpg');
+    expect(
+      getBackdropIllustrationSrc('village', { wallLevel: 1, tribe: 'huns' }),
+    ).toBe('/illustrations/tribes/huns/village-backdrop.jpg');
+    expect(
+      getBackdropIllustrationSrc('village', { wallLevel: 1, tribe: 'nature' }),
     ).toBe('/illustrations/village-backdrop.jpg');
   });
 

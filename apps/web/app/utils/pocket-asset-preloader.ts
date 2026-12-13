@@ -45,11 +45,31 @@ export const resolveCachedAssetUrl = (assetPath: string): string => {
 const isIllustrationPath = (path: string): boolean =>
   path.startsWith('/illustrations/');
 
+/**
+ * Cross-tribe pack fallback chain: tribes can share another tribe's themed
+ * pack without duplicating files on disk (for example, Spartans share Roman
+ * classical Mediterranean biomes & utility buildings alongside Spartan assets).
+ */
+export const TRIBE_ILLUSTRATION_FALLBACK_PACKS: Partial<
+  Record<Tribe, readonly Tribe[]>
+> = {
+  spartans: ['romans'],
+};
+
+export const getTribeIllustrationPackChain = (
+  tribe: Tribe,
+): readonly Tribe[] => {
+  const shared = TRIBE_ILLUSTRATION_FALLBACK_PACKS[tribe];
+  return shared ? [tribe, ...shared] : [tribe];
+};
+
 export const isTribeIllustrationPath = (path: string): boolean =>
   path.startsWith(TRIBE_ILLUSTRATIONS_PREFIX);
 
 export const isIllustrationForTribe = (path: string, tribe: Tribe): boolean =>
-  path.startsWith(`${TRIBE_ILLUSTRATIONS_PREFIX}${tribe}/`);
+  getTribeIllustrationPackChain(tribe).some((packTribe) =>
+    path.startsWith(`${TRIBE_ILLUSTRATIONS_PREFIX}${packTribe}/`),
+  );
 
 const shouldPreDecodeImage = (path: string): boolean => {
   const filename = path.slice(path.lastIndexOf('/') + 1);

@@ -95,12 +95,12 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-construction-tabs.tsx`
   - `packages/api/src/utils/buildings.ts`
 
-### Complete Building Artwork, Egyptian & Teuton Tribe Packs & On-Demand Tribe Asset Loading
-- **What changed:** Added unique illustrated artwork for all 13 previously reused building types (Great Warehouse, Great Granary, Great Barracks, Great Stable, Horse Drinking Trough, Trade Office, Tournament Square, Stonemason's Lodge, Iron Foundry, Brickyard, Command Center, Trapper, and Asclepeion), a full **Egyptian** art pack (walled Egyptian Stone Wall & unwalled Nile oasis backdrops, 4 desert/Nile resource biomes, and 33 Egyptian buildings & scaffolding), **Teuton** Earth Wall backdrops, and tribe-scoped lazy preloading.
-- **Why it helps:** Gives every building type distinct visual identity and immerses each tribe in matching architecture without bloating downloads for players of other tribes.
+### Complete Building Artwork, All 6 Tribe Packs & On-Demand Tribe Asset Loading
+- **What changed:** Added unique illustrated artwork for all 13 previously reused building types, dedicated walled & unwalled valley/courtyard backdrops for all 6 tribes (**Egyptians**, **Romans**, **Teutons**, **Gauls**, **Huns**, and **Spartans**) matching each tribe's in-game wall type (Stone Wall, City Wall, Earth Wall, Palisade, Makeshift Wall, Cyclopean Defensive Wall), bold high-readability building packs for **Romans** (21), **Gauls** (19), **Huns** (19), and **Spartans** (8 Greek landmarks + Roman classical utility fallback) alongside the **Egyptian** sandstone pack (33), and tribe-scoped lazy preloading while sharing the unified feathered resource biomes across all tribes.
+- **Why it helps:** Gives every building type and every playable tribe its own distinct visual identity without bloating downloads for players of other tribes or duplicating shared files on disk.
 - **How it works:**
-  - `getBuildingIllustrationSrc` and `getBackdropIllustrationSrc` resolve tribe overrides from `/illustrations/tribes/<tribe>/` via `TRIBE_ILLUSTRATION_OVERRIDES` and fall back seamlessly to the default European set with zero 404 requests.
-  - `preloadPocketAssetsIfNeeded` skips `/illustrations/tribes/*` during initial startup, and `TribeAssetPreloader` calls `preloadTribeIllustrationsIfNeeded(tribe)` only for the active player's tribe, persisting cached files and local `blob:` URLs per build.
+  - `getBuildingIllustrationSrc` and `getBackdropIllustrationSrc` resolve tribe overrides along `getTribeIllustrationPackChain(tribe)` via `TRIBE_ILLUSTRATION_OVERRIDES` and fall back seamlessly to the default European set with zero 404 requests.
+  - `preloadPocketAssetsIfNeeded` skips `/illustrations/tribes/*` during initial startup, and `TribeAssetPreloader` calls `preloadTribeIllustrationsIfNeeded(tribe)` only for the active player's tribe pack chain, persisting cached files and local `blob:` URLs per build.
 - **Key files:**
   - `apps/web/app/(game)/utils/building-illustration-src.ts`
   - `apps/web/app/utils/pocket-asset-preloader.ts`
@@ -240,12 +240,12 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ## Village Tavern & Optional Mini-Games
 
-### Achievement-Unlocked Village Tavern & Village Merge (2048)
-- **What changed:** Added an optional **Village Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) featuring an extensible browser-wide **Achievements** & **Games** hub with **Village Merge (2048)** as its first playable mini-game.
+### Achievement-Unlocked Tavern & Pillage 2048
+- **What changed:** Added an optional **Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) featuring an extensible browser-wide **Achievements** & **Games** hub with **Pillage 2048** as its first playable mini-game.
 - **Why it helps:** Gives players a completely optional, zero-balance-impact distraction while waiting on building timers—and surfaces unlockable mini-games and milestones right alongside Village and Global quests—without cluttering the illustrated Resources or Village views or touching core game mechanics / `.sqlite` saves.
 - **How it works:**
   - Tracks Pocket-wide **Village Milestones** and **Tavern Mastery** achievements in `localStorage` (`pillage-first:tavern:v1`) with debounced background sync to `/data/tavern.json` (`GET`/`PUT /api/tavern`) and lossless cross-device merging (union of achievements & discovered tiles, max scores, and newest board via `boardUpdatedAt`), notifying via illustrated toast and an unseen dot when unlocked.
-  - Unlocks **Village Merge (2048)** early via the **First Foundations** milestone (Main Building Level 3 or 25 village population) with live progress bars before unlock in both the Tavern modal and the **Quests → Tavern** tab (with a one-click **Play** button once unlocked).
+  - Unlocks **Pillage 2048** early via the **First Foundations** milestone (Main Building Level 3 or 25 village population) with live progress bars before unlock in both the Tavern modal and the **Quests → Tavern** tab (with a one-click **Play** button once unlocked).
   - Maps classic `2`–`2048` tiles (plus endless `4096` / `8192`) to custom bold stylized medieval SVG emblems (`Wheat` stem → `Wood` logs → `Clay` bricks → `Iron` ingots → `Granary` sack → `Warehouse` chest → `Marketplace` stall → `Barracks` shield & swords → `Smithy` anvil → `Town Hall` banner → `Main Building` castle keep → `Hero's Mansion` plumed helm → `Treasury` crown) inside strict `aspect-square` cells with compact bottom-right value badges, an optional **Numbers / Art only** toggle, a discovered-tile progression strip, auto-saved boards, keyboard (`Arrows` / `WASD`) and touch swipe controls, and a live active-construction countdown banner at the top of the Tavern modal.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/components/tavern/village-merge-engine.ts`
