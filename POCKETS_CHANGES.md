@@ -100,3 +100,4 @@
 - Count and list individual completed and collectable quest steps in the Quests filter tabs
 - Add optional achievement-unlocked Village Tavern hub, Quests Tavern tab, and Village Merge (2048) mini-game with medieval enamel emblems
 - Clarify additional multi-instance building copies in Construct new building with ordinal copy badges, unlock hints, and Existing max-level requirements
+- Update Pockets Edition badge tooltip and FAQ wording to remove redundant "self-hosted" prefix

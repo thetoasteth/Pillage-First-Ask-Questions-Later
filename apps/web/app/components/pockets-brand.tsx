@@ -72,7 +72,7 @@ export const PocketsEditionBadge = ({
   showTooltip = false,
 }: PocketsEditionBadgeProps) => {
   const { t } = useTranslation();
-  const tooltip = t('Self-hosted Pockets edition of Pillage First!');
+  const tooltip = t('Pockets Edition of Pillage First!');
 
   return (
     <a
