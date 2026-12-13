@@ -49,7 +49,7 @@ const TavernQuestsSection = () => {
   return (
     <Section>
       <SectionContent>
-        <InformationPopover ariaLabel={t('Village Tavern')}>
+        <InformationPopover ariaLabel={t('Tavern')}>
           <Text>
             {t(
               'Optional milestones shared across worlds on this browser. Reach milestones to unlock Tavern mini-games you can play while waiting on builds.',
@@ -60,7 +60,7 @@ const TavernQuestsSection = () => {
           as="h2"
           className="pr-12"
         >
-          {t('Village Tavern & Achievements')}
+          {t('Tavern & Achievements')}
         </Text>
       </SectionContent>
       <SectionContent className="space-y-4">

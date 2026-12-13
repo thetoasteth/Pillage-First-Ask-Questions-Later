@@ -302,7 +302,7 @@ export const TavernDialog = ({
       <DialogContent className="grid-cols-[minmax(0,1fr)] gap-2.5 p-3.5 sm:max-w-md sm:p-4 dark:border-[#343E4D] dark:bg-[#1D232C]">
         <DialogHeader className="pr-8">
           <DialogTitle className="inline-flex items-center gap-1.5 text-base">
-            <span>{t('Village Tavern')}</span>
+            <span>{t('Tavern')}</span>
             <span aria-hidden="true">🍻</span>
           </DialogTitle>
         </DialogHeader>

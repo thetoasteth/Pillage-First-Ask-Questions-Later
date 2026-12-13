@@ -13,7 +13,7 @@ const clampPercent = (value: number): number =>
 export const TAVERN_GAMES: readonly TavernGameDefinition[] = [
   {
     id: 'village-merge',
-    name: 'Village Merge (2048)',
+    name: 'Pillage 2048',
     subtitle: 'Classic 2–2048 tile merger',
     description:
       'Slide and combine matching fields and buildings from Wheat Field (2) all the way up to Main Building (2048) while your upgrades finish.',
@@ -134,7 +134,7 @@ export const TAVERN_ACHIEVEMENTS: readonly TavernAchievementDefinition[] = [
     id: 'merge-warehouse',
     category: 'tavern',
     title: 'Stocking the Stores',
-    description: 'Forge a 64 (Warehouse) tile in Village Merge.',
+    description: 'Forge a 64 (Warehouse) tile in Pillage 2048.',
     illustrationBuildingId: 'WAREHOUSE',
     evaluate: (snapshot) => {
       const highest = snapshot.villageMergeHighestTile;
@@ -155,7 +155,7 @@ export const TAVERN_ACHIEVEMENTS: readonly TavernAchievementDefinition[] = [
     id: 'merge-barracks',
     category: 'tavern',
     title: 'Raising the Garrison',
-    description: 'Forge a 256 (Barracks) tile in Village Merge.',
+    description: 'Forge a 256 (Barracks) tile in Pillage 2048.',
     illustrationBuildingId: 'BARRACKS',
     evaluate: (snapshot) => {
       const highest = snapshot.villageMergeHighestTile;
@@ -176,7 +176,7 @@ export const TAVERN_ACHIEVEMENTS: readonly TavernAchievementDefinition[] = [
     id: 'merge-castle',
     category: 'tavern',
     title: 'Master Architect',
-    description: 'Forge the 2048 (Main Building) tile in Village Merge.',
+    description: 'Forge the 2048 (Main Building) tile in Pillage 2048.',
     illustrationBuildingId: 'MAIN_BUILDING',
     evaluate: (snapshot) => {
       const highest = snapshot.villageMergeHighestTile;
@@ -200,7 +200,7 @@ export const TAVERN_ACHIEVEMENTS: readonly TavernAchievementDefinition[] = [
     category: 'tavern',
     title: 'Legend of the Tavern',
     description:
-      "Continue past 2048 and forge a 4096 (Hero's Mansion) tile in Village Merge.",
+      "Continue past 2048 and forge a 4096 (Hero's Mansion) tile in Pillage 2048.",
     illustrationBuildingId: 'HEROS_MANSION',
     evaluate: (snapshot) => {
       const highest = snapshot.villageMergeHighestTile;

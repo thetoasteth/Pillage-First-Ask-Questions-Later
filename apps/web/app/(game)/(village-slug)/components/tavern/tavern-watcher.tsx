@@ -95,7 +95,7 @@ export const TavernAchievementWatcher = () => {
         }),
         {
           variant: 'success',
-          description: t('Open the Village Tavern (T) to play while building.'),
+          description: t('Open the Tavern (T) to play while building.'),
           icon: iconSrc ? (
             <img
               src={iconSrc}
@@ -148,7 +148,7 @@ export const TavernAchievementWatcher = () => {
       }),
       {
         variant: 'success',
-        description: t('Open the Village Tavern (T) to view your progress.'),
+        description: t('Open the Tavern (T) to view your progress.'),
         icon: brewerySrc ? (
           <img
             src={brewerySrc}

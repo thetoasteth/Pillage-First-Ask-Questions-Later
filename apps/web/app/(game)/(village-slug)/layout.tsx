@@ -971,7 +971,7 @@ const TopNavigation = ({
       {isWiderThanLg && (
         <div className="flex-col hidden lg:flex bg-card">
           <div className="hidden lg:flex w-full bg-muted/65 border-b border-border/70 py-1.5">
-            <nav className="hidden lg:flex justify-between items-center container mx-auto px-2">
+            <nav className="hidden lg:flex justify-between items-center w-full px-3 lg:px-4">
               <div className="flex items-center gap-2">
                 <Link
                   to="resources"
@@ -1021,8 +1021,8 @@ const TopNavigation = ({
                 </li>
                 <li>
                   <DesktopTopRowItem
-                    aria-label={t('Village Tavern')}
-                    data-tooltip-content={`${t('Village Tavern')} (T)`}
+                    aria-label={t('Tavern')}
+                    data-tooltip-content={`${t('Tavern')} (T)`}
                     className="relative"
                     onClick={onTavernToggle}
                   >
@@ -1096,7 +1096,7 @@ const TopNavigation = ({
               </ul>
             </nav>
           </div>
-          <div className="flex justify-between items-center gap-2 container mx-auto px-2">
+          <div className="flex justify-between items-center gap-2 w-full px-3 lg:px-4">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <Suspense fallback={null}>
                 <VillageSelect />
@@ -1209,7 +1209,7 @@ const MobileMoreNavigation = ({
               >
                 <span className="flex items-center gap-3">
                   <LuDices className="text-xl" />
-                  <span>{t('Village Tavern')}</span>
+                  <span>{t('Tavern')}</span>
                 </span>
                 {unseenTavernCount > 0 && (
                   <span className="inline-flex size-2 rounded-full bg-emerald-500" />
@@ -1537,7 +1537,7 @@ const KeyboardShortcutsDialog = ({
     { key: 'R', label: t('Reports') },
     { key: 'Q', label: t('Quests') },
     { key: 'O', label: t('Overview') },
-    { key: 'T', label: t('Village Tavern') },
+    { key: 'T', label: t('Tavern') },
     { key: '[', label: t('Previous village') },
     { key: ']', label: t('Next village') },
     { key: '?', label: t('Keyboard shortcuts') },

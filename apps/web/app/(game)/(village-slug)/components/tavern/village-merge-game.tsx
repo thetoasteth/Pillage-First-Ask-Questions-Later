@@ -360,7 +360,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
       {/* 4x4 Game Board */}
       <div
         role="application"
-        aria-label={t('Village Merge 2048 board')}
+        aria-label={t('Pillage 2048 board')}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}

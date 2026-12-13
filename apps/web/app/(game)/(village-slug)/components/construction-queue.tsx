@@ -616,7 +616,7 @@ const ConstructionQueueContent = ({
                   className="flex w-full items-center justify-center gap-1.5 rounded-sm border border-border/70 bg-muted/60 px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
                   <LuDices className="size-3.5 shrink-0" />
-                  <span>{t('Waiting? Visit Village Tavern')}</span>
+                  <span>{t('Waiting? Visit Tavern')}</span>
                 </button>
               </li>
             )}

@@ -69,18 +69,14 @@ export const TavernAchievementsList = ({
       <li
         key={achievement.id}
         className={clsx(
-          'flex items-start gap-2.5 rounded-lg border p-2.5 transition-colors',
-          unlocked
-            ? 'border-emerald-500/35 bg-emerald-500/8 dark:bg-emerald-950/25'
-            : 'border-border bg-card/70',
+          'flex items-start gap-2.5 rounded-lg border border-border p-2.5 transition-colors',
+          unlocked ? 'bg-card' : 'bg-card/70',
         )}
       >
         <div
           className={clsx(
-            'flex size-10 shrink-0 items-center justify-center rounded-lg border p-1',
-            unlocked
-              ? 'border-emerald-500/40 bg-emerald-100/70 dark:bg-emerald-950/60'
-              : 'border-border bg-muted/60 grayscale opacity-75',
+            'flex size-10 shrink-0 items-center justify-center rounded-lg border border-border p-1',
+            unlocked ? 'bg-muted/50' : 'bg-muted/60 grayscale opacity-75',
           )}
         >
           {illustrationSrc ? (
