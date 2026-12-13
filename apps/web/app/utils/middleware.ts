@@ -1,6 +1,7 @@
 import type { RouterContextProvider } from 'react-router';
 import { env } from '@pillage-first/utils/env';
-import { fetchServerWorldExists } from 'app/utils/server-worlds-api';
+import { hasOpfsWorldDatabase } from 'app/utils/pocket-sync';
+import { checkServerWorldExists } from 'app/utils/server-worlds-api';
 
 export const isGameWorldLocked = async (
   context: Readonly<RouterContextProvider>,
@@ -37,7 +38,16 @@ export const doesGameWorldExist = async (
   serverSlug: string,
 ): Promise<boolean> => {
   if (env.SERVER_WORLD_STORAGE) {
-    return fetchServerWorldExists(serverSlug);
+    const status = await checkServerWorldExists(serverSlug);
+    if (status === 'exists') {
+      return true;
+    }
+    if (status === 'missing') {
+      return false;
+    }
+    // Pocket server is currently unreachable (offline / dead cellular): allow
+    // opening if this device already has a local OPFS copy of the world.
+    return hasOpfsWorldDatabase(serverSlug);
   }
 
   try {

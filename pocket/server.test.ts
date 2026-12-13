@@ -1469,8 +1469,29 @@ parentPort.on('message', (msg) => {
       'VERSION_CONFLICT',
     );
 
-    // Waiting past leaseTimeoutMs (120ms) still lets Phone renew if nobody else took over.
+    // Waiting past leaseTimeoutMs (120ms) still preserves ownerLeaseId on
+    // /lease-events so the phone reconnecting after offline does NOT falsely
+    // lock itself out, and lets Phone renew cleanly if nobody else took over.
     await new Promise((resolve) => setTimeout(resolve, 160));
+    const expiredSseController = new AbortController();
+    const expiredSseRes = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/lease-events', {
+        signal: expiredSseController.signal,
+      }),
+    );
+    assert.equal(expiredSseRes.status, 200);
+    const expiredReader = expiredSseRes.body!.getReader();
+    const expiredChunk = await expiredReader.read();
+    const expiredFrame = decoder.decode(expiredChunk.value);
+    assert.match(expiredFrame, /"leaseId":null/u);
+    assert.match(
+      expiredFrame,
+      new RegExp(`"ownerLeaseId":"${phoneCheckout.leaseId}"`, 'u'),
+    );
+    assert.match(expiredFrame, /"ownerDeviceName":"Phone"/u);
+    expiredSseController.abort();
+    await expiredReader.cancel().catch(() => {});
+
     const hbRenewAfterIdle = await handler(
       new Request('http://127.0.0.1:8080/api/worlds/s-sync/heartbeat', {
         body: JSON.stringify({
@@ -1482,6 +1503,39 @@ parentPort.on('message', (msg) => {
       }),
     );
     assert.equal(hbRenewAfterIdle.status, 200);
+
+    // If MacBook takes over and then its lease also expires, Phone's heartbeat
+    // still returns 409 LEASE_LOST with ownerDeviceName: 'MacBook'.
+    const macTakeover = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/checkout', {
+        body: JSON.stringify({
+          deviceId: 'srv-a',
+          deviceName: 'MacBook',
+          force: true,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(macTakeover.status, 200);
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    const phoneAfterMacExpired = await handler(
+      new Request('http://127.0.0.1:8080/api/worlds/s-sync/heartbeat', {
+        body: JSON.stringify({
+          baseVersion: phoneCheckout.version,
+          leaseId: phoneCheckout.leaseId,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    );
+    assert.equal(phoneAfterMacExpired.status, 409);
+    const displacedPayload = (await phoneAfterMacExpired.json()) as {
+      code: string;
+      ownerDeviceName?: string;
+    };
+    assert.equal(displacedPayload.code, 'LEASE_LOST');
+    assert.equal(displacedPayload.ownerDeviceName, 'MacBook');
   } finally {
     await manager.closeAll();
     await cleanup();

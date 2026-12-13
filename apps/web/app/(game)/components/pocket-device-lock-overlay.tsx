@@ -66,9 +66,16 @@ const PocketDeviceLockOverlayInner = () => {
   }
 
   const isBusy = busyAction !== null;
-  const otherDeviceName = syncState.conflictLease?.deviceName;
+  const activeOtherDeviceName = syncState.conflictLease?.deviceName;
+  const otherDeviceName =
+    activeOtherDeviceName ?? syncState.conflictDeviceName;
   const hasUnsyncedChanges =
     syncState.mode === 'local' && syncState.hasUnsyncedLocalChanges === true;
+  const heading = activeOtherDeviceName
+    ? 'Playing on another device'
+    : otherDeviceName
+      ? 'Updated on another device'
+      : 'Newer save on Pocket server';
 
   const handlePlayHere = async () => {
     if (isBusy) {
@@ -158,7 +165,7 @@ const PocketDeviceLockOverlayInner = () => {
                 id="pocket-device-lock-title"
                 className="text-lg font-semibold leading-tight text-foreground"
               >
-                Playing on another device
+                {heading}
               </h2>
               {syncState.conflictServerVersion !== undefined && (
                 <Badge
@@ -170,16 +177,24 @@ const PocketDeviceLockOverlayInner = () => {
               )}
             </div>
             <p className="text-sm text-muted-foreground">
-              {otherDeviceName ? (
+              {activeOtherDeviceName ? (
                 <>
                   This world is currently active on{' '}
+                  <strong className="font-medium text-foreground">
+                    {activeOtherDeviceName}
+                  </strong>
+                  .
+                </>
+              ) : otherDeviceName ? (
+                <>
+                  This world was last played on{' '}
                   <strong className="font-medium text-foreground">
                     {otherDeviceName}
                   </strong>
                   .
                 </>
               ) : (
-                'This world was opened or updated on another device.'
+                'A newer save exists on your Pocket server.'
               )}{' '}
               Only one device can play a world at a time so your stats and
               progress stay in sync.

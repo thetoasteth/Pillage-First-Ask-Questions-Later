@@ -107,3 +107,4 @@
 - Enforce one active device per world with a live lock overlay, reliable logout/wake sync, and server clock offset
 - Persist Village Tavern achievements and Village Merge (2048) boards in /data/tavern.json across devices
 - Refine Village Tavern and Village Merge dark-mode board and dialog palette
+- Fix false device-lockouts after mobile backgrounding or offline periods and allow offline local play recovery

@@ -18,9 +18,84 @@ export type PublicWorldLease = {
 export type LeaseChangeEvent = {
   lease: PublicWorldLease | null;
   leaseId: string | null;
+  ownerDeviceName: string | null;
+  ownerLeaseId: string | null;
   serverTime: number;
   type: 'lease-changed';
   version: number;
+};
+
+export class PocketNetworkError extends Error {
+  public constructor(message = 'Unable to reach Pocket server.', cause?: unknown) {
+    super(message, cause !== undefined ? { cause } : undefined);
+    this.name = 'PocketNetworkError';
+  }
+}
+
+export const isPocketNetworkError = (error: unknown): boolean => {
+  if (error instanceof PocketNetworkError) {
+    return true;
+  }
+  if (error instanceof TypeError) {
+    return true;
+  }
+  if (error instanceof DOMException && error.name === 'AbortError') {
+    return true;
+  }
+  return false;
+};
+
+const fetchWithTimeout = async (
+  input: string,
+  init: RequestInit & { timeoutMs?: number } = {},
+): Promise<Response> => {
+  const { signal: externalSignal, timeoutMs, ...rest } = init;
+  let controller: AbortController | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+
+  let signal = externalSignal;
+  if (timeoutMs && timeoutMs > 0) {
+    controller = new AbortController();
+    const onExternalAbort = () => controller?.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller?.abort();
+    }, timeoutMs);
+    signal = controller.signal;
+  }
+
+  try {
+    const response = await fetch(input, { ...rest, signal });
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new PocketNetworkError(
+        `Pocket server is temporarily unreachable (${response.status}).`,
+      );
+    }
+    return response;
+  } catch (error) {
+    if (error instanceof PocketNetworkError) {
+      throw error;
+    }
+    if (timedOut) {
+      throw new PocketNetworkError('Timed out contacting Pocket server.', error);
+    }
+    if (error instanceof TypeError) {
+      throw new PocketNetworkError('Unable to reach Pocket server.', error);
+    }
+    throw error;
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
+  }
 };
 
 export class WorldCheckedOutError extends Error {
@@ -48,6 +123,7 @@ export class WorldCheckedOutError extends Error {
 export class WorldSyncConflictError extends Error {
   public readonly code: 'LEASE_LOST' | 'VERSION_CONFLICT';
   public readonly lease?: PublicWorldLease;
+  public readonly ownerDeviceName?: string;
   public readonly slug: string;
   public readonly version: number;
 
@@ -57,6 +133,7 @@ export class WorldSyncConflictError extends Error {
     version: number,
     lease?: PublicWorldLease,
     message?: string,
+    ownerDeviceName?: string,
   ) {
     super(
       message ??
@@ -69,6 +146,7 @@ export class WorldSyncConflictError extends Error {
     this.code = code;
     this.version = version;
     this.lease = lease;
+    this.ownerDeviceName = ownerDeviceName ?? lease?.deviceName;
   }
 }
 
@@ -114,11 +192,16 @@ export const fetchServerWorlds = async (): Promise<GameWorldListingEntry[]> => {
 
 export const fetchServerWorld = async (
   slug: string,
+  options?: { timeoutMs?: number },
 ): Promise<GameWorldListingEntry | null> => {
-  const response = await fetch(`/api/worlds/${encodeURIComponent(slug)}`, {
-    cache: 'no-store',
-    method: 'GET',
-  });
+  const response = await fetchWithTimeout(
+    `/api/worlds/${encodeURIComponent(slug)}`,
+    {
+      cache: 'no-store',
+      method: 'GET',
+      timeoutMs: options?.timeoutMs,
+    },
+  );
 
   if (response.status === 404) {
     return null;
@@ -134,15 +217,24 @@ export const fetchServerWorld = async (
   return payload.world;
 };
 
+export const checkServerWorldExists = async (
+  slug: string,
+): Promise<'exists' | 'missing' | 'unreachable'> => {
+  try {
+    const world = await fetchServerWorld(slug, { timeoutMs: 8_000 });
+    return world !== null ? 'exists' : 'missing';
+  } catch (error) {
+    if (isPocketNetworkError(error)) {
+      return 'unreachable';
+    }
+    return 'unreachable';
+  }
+};
+
 export const fetchServerWorldExists = async (
   slug: string,
 ): Promise<boolean> => {
-  try {
-    const world = await fetchServerWorld(slug);
-    return world !== null;
-  } catch {
-    return false;
-  }
+  return (await checkServerWorldExists(slug)) === 'exists';
 };
 
 export const openServerWorld = async (
@@ -220,22 +312,32 @@ export const openServerWorld = async (
 
 export const checkoutServerWorld = async (
   slug: string,
-  options: { deviceId: string; deviceName: string; force?: boolean },
+  options: {
+    deviceId: string;
+    deviceName: string;
+    force?: boolean;
+    timeoutMs?: number;
+  },
 ): Promise<{
   lease: PublicWorldLease;
   leaseId: string;
   server: GameWorldListingEntry;
   version: number;
 }> => {
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `/api/worlds/${encodeURIComponent(slug)}/checkout`,
     {
-      body: JSON.stringify(options),
+      body: JSON.stringify({
+        deviceId: options.deviceId,
+        deviceName: options.deviceName,
+        force: options.force,
+      }),
       cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
       },
       method: 'POST',
+      timeoutMs: options.timeoutMs,
     },
   );
 
@@ -271,9 +373,9 @@ export const checkoutServerWorld = async (
 export const heartbeatServerWorld = async (
   slug: string,
   leaseId: string,
-  options?: { baseVersion?: number },
+  options?: { baseVersion?: number; timeoutMs?: number },
 ): Promise<{ expiresAt: number; serverTime?: number; version: number }> => {
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `/api/worlds/${encodeURIComponent(slug)}/heartbeat`,
     {
       body: JSON.stringify({
@@ -287,6 +389,7 @@ export const heartbeatServerWorld = async (
         'Content-Type': 'application/json',
       },
       method: 'POST',
+      timeoutMs: options?.timeoutMs ?? 12_000,
     },
   );
 
@@ -295,6 +398,7 @@ export const heartbeatServerWorld = async (
       code?: 'LEASE_LOST' | 'VERSION_CONFLICT';
       error?: string;
       lease?: PublicWorldLease;
+      ownerDeviceName?: string;
       version?: number;
     }>(response);
     throw new WorldSyncConflictError(
@@ -303,6 +407,7 @@ export const heartbeatServerWorld = async (
       payload?.version ?? 1,
       payload?.lease,
       payload?.error,
+      payload?.ownerDeviceName,
     );
   }
 
@@ -528,7 +633,7 @@ export const getCachedServerLatencyMs = (): number | null => {
 
 export const measureServerLatencyMs = async (
   options?: { force?: boolean },
-): Promise<number> => {
+): Promise<number | null> => {
   const now = Date.now();
   if (
     !options?.force &&
@@ -540,9 +645,16 @@ export const measureServerLatencyMs = async (
 
   const startedAt = performance.now();
   try {
-    await fetch('/health', { cache: 'no-store', method: 'GET' });
+    const response = await fetchWithTimeout('/health', {
+      cache: 'no-store',
+      method: 'GET',
+      timeoutMs: 4_000,
+    });
+    if (!response.ok) {
+      return cachedLatencySample?.rttMs ?? null;
+    }
   } catch {
-    return cachedLatencySample?.rttMs ?? 0;
+    return null;
   }
 
   const rttMs = Math.round(performance.now() - startedAt);

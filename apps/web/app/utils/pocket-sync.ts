@@ -41,6 +41,7 @@ export type PocketStartupProgress = {
 };
 
 export type PocketSyncState = {
+  conflictDeviceName?: string;
   conflictLease?: PublicWorldLease;
   conflictServerVersion?: number;
   hasUnsyncedLocalChanges?: boolean;
@@ -442,11 +443,21 @@ export const resolveEffectivePlayMode = async (
   // If this device has unsynced local OPFS progress for this world, open in
   // local mode first so the progress is uploaded or safely reconciled.
   const localMeta = getLocalWorldSyncMeta(slug);
-  if (localMeta?.dirty && (await hasOpfsWorldDatabase(slug))) {
+  const hasLocalDb = await hasOpfsWorldDatabase(slug);
+  if (localMeta?.dirty && hasLocalDb) {
     return { latencyMs: getCachedServerLatencyMs(), mode: 'local' };
   }
 
   const rttMs = await measureServerLatencyMs();
+  if (rttMs === null) {
+    // Offline / server unreachable: if this device already has a local OPFS
+    // copy, open in local mode so the user can keep playing offline.
+    if (hasLocalDb && localMeta) {
+      return { latencyMs: getCachedServerLatencyMs(), mode: 'local' };
+    }
+    return { latencyMs: null, mode: 'server' };
+  }
+
   return {
     latencyMs: rttMs,
     mode: rttMs >= AUTO_LOCAL_PLAY_LATENCY_THRESHOLD_MS ? 'local' : 'server',

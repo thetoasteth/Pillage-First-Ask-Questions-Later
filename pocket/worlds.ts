@@ -45,6 +45,8 @@ export type PublicWorldLease = {
 export type LeaseChangeEvent = {
   lease: PublicWorldLease | null;
   leaseId: string | null;
+  ownerDeviceName: string | null;
+  ownerLeaseId: string | null;
   serverTime: number;
   type: 'lease-changed';
   version: number;
@@ -415,6 +417,8 @@ export class WorldManager {
     return {
       lease: this.#toPublicLease(activeLease, now) ?? null,
       leaseId: activeLease?.leaseId ?? null,
+      ownerDeviceName: entry?.lease?.deviceName ?? null,
+      ownerLeaseId: entry?.lease?.leaseId ?? null,
       serverTime: now,
       type: 'lease-changed',
       version: entry?.version ?? 1,
@@ -1261,6 +1265,7 @@ export class WorldManager {
         code: 'LEASE_LOST' | 'VERSION_CONFLICT';
         lease?: PublicWorldLease;
         ok: false;
+        ownerDeviceName?: string;
         serverTime: number;
         version: number;
       }
@@ -1279,6 +1284,7 @@ export class WorldManager {
         code: 'LEASE_LOST',
         lease: this.#toPublicLease(activeLease, now),
         ok: false,
+        ownerDeviceName: activeLease.deviceName,
         serverTime: now,
         version,
       };
@@ -1291,6 +1297,9 @@ export class WorldManager {
         code: 'LEASE_LOST',
         ...(activeLease ? { lease: this.#toPublicLease(activeLease, now) } : {}),
         ok: false,
+        ...(entry.lease?.deviceName
+          ? { ownerDeviceName: entry.lease.deviceName }
+          : {}),
         serverTime: now,
         version,
       };
@@ -1318,6 +1327,9 @@ export class WorldManager {
           ? { lease: this.#toPublicLease(current.lease, now) }
           : {}),
         ok: false,
+        ...(current.lease?.deviceName
+          ? { ownerDeviceName: current.lease.deviceName }
+          : {}),
         serverTime: now,
         version: current.version ?? 1,
       };
@@ -2270,6 +2282,9 @@ export class WorldManager {
                   ? 'A newer version of this world already exists on the Pocket server.'
                   : 'World lease is no longer active on this device.',
               lease: result.lease,
+              ...(result.ownerDeviceName
+                ? { ownerDeviceName: result.ownerDeviceName }
+                : {}),
               serverTime: result.serverTime,
               version: result.version,
             },

@@ -37,11 +37,13 @@ import {
   createServerWorldLeaseEventsSource,
   downloadServerWorldSnapshot,
   heartbeatServerWorld,
+  isPocketNetworkError,
   type LeaseChangeEvent,
   openServerWorld,
   type PublicWorldLease,
   rpcServerWorld,
   uploadServerWorldSnapshot,
+  WorldCheckedOutError,
   WorldSyncConflictError,
 } from 'app/utils/server-worlds-api';
 
@@ -162,6 +164,7 @@ const attachLeaseEventWatcher = (options: {
   getLeaseId: () => string | null;
   isStopping: () => boolean;
   onLeaseLost: (info: {
+    deviceName?: string;
     lease?: PublicWorldLease;
     message: string;
     serverVersion: number;
@@ -207,17 +210,45 @@ const attachLeaseEventWatcher = (options: {
       }
 
       const activeLeaseId = options.getLeaseId();
-      if (!activeLeaseId || parsed.leaseId === activeLeaseId) {
+      if (!activeLeaseId) {
         return;
       }
 
+      // Still actively holding the lease on the server.
+      if (parsed.leaseId === activeLeaseId) {
+        return;
+      }
+
+      // Our own lease simply expired while we were offline/asleep and no other
+      // device took over — silently trigger a heartbeat/sync to renew instead
+      // of falsely locking the user out.
+      if (parsed.leaseId === null && parsed.ownerLeaseId === activeLeaseId) {
+        options.onReconnect();
+        return;
+      }
+
+      // No active or stored owner on the server (e.g. lease was cleared):
+      // verify via heartbeat/checkout rather than assuming another device is
+      // actively playing.
+      if (parsed.leaseId === null && parsed.ownerLeaseId === null) {
+        options.onReconnect();
+        return;
+      }
+
+      // Genuine takeover: another session actively holds the lease, or took
+      // over while we were offline.
       const lease = parsed.lease ?? undefined;
+      const ownerDeviceName =
+        lease?.deviceName ?? parsed.ownerDeviceName ?? undefined;
       const version =
         typeof parsed.version === 'number' ? parsed.version : 1;
       const message = lease?.deviceName
         ? `${lease.deviceName} is now playing this world.`
-        : 'This device no longer holds the active session for this world.';
+        : ownerDeviceName
+          ? `This world was last played on ${ownerDeviceName}.`
+          : 'This device no longer holds the active session for this world.';
       options.onLeaseLost({
+        deviceName: ownerDeviceName,
         lease,
         message,
         serverVersion: version,
@@ -278,6 +309,7 @@ const createServerApiHandle = async (
   let closeLeaseWatcher: (() => void) | null = null;
 
   const enterConflict = (info: {
+    deviceName?: string;
     lease?: PublicWorldLease;
     message: string;
     serverVersion: number;
@@ -295,6 +327,7 @@ const createServerApiHandle = async (
       closeLeaseWatcher = null;
     }
     updatePocketSyncState(serverSlug, {
+      conflictDeviceName: info.deviceName ?? info.lease?.deviceName,
       conflictLease: info.lease,
       conflictServerVersion: info.serverVersion,
       hasUnsyncedLocalChanges: false,
@@ -319,6 +352,7 @@ const createServerApiHandle = async (
         setServerClockOffsetMs(hb.serverTime - (started + ended) / 2);
       }
       updatePocketSyncState(serverSlug, {
+        conflictDeviceName: undefined,
         conflictLease: undefined,
         conflictServerVersion: undefined,
         hasUnsyncedLocalChanges: false,
@@ -332,6 +366,7 @@ const createServerApiHandle = async (
     } catch (error) {
       if (error instanceof WorldSyncConflictError) {
         enterConflict({
+          deviceName: error.ownerDeviceName,
           lease: error.lease,
           message: error.message,
           serverVersion: error.version,
@@ -378,19 +413,9 @@ const createServerApiHandle = async (
     }
   };
 
-  const handlePageHide = () => {
-    if (!hasConflict && leaseId) {
-      isClosing = true;
-      void checkinServerWorld(serverSlug, leaseId, { keepalive: true }).catch(
-        () => {},
-      );
-    }
-  };
-
   document.addEventListener('visibilitychange', handleVisibilityChange);
   window.addEventListener('focus', handleFocus);
   window.addEventListener('online', handleOnline);
-  window.addEventListener('pagehide', handlePageHide);
 
   const ensureEventSource = () => {
     if (isClosed || isClosing || hasConflict || eventSource) {
@@ -476,7 +501,6 @@ const createServerApiHandle = async (
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     window.removeEventListener('focus', handleFocus);
     window.removeEventListener('online', handleOnline);
-    window.removeEventListener('pagehide', handlePageHide);
     listeners.clear();
     resyncListeners.clear();
     if (eventSource) {
@@ -511,6 +535,7 @@ const createServerApiHandle = async (
       } catch (error) {
         if (error instanceof WorldSyncConflictError) {
           enterConflict({
+            deviceName: error.ownerDeviceName,
             lease: error.lease,
             message: error.message,
             serverVersion: error.version,
@@ -672,58 +697,91 @@ const createBorrowedWorldHandle = async (
   };
 
   try {
-    const checkout = await checkoutServerWorld(serverSlug, {
-      deviceId,
-      deviceName,
-      force: options.forceCheckout === true,
-    });
-
-    leaseId = checkout.leaseId;
-    baseVersion = checkout.version;
-
     const existingMeta = getLocalWorldSyncMeta(serverSlug);
     const hasLocalDb = await hasOpfsWorldDatabase(serverSlug);
+    let startedOffline = false;
 
-    if (options.resolution === 'use-server') {
-      // Explicit request to pull latest from server — always download fresh
-      // even if version numbers happen to match.
-      await downloadAndStageServerSnapshot();
-    } else if (
-      existingMeta?.dirty &&
-      hasLocalDb &&
-      existingMeta.baseVersion !== checkout.version
-    ) {
-      if (options.resolution === 'keep-local') {
-        // Keep local OPFS database and force-upload it immediately after opening.
+    let checkout: {
+      lease: PublicWorldLease;
+      leaseId: string;
+      server: unknown;
+      version: number;
+    } | null = null;
+
+    try {
+      checkout = await checkoutServerWorld(serverSlug, {
+        deviceId,
+        deviceName,
+        force: options.forceCheckout === true,
+        ...(hasLocalDb && existingMeta && options.resolution !== 'use-server'
+          ? { timeoutMs: 10_000 }
+          : {}),
+      });
+    } catch (error) {
+      if (
+        isPocketNetworkError(error) &&
+        hasLocalDb &&
+        existingMeta &&
+        options.resolution !== 'use-server'
+      ) {
+        // Offline / Pocket server unreachable: open the device's existing local
+        // OPFS copy so the user can keep playing and sync once reconnected.
+        startedOffline = true;
+        leaseId = existingMeta.leaseId;
+        baseVersion = existingMeta.baseVersion;
         lastSyncedHash = existingMeta.lastSyncedHash;
         lastSyncedAt = existingMeta.lastSyncedAt || Date.now();
-        isDirty = true;
-        forceImmediateUpload = true;
+        isDirty = existingMeta.dirty;
       } else {
-        // Release lease & lock cleanly so user can export local backup or choose.
-        await checkinServerWorld(serverSlug, leaseId).catch(() => {});
-        leaseId = null;
-        throw new LocalDirtyConflictError(
-          serverSlug,
-          existingMeta,
-          checkout.version,
-        );
+        throw error;
       }
-    } else if (
-      hasLocalDb &&
-      existingMeta &&
-      existingMeta.baseVersion === checkout.version
-    ) {
-      // Local OPFS copy already matches server version — skip downloading!
-      lastSyncedHash = existingMeta.lastSyncedHash;
-      lastSyncedAt = existingMeta.lastSyncedAt || Date.now();
-      isDirty = existingMeta.dirty;
-      if (isDirty) {
-        forceImmediateUpload = true;
+    }
+
+    if (checkout) {
+      leaseId = checkout.leaseId;
+      baseVersion = checkout.version;
+
+      if (options.resolution === 'use-server') {
+        // Explicit request to pull latest from server — always download fresh
+        // even if version numbers happen to match.
+        await downloadAndStageServerSnapshot();
+      } else if (
+        existingMeta?.dirty &&
+        hasLocalDb &&
+        existingMeta.baseVersion !== checkout.version
+      ) {
+        if (options.resolution === 'keep-local') {
+          // Keep local OPFS database and force-upload it immediately after opening.
+          lastSyncedHash = existingMeta.lastSyncedHash;
+          lastSyncedAt = existingMeta.lastSyncedAt || Date.now();
+          isDirty = true;
+          forceImmediateUpload = true;
+        } else {
+          // Release lease & lock cleanly so user can export local backup or choose.
+          await checkinServerWorld(serverSlug, leaseId).catch(() => {});
+          leaseId = null;
+          throw new LocalDirtyConflictError(
+            serverSlug,
+            existingMeta,
+            checkout.version,
+          );
+        }
+      } else if (
+        hasLocalDb &&
+        existingMeta &&
+        existingMeta.baseVersion === checkout.version
+      ) {
+        // Local OPFS copy already matches server version — skip downloading!
+        lastSyncedHash = existingMeta.lastSyncedHash;
+        lastSyncedAt = existingMeta.lastSyncedAt || Date.now();
+        isDirty = existingMeta.dirty;
+        if (isDirty) {
+          forceImmediateUpload = true;
+        }
+      } else {
+        // Fresh download (Brotli/gzip compressed from Pocket server).
+        await downloadAndStageServerSnapshot();
       }
-    } else {
-      // Fresh download (Brotli/gzip compressed from Pocket server).
-      await downloadAndStageServerSnapshot();
     }
 
     setLocalWorldSyncMeta({
@@ -769,6 +827,7 @@ const createBorrowedWorldHandle = async (
     };
 
     const enterConflict = (info: {
+      deviceName?: string;
       lease?: PublicWorldLease;
       message: string;
       serverVersion: number;
@@ -782,6 +841,7 @@ const createBorrowedWorldHandle = async (
         closeLeaseWatcher = null;
       }
       updatePocketSyncState(serverSlug, {
+        conflictDeviceName: info.deviceName ?? info.lease?.deviceName,
         conflictLease: info.lease,
         conflictServerVersion: info.serverVersion,
         hasUnsyncedLocalChanges: isDirty,
@@ -842,13 +902,89 @@ const createBorrowedWorldHandle = async (
       });
     };
 
+    const ensureLeaseForSync = async (force = false): Promise<boolean> => {
+      if (leaseId) {
+        return true;
+      }
+      try {
+        const rechecked = await checkoutServerWorld(serverSlug, {
+          deviceId,
+          deviceName,
+          force,
+          timeoutMs: 12_000,
+        });
+        if (!force && rechecked.version !== baseVersion) {
+          await checkinServerWorld(serverSlug, rechecked.leaseId).catch(
+            () => {},
+          );
+          enterConflict({
+            message:
+              'A newer save of this world exists on your Pocket server.',
+            serverVersion: rechecked.version,
+          });
+          return false;
+        }
+        leaseId = rechecked.leaseId;
+        baseVersion = rechecked.version;
+        persistMeta();
+        startLeaseWatcher();
+        return true;
+      } catch (error) {
+        if (error instanceof WorldCheckedOutError) {
+          enterConflict({
+            deviceName: error.lease.deviceName,
+            lease: error.lease,
+            message: error.message,
+            serverVersion: error.version,
+          });
+          return false;
+        }
+        updatePocketSyncState(serverSlug, {
+          hasUnsyncedLocalChanges: isDirty,
+          lastError:
+            error instanceof Error
+              ? error.message
+              : 'Unable to reach Pocket server.',
+          mode: 'local',
+          status: 'offline',
+          version: baseVersion,
+        });
+        return false;
+      }
+    };
+
+    const handleSyncConflictError = async (
+      error: WorldSyncConflictError,
+    ): Promise<boolean> => {
+      // If nobody else holds the lease AND no other device took over AND the
+      // server is still on our exact baseVersion, transparently re-acquire
+      // the lease instead of falsely locking the user out.
+      if (
+        error.code === 'LEASE_LOST' &&
+        !error.lease &&
+        !error.ownerDeviceName &&
+        error.version === baseVersion
+      ) {
+        leaseId = null;
+        return ensureLeaseForSync(false);
+      }
+
+      enterConflict({
+        deviceName: error.ownerDeviceName,
+        lease: error.lease,
+        message: error.message,
+        serverVersion: error.version,
+      });
+      return false;
+    };
+
     const runSync = async (syncOptions?: {
       checkHash?: boolean;
       force?: boolean;
       heartbeatOnlyIfClean?: boolean;
       timeoutMs?: number;
     }): Promise<boolean> => {
-      if (isClosed || !leaseId) {
+      if (isClosed) {
         return false;
       }
       if (hasConflict && !syncOptions?.force) {
@@ -861,6 +997,11 @@ const createBorrowedWorldHandle = async (
 
       const task = (async (): Promise<boolean> => {
         lastSyncAttemptAt = Date.now();
+
+        if (!(await ensureLeaseForSync(syncOptions?.force === true))) {
+          return false;
+        }
+
         const shouldSerialize =
           isDirty ||
           syncOptions?.force === true ||
@@ -875,7 +1016,11 @@ const createBorrowedWorldHandle = async (
               baseVersion,
             });
             baseVersion = hb.version;
+            startLeaseWatcher();
             updatePocketSyncState(serverSlug, {
+              conflictDeviceName: undefined,
+              conflictLease: undefined,
+              conflictServerVersion: undefined,
               hasUnsyncedLocalChanges: isDirty,
               lastError: null,
               lastSyncedAt,
@@ -886,11 +1031,21 @@ const createBorrowedWorldHandle = async (
             return true;
           } catch (error) {
             if (error instanceof WorldSyncConflictError) {
-              enterConflict({
-                lease: error.lease,
-                message: error.message,
-                serverVersion: error.version,
-              });
+              const recovered = await handleSyncConflictError(error);
+              if (recovered) {
+                updatePocketSyncState(serverSlug, {
+                  conflictDeviceName: undefined,
+                  conflictLease: undefined,
+                  conflictServerVersion: undefined,
+                  hasUnsyncedLocalChanges: isDirty,
+                  lastError: null,
+                  lastSyncedAt,
+                  mode: 'local',
+                  status: isDirty ? 'dirty' : 'synced',
+                  version: baseVersion,
+                });
+                return true;
+              }
               return false;
             }
             updatePocketSyncState(serverSlug, {
@@ -938,7 +1093,9 @@ const createBorrowedWorldHandle = async (
             isDirty = false;
             lastSyncedAt = Date.now();
             persistMeta();
+            startLeaseWatcher();
             updatePocketSyncState(serverSlug, {
+              conflictDeviceName: undefined,
               conflictLease: undefined,
               conflictServerVersion: undefined,
               hasUnsyncedLocalChanges: false,
@@ -978,6 +1135,7 @@ const createBorrowedWorldHandle = async (
             startLeaseWatcher();
 
             updatePocketSyncState(serverSlug, {
+              conflictDeviceName: undefined,
               conflictLease: undefined,
               conflictServerVersion: undefined,
               hasUnsyncedLocalChanges: isDirty,
@@ -997,11 +1155,83 @@ const createBorrowedWorldHandle = async (
           }
         } catch (error) {
           if (error instanceof WorldSyncConflictError) {
-            enterConflict({
-              lease: error.lease,
-              message: error.message,
-              serverVersion: error.version,
-            });
+            const recovered = await handleSyncConflictError(error);
+            if (recovered && leaseId) {
+              // Retry upload once after cleanly re-acquiring an unclaimed lease
+              // at the same baseVersion.
+              try {
+                const bytes = await serializeLocalDatabase();
+                const hash = await sha256Hex(bytes);
+                if (hash === lastSyncedHash) {
+                  isDirty = false;
+                  lastSyncedAt = Date.now();
+                  persistMeta();
+                  updatePocketSyncState(serverSlug, {
+                    conflictDeviceName: undefined,
+                    conflictLease: undefined,
+                    conflictServerVersion: undefined,
+                    hasUnsyncedLocalChanges: false,
+                    lastError: null,
+                    lastSyncedAt,
+                    mode: 'local',
+                    status: 'synced',
+                    version: baseVersion,
+                  });
+                  return true;
+                }
+                const uploaded = await uploadServerWorldSnapshot(
+                  serverSlug,
+                  bytes,
+                  {
+                    baseVersion,
+                    deviceId,
+                    deviceName,
+                    force: false,
+                    leaseId,
+                    signal: controller?.signal,
+                  },
+                );
+                baseVersion = uploaded.version;
+                lastSyncedHash = hash;
+                lastSyncedAt = uploaded.syncedAt;
+                isDirty = false;
+                hasConflict = false;
+                persistMeta();
+                updatePocketSyncState(serverSlug, {
+                  conflictDeviceName: undefined,
+                  conflictLease: undefined,
+                  conflictServerVersion: undefined,
+                  hasUnsyncedLocalChanges: false,
+                  lastError: null,
+                  lastSyncedAt,
+                  mode: 'local',
+                  status: 'synced',
+                  version: baseVersion,
+                });
+                return true;
+              } catch (retryError) {
+                if (retryError instanceof WorldSyncConflictError) {
+                  enterConflict({
+                    deviceName: retryError.ownerDeviceName,
+                    lease: retryError.lease,
+                    message: retryError.message,
+                    serverVersion: retryError.version,
+                  });
+                  return false;
+                }
+                updatePocketSyncState(serverSlug, {
+                  hasUnsyncedLocalChanges: isDirty,
+                  lastError:
+                    retryError instanceof Error
+                      ? retryError.message
+                      : 'Unable to sync with Pocket server.',
+                  mode: 'local',
+                  status: 'offline',
+                  version: baseVersion,
+                });
+                return false;
+              }
+            }
             return false;
           }
 
@@ -1032,7 +1262,9 @@ const createBorrowedWorldHandle = async (
       return inFlightSync;
     };
 
-    startLeaseWatcher();
+    if (!startedOffline) {
+      startLeaseWatcher();
+    }
 
     const syncTimer = window.setInterval(() => {
       void runSync({ heartbeatOnlyIfClean: true });
@@ -1067,21 +1299,9 @@ const createBorrowedWorldHandle = async (
       }
     };
 
-    const handlePageHide = () => {
-      // If clean and no unsynced local changes, release the lease right away
-      // via keepalive so another device can pick up without waiting for TTL.
-      if (!isDirty && !hasConflict && leaseId) {
-        isClosing = true;
-        void checkinServerWorld(serverSlug, leaseId, { keepalive: true }).catch(
-          () => {},
-        );
-      }
-    };
-
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('focus', handleFocus);
     window.addEventListener('online', handleOnline);
-    window.addEventListener('pagehide', handlePageHide);
 
     // Track resolved background events (buildings finishing, troops arriving)
     // as dirty so passive progress syncs on the next 2-minute cycle.
@@ -1093,19 +1313,22 @@ const createBorrowedWorldHandle = async (
       });
 
     updatePocketSyncState(serverSlug, {
+      conflictDeviceName: undefined,
       conflictLease: undefined,
       conflictServerVersion: undefined,
       hasUnsyncedLocalChanges: isDirty,
-      lastError: null,
+      lastError: startedOffline
+        ? 'Offline — playing locally and will sync once reconnected.'
+        : null,
       lastSyncedAt,
       latencyMs: options.latencyMs,
       mode: 'local',
       startupProgress: undefined,
-      status: isDirty ? 'dirty' : 'synced',
+      status: startedOffline ? 'offline' : isDirty ? 'dirty' : 'synced',
       version: baseVersion,
     });
 
-    if (forceImmediateUpload) {
+    if (forceImmediateUpload && !startedOffline) {
       void runSync({ force: options.resolution === 'keep-local' });
     }
 
@@ -1120,7 +1343,6 @@ const createBorrowedWorldHandle = async (
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         window.removeEventListener('focus', handleFocus);
         window.removeEventListener('online', handleOnline);
-        window.removeEventListener('pagehide', handlePageHide);
         unsubscribeDirtyWatcher();
         if (closeLeaseWatcher) {
           closeLeaseWatcher();
