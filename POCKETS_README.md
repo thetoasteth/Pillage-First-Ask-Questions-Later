@@ -53,23 +53,45 @@ Illustrated **Resources** and **Village** backdrops update automatically once yo
 
 ### Resources & Village Buildings
 
-Custom artwork for all 4 resource types and all 25 village buildings, with click-to-enlarge full-resolution previews in each building's **Overview** tab and a **Hide / Show level badges** toggle on the map views.
+Custom artwork for all 4 resource types and all 37 village buildings (plus Under Construction scaffolding), with click-to-enlarge full-resolution previews in each building's **Overview** tab and a **Hide / Show level badges** toggle on the map views.
 
 | Woodcutter | Clay Pit | Iron Mine | Wheat Field |
 | :---: | :---: | :---: | :---: |
 | <img src="./apps/web/public/illustrations/biome-wood.webp" width="140" alt="Woodcutter" /> | <img src="./apps/web/public/illustrations/biome-clay.webp" width="140" alt="Clay Pit" /> | <img src="./apps/web/public/illustrations/biome-iron.webp" width="140" alt="Iron Mine" /> | <img src="./apps/web/public/illustrations/biome-wheat.webp" width="140" alt="Wheat Field" /> |
 
-| Main Building | Warehouse | Granary | Cranny | Under Construction |
+| Main Building | Warehouse | Great Warehouse | Granary | Great Granary |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="./apps/web/public/illustrations/building-main.webp" width="125" alt="Main Building" /> | <img src="./apps/web/public/illustrations/building-warehouse.webp" width="125" alt="Warehouse" /> | <img src="./apps/web/public/illustrations/building-granary.webp" width="125" alt="Granary" /> | <img src="./apps/web/public/illustrations/building-cranny.webp" width="125" alt="Cranny" /> | <img src="./apps/web/public/illustrations/building-scaffolding.webp" width="125" alt="Under Construction" /> |
-| **Rally Point** | **Barracks** | **Stable** | **Workshop** | **Hero's Mansion** |
-| <img src="./apps/web/public/illustrations/building-rally-point.webp" width="125" alt="Rally Point" /> | <img src="./apps/web/public/illustrations/building-barracks.webp" width="125" alt="Barracks" /> | <img src="./apps/web/public/illustrations/building-stable.webp" width="125" alt="Stable" /> | <img src="./apps/web/public/illustrations/building-workshop.webp" width="125" alt="Workshop" /> | <img src="./apps/web/public/illustrations/building-heros-mansion.webp" width="125" alt="Hero's Mansion" /> |
-| **Academy** | **Smithy** | **Sawmill** | **Grain Mill** | **Bakery** |
-| <img src="./apps/web/public/illustrations/building-academy.webp" width="125" alt="Academy" /> | <img src="./apps/web/public/illustrations/building-smithy.webp" width="125" alt="Smithy" /> | <img src="./apps/web/public/illustrations/building-sawmill.webp" width="125" alt="Sawmill" /> | <img src="./apps/web/public/illustrations/building-grain-mill.webp" width="125" alt="Grain Mill" /> | <img src="./apps/web/public/illustrations/building-bakery.webp" width="125" alt="Bakery" /> |
-| **Marketplace** | **Gatherer's Hut** | **Hunter's Lodge** | **Waterworks** | **Hospital** |
-| <img src="./apps/web/public/illustrations/building-marketplace.webp" width="125" alt="Marketplace" /> | <img src="./apps/web/public/illustrations/building-gatherers-hut.webp" width="125" alt="Gatherer's Hut" /> | <img src="./apps/web/public/illustrations/building-hunters-lodge.webp" width="125" alt="Hunter's Lodge" /> | <img src="./apps/web/public/illustrations/building-waterworks.webp" width="125" alt="Waterworks" /> | <img src="./apps/web/public/illustrations/building-hospital.webp" width="125" alt="Hospital" /> |
-| **Residence** | **Town Hall** | **Embassy** | **Treasury** | **Brewery** |
-| <img src="./apps/web/public/illustrations/building-residence.webp" width="125" alt="Residence" /> | <img src="./apps/web/public/illustrations/building-town-hall.webp" width="125" alt="Town Hall" /> | <img src="./apps/web/public/illustrations/building-embassy.webp" width="125" alt="Embassy" /> | <img src="./apps/web/public/illustrations/building-treasury.webp" width="125" alt="Treasury" /> | <img src="./apps/web/public/illustrations/building-brewery.webp" width="125" alt="Brewery" /> |
+| <img src="./apps/web/public/illustrations/building-main.webp" width="125" alt="Main Building" /> | <img src="./apps/web/public/illustrations/building-warehouse.webp" width="125" alt="Warehouse" /> | <img src="./apps/web/public/illustrations/building-great-warehouse.webp" width="125" alt="Great Warehouse" /> | <img src="./apps/web/public/illustrations/building-granary.webp" width="125" alt="Granary" /> | <img src="./apps/web/public/illustrations/building-great-granary.webp" width="125" alt="Great Granary" /> |
+| **Barracks** | **Great Barracks** | **Stable** | **Great Stable** | **Horse Drinking Trough** |
+| <img src="./apps/web/public/illustrations/building-barracks.webp" width="125" alt="Barracks" /> | <img src="./apps/web/public/illustrations/building-great-barracks.webp" width="125" alt="Great Barracks" /> | <img src="./apps/web/public/illustrations/building-stable.webp" width="125" alt="Stable" /> | <img src="./apps/web/public/illustrations/building-great-stable.webp" width="125" alt="Great Stable" /> | <img src="./apps/web/public/illustrations/building-horse-drinking-trough.webp" width="125" alt="Horse Drinking Trough" /> |
+| **Rally Point** | **Tournament Square** | **Workshop** | **Stonemason's Lodge** | **Hero's Mansion** |
+| <img src="./apps/web/public/illustrations/building-rally-point.webp" width="125" alt="Rally Point" /> | <img src="./apps/web/public/illustrations/building-tournament-square.webp" width="125" alt="Tournament Square" /> | <img src="./apps/web/public/illustrations/building-workshop.webp" width="125" alt="Workshop" /> | <img src="./apps/web/public/illustrations/building-stonemason.webp" width="125" alt="Stonemason's Lodge" /> | <img src="./apps/web/public/illustrations/building-heros-mansion.webp" width="125" alt="Hero's Mansion" /> |
+| **Academy** | **Smithy** | **Iron Foundry** | **Sawmill** | **Brickyard** |
+| <img src="./apps/web/public/illustrations/building-academy.webp" width="125" alt="Academy" /> | <img src="./apps/web/public/illustrations/building-smithy.webp" width="125" alt="Smithy" /> | <img src="./apps/web/public/illustrations/building-iron-foundry.webp" width="125" alt="Iron Foundry" /> | <img src="./apps/web/public/illustrations/building-sawmill.webp" width="125" alt="Sawmill" /> | <img src="./apps/web/public/illustrations/building-brickyard.webp" width="125" alt="Brickyard" /> |
+| **Grain Mill** | **Bakery** | **Marketplace** | **Trade Office** | **Cranny** |
+| <img src="./apps/web/public/illustrations/building-grain-mill.webp" width="125" alt="Grain Mill" /> | <img src="./apps/web/public/illustrations/building-bakery.webp" width="125" alt="Bakery" /> | <img src="./apps/web/public/illustrations/building-marketplace.webp" width="125" alt="Marketplace" /> | <img src="./apps/web/public/illustrations/building-trade-office.webp" width="125" alt="Trade Office" /> | <img src="./apps/web/public/illustrations/building-cranny.webp" width="125" alt="Cranny" /> |
+| **Gatherer's Hut** | **Hunter's Lodge** | **Trapper** | **Hospital** | **Asclepeion** |
+| <img src="./apps/web/public/illustrations/building-gatherers-hut.webp" width="125" alt="Gatherer's Hut" /> | <img src="./apps/web/public/illustrations/building-hunters-lodge.webp" width="125" alt="Hunter's Lodge" /> | <img src="./apps/web/public/illustrations/building-trapper.webp" width="125" alt="Trapper" /> | <img src="./apps/web/public/illustrations/building-hospital.webp" width="125" alt="Hospital" /> | <img src="./apps/web/public/illustrations/building-asclepeion.webp" width="125" alt="Asclepeion" /> |
+| **Residence** | **Command Center** | **Town Hall** | **Embassy** | **Treasury** |
+| <img src="./apps/web/public/illustrations/building-residence.webp" width="125" alt="Residence" /> | <img src="./apps/web/public/illustrations/building-command-center.webp" width="125" alt="Command Center" /> | <img src="./apps/web/public/illustrations/building-town-hall.webp" width="125" alt="Town Hall" /> | <img src="./apps/web/public/illustrations/building-embassy.webp" width="125" alt="Embassy" /> | <img src="./apps/web/public/illustrations/building-treasury.webp" width="125" alt="Treasury" /> |
+| **Waterworks** | **Brewery** | **Under Construction** | | |
+| <img src="./apps/web/public/illustrations/building-waterworks.webp" width="125" alt="Waterworks" /> | <img src="./apps/web/public/illustrations/building-brewery.webp" width="125" alt="Brewery" /> | <img src="./apps/web/public/illustrations/building-scaffolding.webp" width="125" alt="Under Construction" /> | | |
+
+### Tribe Artwork Packs (On-Demand Loading)
+
+Tribe-themed illustration packs live under `/illustrations/tribes/<tribe>/` and are loaded and cached **only when you play that tribe**, while other tribes reuse the default European set without extra downloads.
+
+- **Egyptians (Complete Pack):** Dedicated Nile oasis valley & courtyard backdrops (walled Egyptian Stone Wall + unwalled), all 4 desert/Nile resource biomes, and all 33 Egyptian sandstone buildings & construction scaffolding.
+- **Teutons (Complete Pack):** Dedicated Earth Wall valley & courtyard backdrops paired with the northern European unwalled backdrops, pine-valley biomes, and medieval half-timbered buildings.
+- **Romans (In Progress):** Dedicated Mediterranean Tuscan valley & courtyard backdrops (walled City Wall + unwalled), cypress/olive Woodcutter biome, and classical travertine Main Building, Barracks, and Marketplace (falling back cleanly to default art for remaining buildings).
+
+| Egyptian Valley (Walled) | Egyptian Village Courtyard (Walled) |
+| :---: | :---: |
+| ![Egyptian Valley Walled](./apps/web/public/illustrations/tribes/egyptians/valley-backdrop.jpg) | ![Egyptian Village Courtyard Walled](./apps/web/public/illustrations/tribes/egyptians/village-backdrop.jpg) |
+
+| Main Building | Waterworks | Granary | Treasury | Great Barracks |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="./apps/web/public/illustrations/tribes/egyptians/building-main.webp" width="125" alt="Egyptian Main Building" /> | <img src="./apps/web/public/illustrations/tribes/egyptians/building-waterworks.webp" width="125" alt="Egyptian Waterworks" /> | <img src="./apps/web/public/illustrations/tribes/egyptians/building-granary.webp" width="125" alt="Egyptian Granary" /> | <img src="./apps/web/public/illustrations/tribes/egyptians/building-treasury.webp" width="125" alt="Egyptian Treasury" /> | <img src="./apps/web/public/illustrations/tribes/egyptians/building-great-barracks.webp" width="125" alt="Egyptian Great Barracks" /> |
 
 ### Theme & UI Polish
 
@@ -87,8 +109,9 @@ Focused on planning clarity and everyday ergonomics without changing game balanc
 - **Scheduled Upgrade Resource Warnings:** Projects production, storage caps, and build times forward to flag scheduled upgrades (and chained follow-ups) that would run short of resources at start time.
 - **Map & Oasis Tools:** Floating jump-to-coordinates/recenter bar, Arrow/WASD panning, persisted zoom, active troop-movement badges, sortable Oasis Finders, and one-click **Open in simulator** on unoccupied oases.
 - **Hero, Adventures & Auctions:** Restored desktop Hero HUD (HP/XP bars and status), Adventures status strip with paginated past adventures log, and responsive non-clipping tables across Auctions, Reports, Statistics, and Overview.
-- **Planning & Safety Aids:** Storage full/empty countdown tooltips, quest reward overflow warnings, live troop travel/carry previews, Marketplace **Split evenly**, building search & **Buildable now** filters, confirmation prompts on destructive actions, and global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`[`/`]`/`?`).
+- **Planning & Safety Aids:** Storage full/empty countdown tooltips, quest reward overflow warnings, live troop travel/carry previews, Marketplace **Split evenly**, building search, **Buildable now** filters, clearer additional-copy badges and max-level unlock hints for extra Granaries/Warehouses/Crannies, confirmation prompts on destructive actions, and global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`t`/`[`/`]`/`?`).
 - **Getting Started Guide:** In-app `/getting-started` guide under Resources navigation.
+- **Optional Village Tavern & Village Merge (2048):** Browser-wide achievement-unlocked **Village Tavern** modal (`T` shortcut, top bar, mobile **More** menu, expanded Construction Queue link, and **Quests → Tavern** tab) with a live active-build countdown banner and **Village Merge (2048)** (unlocked early at Main Building Lv. 3 or 25 population) featuring bold stylized medieval emblems (`Wheat` → `Wood` → `Clay` → `Iron` → `Castle`), toggleable `2`–`2048` badges, discovered-tile strip, and auto-saved boards—purely frontend with zero balance or save-schema changes.
 
 ---
 

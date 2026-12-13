@@ -93,6 +93,20 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-construction-tabs.tsx`
   - `packages/api/src/utils/buildings.ts`
 
+### Complete Building Artwork, Egyptian & Teuton Tribe Packs & On-Demand Tribe Asset Loading
+- **What changed:** Added unique illustrated artwork for all 13 previously reused building types (Great Warehouse, Great Granary, Great Barracks, Great Stable, Horse Drinking Trough, Trade Office, Tournament Square, Stonemason's Lodge, Iron Foundry, Brickyard, Command Center, Trapper, and Asclepeion), a full **Egyptian** art pack (walled Egyptian Stone Wall & unwalled Nile oasis backdrops, 4 desert/Nile resource biomes, and 33 Egyptian buildings & scaffolding), **Teuton** Earth Wall backdrops, and tribe-scoped lazy preloading.
+- **Why it helps:** Gives every building type distinct visual identity and immerses each tribe in matching architecture without bloating downloads for players of other tribes.
+- **How it works:**
+  - `getBuildingIllustrationSrc` and `getBackdropIllustrationSrc` resolve tribe overrides from `/illustrations/tribes/<tribe>/` via `TRIBE_ILLUSTRATION_OVERRIDES` and fall back seamlessly to the default European set with zero 404 requests.
+  - `preloadPocketAssetsIfNeeded` skips `/illustrations/tribes/*` during initial startup, and `TribeAssetPreloader` calls `preloadTribeIllustrationsIfNeeded(tribe)` only for the active player's tribe, persisting cached files and local `blob:` URLs per build.
+- **Key files:**
+  - `apps/web/app/(game)/utils/building-illustration-src.ts`
+  - `apps/web/app/utils/pocket-asset-preloader.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/building-illustration.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/village-backdrop.tsx`
+  - `apps/web/app/(game)/(village-slug)/layout.tsx`
+  - `apps/web/app/(game)/components/notifier.tsx`
+
 ---
 
 ## Hero, Auctions & Unified Tables
