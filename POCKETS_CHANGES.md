@@ -103,3 +103,4 @@
 - Show active Smithy unit improvements in the Training Queue HUD card with live countdowns and direct Smithy links
 - Update Pockets Edition badge tooltip and FAQ wording to remove redundant "self-hosted" prefix
 - Enforce one active device per world with a live lock overlay, reliable logout/wake sync, and server clock offset
+- Persist Village Tavern achievements and Village Merge (2048) boards in /data/tavern.json across devices

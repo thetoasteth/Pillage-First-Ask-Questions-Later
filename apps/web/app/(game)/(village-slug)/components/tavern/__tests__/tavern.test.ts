@@ -10,6 +10,7 @@ import {
   ensureInitialVillageMergeGame,
   getTavernState,
   markAllTavernAchievementsSeen,
+  mergeTavernStates,
   parseTavernState,
   resetTavernStoreCacheForTests,
   saveVillageMergeProgress,
@@ -313,5 +314,86 @@ describe('tavern-achievements and storage', () => {
     );
     expect(parseTavernState(JSON.stringify({ villageMerge: { savedGame: { board: [] } } }))
       .villageMerge.savedGame).toBeNull();
+  });
+
+  test('merges multi-device tavern states without losing achievements, best scores, or newer boards', () => {
+    const olderBoard = makeGame(
+      [
+        [2, 4, null, null],
+        [null, null, null, null],
+        [null, null, null, null],
+        [null, null, null, null],
+      ],
+      { score: 120, moveCount: 8 },
+    );
+    const newerBoard = makeGame(
+      [
+        [2, 512, null, null],
+        [null, 128, null, null],
+        [null, null, null, null],
+        [null, null, null, null],
+      ],
+      { score: 3400, moveCount: 92 },
+    );
+
+    const macbook = {
+      ...createDefaultTavernState(),
+      updatedAt: 3_000,
+      unlockedAchievements: {
+        'first-foundations': '2026-12-10T10:00:00.000Z',
+        'merchant-guild': '2026-12-13T09:00:00.000Z',
+      },
+      seenAchievements: ['first-foundations' as const],
+      villageMerge: {
+        bestScore: 1800,
+        highestTile: 256,
+        gamesPlayed: 4,
+        gamesWon: 1,
+        discoveredTiles: [2, 4, 256],
+        showNumbers: false,
+        savedGame: olderBoard,
+        boardUpdatedAt: 1_000,
+      },
+    };
+
+    const phone = {
+      ...createDefaultTavernState(),
+      updatedAt: 2_000,
+      unlockedAchievements: {
+        'first-foundations': '2026-12-11T10:00:00.000Z',
+        'merge-warehouse': '2026-12-12T10:00:00.000Z',
+      },
+      seenAchievements: ['merge-warehouse' as const],
+      villageMerge: {
+        bestScore: 3400,
+        highestTile: 512,
+        gamesPlayed: 2,
+        gamesWon: 0,
+        discoveredTiles: [2, 128, 512],
+        showNumbers: true,
+        savedGame: newerBoard,
+        boardUpdatedAt: 2_000,
+      },
+    };
+
+    const merged = mergeTavernStates(macbook, phone);
+    expect(merged.unlockedAchievements).toEqual({
+      'first-foundations': '2026-12-10T10:00:00.000Z',
+      'merchant-guild': '2026-12-13T09:00:00.000Z',
+      'merge-warehouse': '2026-12-12T10:00:00.000Z',
+    });
+    expect(merged.seenAchievements).toEqual([
+      'first-foundations',
+      'merge-warehouse',
+    ]);
+    expect(merged.villageMerge.bestScore).toBe(3400);
+    expect(merged.villageMerge.highestTile).toBe(512);
+    expect(merged.villageMerge.gamesPlayed).toBe(4);
+    expect(merged.villageMerge.gamesWon).toBe(1);
+    expect(merged.villageMerge.discoveredTiles).toEqual([2, 4, 128, 256, 512]);
+    // Keeps phone's newer board even though macbook had a newer top-level updatedAt (from unlocking a village achievement).
+    expect(merged.villageMerge.savedGame?.moveCount).toBe(92);
+    expect(merged.villageMerge.boardUpdatedAt).toBe(2_000);
+    expect(merged.villageMerge.showNumbers).toBe(false);
   });
 });

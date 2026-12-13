@@ -45,6 +45,7 @@ export type VillageMergeStats = {
   discoveredTiles: number[];
   showNumbers: boolean;
   savedGame: VillageMergeSavedGame | null;
+  boardUpdatedAt?: number;
 };
 
 export type TavernState = {
@@ -52,6 +53,7 @@ export type TavernState = {
   unlockedAchievements: Partial<Record<TavernAchievementId, string>>;
   seenAchievements: TavernAchievementId[];
   villageMerge: VillageMergeStats;
+  updatedAt?: number;
 };
 
 export type TavernProgressSnapshot = {

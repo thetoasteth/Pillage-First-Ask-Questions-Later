@@ -8,7 +8,12 @@ import {
   TAVERN_ACHIEVEMENT_BY_ID,
   TAVERN_GAME_BY_ID,
 } from './tavern-achievements';
-import { unlockTavernAchievements, useTavernState } from './tavern-storage';
+import {
+  flushPendingTavernSync,
+  syncTavernStateFromServer,
+  unlockTavernAchievements,
+  useTavernState,
+} from './tavern-storage';
 import { useTavernProgressSnapshot } from './use-tavern-progress';
 
 export const TavernAchievementWatcher = () => {
@@ -17,6 +22,47 @@ export const TavernAchievementWatcher = () => {
   const gameToast = useGameToast();
   const tavernState = useTavernState();
   const snapshot = useTavernProgressSnapshot();
+
+  useEffect(() => {
+    void syncTavernStateFromServer();
+
+    let hiddenAt: number | null = null;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        flushPendingTavernSync({ keepalive: true });
+        return;
+      }
+
+      if (document.visibilityState === 'visible') {
+        const awayMs = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+        hiddenAt = null;
+        if (awayMs >= 5_000) {
+          void syncTavernStateFromServer();
+        }
+      }
+    };
+
+    const handlePageHide = () => {
+      flushPendingTavernSync({ keepalive: true });
+    };
+
+    const handleOnline = () => {
+      flushPendingTavernSync();
+      void syncTavernStateFromServer();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('online', handleOnline);
+      flushPendingTavernSync({ keepalive: true });
+    };
+  }, []);
 
   useEffect(() => {
     const newlyMetIds = getNewlyMetAchievementIds(tavernState, snapshot);

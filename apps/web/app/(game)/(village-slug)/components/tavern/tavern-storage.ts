@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { env } from '@pillage-first/utils/env';
 import { TAVERN_ACHIEVEMENTS } from './tavern-achievements';
 import type {
   TavernAchievementId,
@@ -156,6 +157,19 @@ export const parseTavernState = (raw: string | null): TavernState => {
         ? Math.max(0, Math.floor(rawMerge.highestTile))
         : 0;
 
+    const rawBoardUpdatedAt =
+      typeof rawMerge.boardUpdatedAt === 'number' &&
+      Number.isFinite(rawMerge.boardUpdatedAt) &&
+      rawMerge.boardUpdatedAt > 0
+        ? Math.floor(rawMerge.boardUpdatedAt)
+        : undefined;
+    const rawUpdatedAt =
+      typeof parsed.updatedAt === 'number' &&
+      Number.isFinite(parsed.updatedAt) &&
+      parsed.updatedAt > 0
+        ? Math.floor(parsed.updatedAt)
+        : undefined;
+
     return {
       version: 1,
       unlockedAchievements,
@@ -183,16 +197,307 @@ export const parseTavernState = (raw: string | null): TavernState => {
             ? rawMerge.showNumbers
             : true,
         savedGame,
+        ...(rawBoardUpdatedAt !== undefined
+          ? { boardUpdatedAt: rawBoardUpdatedAt }
+          : {}),
       },
+      ...(rawUpdatedAt !== undefined ? { updatedAt: rawUpdatedAt } : {}),
     };
   } catch {
     return fallback;
   }
 };
 
+export const hasMeaningfulTavernProgress = (state: TavernState): boolean =>
+  Object.keys(state.unlockedAchievements).length > 0 ||
+  state.villageMerge.gamesPlayed > 0 ||
+  state.villageMerge.bestScore > 0 ||
+  state.villageMerge.discoveredTiles.length > 0 ||
+  state.villageMerge.savedGame !== null;
+
+const pickNewerSavedGame = (
+  local: TavernState['villageMerge'],
+  remote: TavernState['villageMerge'],
+): { boardUpdatedAt?: number; savedGame: VillageMergeSavedGame | null } => {
+  if (!local.savedGame && !remote.savedGame) {
+    return { savedGame: null };
+  }
+  if (local.savedGame && !remote.savedGame) {
+    return {
+      ...(local.boardUpdatedAt !== undefined
+        ? { boardUpdatedAt: local.boardUpdatedAt }
+        : {}),
+      savedGame: local.savedGame,
+    };
+  }
+  if (!local.savedGame && remote.savedGame) {
+    return {
+      ...(remote.boardUpdatedAt !== undefined
+        ? { boardUpdatedAt: remote.boardUpdatedAt }
+        : {}),
+      savedGame: remote.savedGame,
+    };
+  }
+
+  const localTs = local.boardUpdatedAt ?? 0;
+  const remoteTs = remote.boardUpdatedAt ?? 0;
+  if (remoteTs > localTs) {
+    return {
+      boardUpdatedAt: remote.boardUpdatedAt,
+      savedGame: remote.savedGame,
+    };
+  }
+  if (localTs > remoteTs) {
+    return {
+      boardUpdatedAt: local.boardUpdatedAt,
+      savedGame: local.savedGame,
+    };
+  }
+
+  // Same or missing board timestamps (e.g. legacy localStorage saves): prefer
+  // whichever board has progressed further.
+  const localGame = local.savedGame!;
+  const remoteGame = remote.savedGame!;
+  const chooseRemote =
+    remoteGame.moveCount > localGame.moveCount ||
+    (remoteGame.moveCount === localGame.moveCount &&
+      remoteGame.score > localGame.score);
+
+  const chosenTs = localTs > 0 ? localTs : undefined;
+  return {
+    ...(chosenTs !== undefined ? { boardUpdatedAt: chosenTs } : {}),
+    savedGame: chooseRemote ? remoteGame : localGame,
+  };
+};
+
+export const mergeTavernStates = (
+  local: TavernState,
+  remote: TavernState,
+): TavernState => {
+  const unlockedAchievements: Partial<Record<TavernAchievementId, string>> = {};
+  const seenSet = new Set<TavernAchievementId>([
+    ...local.seenAchievements,
+    ...remote.seenAchievements,
+  ]);
+
+  for (const achievement of TAVERN_ACHIEVEMENTS) {
+    const a = local.unlockedAchievements[achievement.id];
+    const b = remote.unlockedAchievements[achievement.id];
+    if (a && b) {
+      unlockedAchievements[achievement.id] = a <= b ? a : b;
+    } else if (a || b) {
+      unlockedAchievements[achievement.id] = a ?? b;
+    }
+  }
+
+  const seenAchievements = TAVERN_ACHIEVEMENTS.map((a) => a.id).filter((id) =>
+    seenSet.has(id),
+  );
+
+  const { boardUpdatedAt, savedGame } = pickNewerSavedGame(
+    local.villageMerge,
+    remote.villageMerge,
+  );
+
+  const discoveredSet = new Set<number>([
+    ...local.villageMerge.discoveredTiles,
+    ...remote.villageMerge.discoveredTiles,
+  ]);
+  if (savedGame) {
+    for (const value of getBoardTileValues(savedGame.board)) {
+      discoveredSet.add(value);
+    }
+  }
+
+  const highestFromBoard = savedGame ? getHighestTileValue(savedGame.board) : 0;
+  const localUpdatedAt = local.updatedAt ?? 0;
+  const remoteUpdatedAt = remote.updatedAt ?? 0;
+  const mergedUpdatedAt = Math.max(localUpdatedAt, remoteUpdatedAt);
+
+  return {
+    version: 1,
+    unlockedAchievements,
+    seenAchievements,
+    villageMerge: {
+      bestScore: Math.max(
+        local.villageMerge.bestScore,
+        remote.villageMerge.bestScore,
+        savedGame?.score ?? 0,
+      ),
+      highestTile: Math.max(
+        local.villageMerge.highestTile,
+        remote.villageMerge.highestTile,
+        highestFromBoard,
+      ),
+      gamesPlayed: Math.max(
+        local.villageMerge.gamesPlayed,
+        remote.villageMerge.gamesPlayed,
+      ),
+      gamesWon: Math.max(
+        local.villageMerge.gamesWon,
+        remote.villageMerge.gamesWon,
+      ),
+      discoveredTiles: Array.from(discoveredSet).toSorted((a, b) => a - b),
+      showNumbers:
+        remoteUpdatedAt > localUpdatedAt
+          ? remote.villageMerge.showNumbers
+          : local.villageMerge.showNumbers,
+      savedGame,
+      ...(boardUpdatedAt !== undefined ? { boardUpdatedAt } : {}),
+    },
+    ...(mergedUpdatedAt > 0 ? { updatedAt: mergedUpdatedAt } : {}),
+  };
+};
+
+const TAVERN_SYNC_DEBOUNCE_MS = 1_500;
+
 const listeners = new Set<() => void>();
 let cachedState: TavernState | null = null;
 let hasBoundStorageListener = false;
+let pendingUploadTimer: ReturnType<typeof setTimeout> | null = null;
+let hasPendingUpload = false;
+let lastUploadedJson: string | null = null;
+let inFlightPull: Promise<void> | null = null;
+
+const writeStateLocally = (next: TavernState): void => {
+  cachedState = next;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(TAVERN_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota / private browsing errors while keeping in-memory state.
+    }
+  }
+
+  for (const listener of listeners) {
+    listener();
+  }
+};
+
+const pushTavernStateToServer = async (
+  state: TavernState,
+  options?: { keepalive?: boolean },
+): Promise<void> => {
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
+    return;
+  }
+
+  const serialized = JSON.stringify(state);
+  if (serialized === lastUploadedJson) {
+    hasPendingUpload = false;
+    return;
+  }
+
+  hasPendingUpload = false;
+  try {
+    const response = await fetch('/api/tavern', {
+      body: serialized,
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      keepalive: options?.keepalive,
+      method: 'PUT',
+    });
+    if (response.ok) {
+      lastUploadedJson = serialized;
+    } else {
+      hasPendingUpload = true;
+    }
+  } catch {
+    hasPendingUpload = true;
+  }
+};
+
+const scheduleTavernUpload = (): void => {
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
+    return;
+  }
+
+  hasPendingUpload = true;
+  if (pendingUploadTimer !== null) {
+    clearTimeout(pendingUploadTimer);
+  }
+  pendingUploadTimer = setTimeout(() => {
+    pendingUploadTimer = null;
+    void pushTavernStateToServer(getTavernState());
+  }, TAVERN_SYNC_DEBOUNCE_MS);
+};
+
+export const flushPendingTavernSync = (options?: {
+  keepalive?: boolean;
+}): void => {
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
+    return;
+  }
+  if (pendingUploadTimer !== null) {
+    clearTimeout(pendingUploadTimer);
+    pendingUploadTimer = null;
+  }
+  if (!hasPendingUpload) {
+    return;
+  }
+  void pushTavernStateToServer(getTavernState(), options);
+};
+
+export const syncTavernStateFromServer = (): Promise<void> => {
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
+    return Promise.resolve();
+  }
+
+  if (inFlightPull) {
+    return inFlightPull;
+  }
+
+  const task = (async () => {
+    try {
+      const response = await fetch('/api/tavern', {
+        cache: 'no-store',
+        method: 'GET',
+      });
+      if (!response.ok) {
+        return;
+      }
+
+      const payload = (await response.json()) as { state?: unknown };
+      const local = getTavernState();
+
+      if (!payload.state) {
+        if (hasMeaningfulTavernProgress(local)) {
+          await pushTavernStateToServer(local);
+        }
+        return;
+      }
+
+      const remote = parseTavernState(JSON.stringify(payload.state));
+      const remoteJson = JSON.stringify(remote);
+      const localJson = JSON.stringify(local);
+      const merged = mergeTavernStates(local, remote);
+      const mergedJson = JSON.stringify(merged);
+
+      if (mergedJson !== localJson) {
+        writeStateLocally(merged);
+      }
+
+      if (mergedJson === remoteJson) {
+        lastUploadedJson = remoteJson;
+        hasPendingUpload = false;
+      } else {
+        await pushTavernStateToServer(merged);
+      }
+    } catch {
+      // Offline or unreachable — keep local state and retry later.
+    }
+  })();
+
+  inFlightPull = task.finally(() => {
+    if (inFlightPull === task) {
+      inFlightPull = null;
+    }
+  });
+
+  return inFlightPull;
+};
 
 const readStateFromStorage = (): TavernState => {
   if (typeof window === 'undefined') {
@@ -246,24 +551,26 @@ export const updateTavernState = (
     return current;
   }
 
-  cachedState = next;
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(TAVERN_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore quota / private browsing errors while keeping in-memory state.
-    }
-  }
+  const stamped: TavernState = {
+    ...next,
+    updatedAt: Date.now(),
+  };
 
-  for (const listener of listeners) {
-    listener();
-  }
+  writeStateLocally(stamped);
+  scheduleTavernUpload();
 
-  return next;
+  return stamped;
 };
 
 export const resetTavernStoreCacheForTests = () => {
   cachedState = null;
+  if (pendingUploadTimer !== null) {
+    clearTimeout(pendingUploadTimer);
+    pendingUploadTimer = null;
+  }
+  hasPendingUpload = false;
+  lastUploadedJson = null;
+  inFlightPull = null;
 };
 
 export const unlockTavernAchievements = (
@@ -351,6 +658,7 @@ export const ensureInitialVillageMergeGame = () => {
         gamesPlayed: current.villageMerge.gamesPlayed + 1,
         discoveredTiles: Array.from(discoveredSet).toSorted((a, b) => a - b),
         savedGame: fresh,
+        boardUpdatedAt: Date.now(),
       },
     };
   });
@@ -384,6 +692,7 @@ export const saveVillageMergeProgress = (
           current.villageMerge.gamesWon + (options?.justWon ? 1 : 0),
         discoveredTiles: Array.from(discoveredSet).toSorted((a, b) => a - b),
         savedGame: game,
+        boardUpdatedAt: Date.now(),
       },
     };
   });

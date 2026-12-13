@@ -5,6 +5,7 @@ import {
   buildAssetManifest,
   createStaticHandler,
 } from './static.ts';
+import { createTavernHandler } from './tavern.ts';
 
 const mutatingMethods = new Set(['DELETE', 'PATCH', 'POST', 'PUT']);
 const maxJsonRequestBytes = 64 * 1024;
@@ -147,12 +148,14 @@ export const createPocketHandler = ({
   allowedOrigins = [],
   clientDir,
   compression = true,
+  dataDir,
   remoteApiFetch,
   rewriteSameOriginUrls,
   worldsHandler,
 }: PocketHandlerOptions) => {
   const allowedOriginSet = new Set(allowedOrigins);
   const handleStatic = createStaticHandler(clientDir, { compression });
+  const handleTavern = dataDir ? createTavernHandler(dataDir) : null;
   let cachedAssetManifestPromise: Promise<AssetManifest> | null = null;
 
   const handleRequest = async (request: Request): Promise<Response> => {
@@ -243,6 +246,10 @@ export const createPocketHandler = ({
             method: request.method,
           });
         }
+      }
+
+      if (handleTavern && pathname === '/api/tavern') {
+        return handleTavern(apiRequest);
       }
 
       if (

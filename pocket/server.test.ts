@@ -1547,3 +1547,90 @@ test('GET /api/assets-manifest lists gameplay and full-res illustrations while e
     await cleanup();
   }
 });
+
+test('GET/PUT /api/tavern persists tavern state in DATA_DIR/tavern.json with validation and CSRF protection', async () => {
+  const { cleanup, clientDir, dataDir } = await createTempFixture();
+
+  try {
+    const handler = createPocketHandler({
+      clientDir,
+      dataDir,
+      remoteApiFetch: () => new Response('ok'),
+      rewriteSameOriginUrls: false,
+    });
+
+    // Initially empty -> returns { state: null }.
+    const initialRes = await handler(
+      new Request('http://127.0.0.1:8080/api/tavern'),
+    );
+    assert.equal(initialRes.status, 200);
+    assert.deepEqual(await initialRes.json(), { state: null });
+
+    // Cross-origin PUT is blocked by CSRF guard.
+    const crossOriginPut = await handler(
+      new Request('http://127.0.0.1:8080/api/tavern', {
+        body: JSON.stringify({ version: 1, villageMerge: { bestScore: 42 } }),
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://evil.example',
+        },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(crossOriginPut.status, 403);
+
+    // Invalid payload rejected with 400.
+    const invalidPut = await handler(
+      new Request('http://127.0.0.1:8080/api/tavern', {
+        body: JSON.stringify({ version: 99 }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(invalidPut.status, 400);
+
+    // Valid PUT persists to DATA_DIR/tavern.json and survives handler recreation.
+    const savedPayload = {
+      version: 1,
+      updatedAt: 1700000005000,
+      unlockedAchievements: { 'first-foundations': '2026-12-13T00:00:00.000Z' },
+      seenAchievements: ['first-foundations'],
+      villageMerge: {
+        bestScore: 2048,
+        highestTile: 512,
+        gamesPlayed: 3,
+        gamesWon: 0,
+        discoveredTiles: [2, 4, 512],
+        showNumbers: true,
+        boardUpdatedAt: 1700000004000,
+        savedGame: null,
+      },
+    };
+    const putRes = await handler(
+      new Request('http://127.0.0.1:8080/api/tavern', {
+        body: JSON.stringify(savedPayload),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(putRes.status, 200);
+    const putBody = (await putRes.json()) as { ok: boolean; state: unknown };
+    assert.equal(putBody.ok, true);
+    assert.deepEqual(putBody.state, savedPayload);
+
+    // Recreate handler against same dataDir to verify persistence on disk.
+    const freshHandler = createPocketHandler({
+      clientDir,
+      dataDir,
+      remoteApiFetch: () => new Response('ok'),
+      rewriteSameOriginUrls: false,
+    });
+    const reloadedRes = await freshHandler(
+      new Request('http://127.0.0.1:8080/api/tavern'),
+    );
+    assert.equal(reloadedRes.status, 200);
+    assert.deepEqual(await reloadedRes.json(), { state: savedPayload });
+  } finally {
+    await cleanup();
+  }
+});
