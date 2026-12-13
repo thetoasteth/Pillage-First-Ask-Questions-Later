@@ -25,13 +25,15 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 ## HUD, Queues & Resource Planning
 
 ### Expandable Troop Training Queue HUD Card
-- **What changed:** Added a top-right edge-docked expandable HUD card mirroring the Construction Queue.
-- **Why it helps:** Makes active and queued unit training/healing visible from any screen without opening each military building individually.
+- **What changed:** Added a top-right edge-docked expandable HUD card mirroring the Construction Queue, including active **Smithy** unit improvements.
+- **Why it helps:** Makes active and queued unit training/healing and ongoing Smithy unit upgrades visible from any screen without opening each military building individually.
 - **How it works:**
   - Groups active and queued `troopTraining` batches across Barracks, Great Barracks, Stable, Great Stable, Workshop, Residence/Command Center, and Hospital/Asclepeion.
-  - Displays next-unit and total batch countdowns and links directly to each building's training or healing tab.
+  - Also surfaces active current-village `unitImprovement` events from the Smithy (with compact dock slot, upgrade arrow sub-icon, level transition `prev → next`, live countdown, and direct link to the Smithy's **Unit improvement** tab) whenever a Smithy upgrade is running.
+  - Displays next-unit and total batch countdowns and links directly to each building's training, healing, or improvement tab.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/components/training-queue.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/__tests__/training-queue.test.tsx`
   - `apps/web/app/(game)/(village-slug)/layout.tsx`
 
 ### Projected Resource Readiness Warnings on Scheduled Upgrades

@@ -105,7 +105,7 @@ Tribe-themed illustration packs live under `/illustrations/tribes/<tribe>/` and 
 
 Focused on planning clarity and everyday ergonomics without changing game balance (see [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md) for the full list):
 
-- **Troop Training Queue HUD:** Expandable top-right panel showing active and queued training/healing batches across all military buildings with live countdowns.
+- **Troop Training Queue HUD:** Expandable top-right panel showing active and queued training/healing batches across all military buildings plus active Smithy unit improvements with live countdowns and direct building links.
 - **Scheduled Upgrade Resource Warnings:** Projects production, storage caps, and build times forward to flag scheduled upgrades (and chained follow-ups) that would run short of resources at start time.
 - **Map & Oasis Tools:** Floating jump-to-coordinates/recenter bar, Arrow/WASD panning, persisted zoom, active troop-movement badges, sortable Oasis Finders, and one-click **Open in simulator** on unoccupied oases.
 - **Hero, Adventures & Auctions:** Restored desktop Hero HUD (HP/XP bars and status), Adventures status strip with paginated past adventures log, and responsive non-clipping tables across Auctions, Reports, Statistics, and Overview.

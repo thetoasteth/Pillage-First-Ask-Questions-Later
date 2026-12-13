@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import type { GameEvent } from '@pillage-first/types/models/game-event';
-import { groupTroopTrainingBatches } from 'app/(game)/(village-slug)/components/training-queue';
+import {
+  groupTroopTrainingBatches,
+  normalizeSmithyUnitImprovements,
+} from 'app/(game)/(village-slug)/components/training-queue';
 
 const createTrainingEvent = (
   override: Partial<GameEvent<'troopTraining'>> &
@@ -159,5 +162,81 @@ describe(groupTroopTrainingBatches, () => {
         unitId: 'LEGIONNAIRE',
       },
     ]);
+  });
+});
+
+const createUnitImprovementEvent = (
+  override: Partial<GameEvent<'unitImprovement'>> &
+    Pick<
+      GameEvent<'unitImprovement'>,
+      'id' | 'level' | 'startsAt' | 'duration'
+    >,
+): GameEvent<'unitImprovement'> => ({
+  resolvesAt: override.startsAt + override.duration,
+  type: 'unitImprovement',
+  unitId: 'LEGIONNAIRE',
+  villageId: 1,
+  ...override,
+});
+
+describe(normalizeSmithyUnitImprovements, () => {
+  test('filters events to the active village and sorts by completion time', () => {
+    const events = [
+      createUnitImprovementEvent({
+        duration: 5000,
+        id: 2,
+        level: 4,
+        startsAt: 10_000,
+        unitId: 'PRAETORIAN',
+        villageId: 1,
+      }),
+      createUnitImprovementEvent({
+        duration: 2000,
+        id: 9,
+        level: 2,
+        startsAt: 10_000,
+        unitId: 'LEGIONNAIRE',
+        villageId: 2,
+      }),
+      createUnitImprovementEvent({
+        duration: 3000,
+        id: 1,
+        level: 3,
+        startsAt: 10_000,
+        unitId: 'LEGIONNAIRE',
+        villageId: 1,
+      }),
+    ];
+
+    expect(normalizeSmithyUnitImprovements(events, 1)).toStrictEqual([
+      {
+        endsAt: 13_000,
+        id: 1,
+        level: 3,
+        startsAt: 10_000,
+        unitId: 'LEGIONNAIRE',
+      },
+      {
+        endsAt: 15_000,
+        id: 2,
+        level: 4,
+        startsAt: 10_000,
+        unitId: 'PRAETORIAN',
+      },
+    ]);
+  });
+
+  test('returns an empty list when no Smithy improvements are active in the village', () => {
+    const events = [
+      createUnitImprovementEvent({
+        duration: 4000,
+        id: 5,
+        level: 1,
+        startsAt: 10_000,
+        villageId: 2,
+      }),
+    ];
+
+    expect(normalizeSmithyUnitImprovements(events, 1)).toStrictEqual([]);
   });
 });

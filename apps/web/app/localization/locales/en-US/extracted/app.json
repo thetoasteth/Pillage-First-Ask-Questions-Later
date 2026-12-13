@@ -63,6 +63,7 @@
   "{{unit}} researched": "{{unit}} researched",
   "{{unitName}} improved to level {{level}} in {{villageName}} ({{x}}|{{y}})": "{{unitName}} improved to level {{level}} in {{villageName}} ({{x}}|{{y}})",
   "{{unitName}} level": "{{unitName}} level",
+  "{{unitName}} level {{level}} ({{building}})": "{{unitName}} level {{level}} ({{building}})",
   "{{unitName}} level {{level}} upgrade started in {{villageName}}": "{{unitName}} level {{level}} upgrade started in {{villageName}}",
   "{{unitName}} level {{previousLevel}} to level {{level}}.": "{{unitName}} level {{previousLevel}} to level {{level}}.",
   "{{unitName}} requires {{buildingName}} of level {{level}} or higher to train.": "{{unitName}} requires {{buildingName}} of level {{level}} or higher to train.",

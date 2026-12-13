@@ -136,6 +136,40 @@ export const groupTroopTrainingBatches = (
   return batches;
 };
 
+export type SmithyUnitImprovementItem = {
+  id: number;
+  unitId: Unit['id'];
+  level: number;
+  startsAt: number;
+  endsAt: number;
+};
+
+export const normalizeSmithyUnitImprovements = (
+  events: GameEvent<'unitImprovement'>[],
+  villageId: number,
+): SmithyUnitImprovementItem[] => {
+  return events
+    .filter((event) => event.villageId === villageId)
+    .map((event) => ({
+      id: event.id,
+      unitId: event.unitId,
+      level: event.level,
+      startsAt: event.startsAt,
+      endsAt: event.startsAt + event.duration,
+    }))
+    .sort((left, right) => {
+      if (left.endsAt !== right.endsAt) {
+        return left.endsAt - right.endsAt;
+      }
+
+      if (left.level !== right.level) {
+        return left.level - right.level;
+      }
+
+      return left.id - right.id;
+    });
+};
+
 const getTrainingBuildingLink = (
   buildingField: BuildingField | undefined,
 ): string | undefined => {
@@ -148,6 +182,16 @@ const getTrainingBuildingLink = (
     : 'train';
 
   return `village/${buildingField.id}?tab=${tab}`;
+};
+
+const getSmithyImprovementLink = (
+  buildingField: BuildingField | undefined,
+): string | undefined => {
+  if (!buildingField || buildingField.level < 1) {
+    return undefined;
+  }
+
+  return `village/${buildingField.id}?tab=unit-improvement`;
 };
 
 const getBuiltTrainingBuildings = (
@@ -262,6 +306,74 @@ const TrainingQueueBatchCard = ({
   return content;
 };
 
+type SmithyImprovementCardProps = {
+  improvement: SmithyUnitImprovementItem;
+  href?: string;
+  onNavigate?: () => void;
+};
+
+const SmithyImprovementCard = ({
+  improvement,
+  href,
+  onNavigate,
+}: SmithyImprovementCardProps) => {
+  const { t } = useTranslation();
+  const unitName = t(`UNITS.${improvement.unitId}.NAME`, { count: 1 });
+
+  const content = (
+    <div
+      className={clsx(
+        'relative flex items-center gap-2 overflow-hidden rounded-l-md border border-r-0 border-border bg-card/95 backdrop-blur-md px-2.5 py-1.5 shadow-md transition-[background-color,border-color,color] non-selectable',
+        href && 'hover:bg-accent',
+      )}
+    >
+      <Icon
+        className="size-6 shrink-0 lg:size-7"
+        shouldShowTooltip={false}
+        subIcon="positiveChange"
+        type={unitIdToUnitIconMapper(improvement.unitId)}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col border-l border-border pl-2 transition-colors">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-sm font-semibold text-foreground">
+            {unitName}
+          </span>
+          <span className="shrink-0 text-xs font-medium tabular-nums text-foreground">
+            ({improvement.level - 1} &rarr; {improvement.level})
+          </span>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            ({t('BUILDINGS.SMITHY.NAME')})
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{t('Time left')}:</span>
+            <Countdown
+              className="font-medium text-foreground"
+              endsAt={improvement.endsAt}
+            />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (href) {
+    return (
+      <Link
+        onClick={onNavigate}
+        to={href}
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return content;
+};
+
 type CompactTrainingSlotProps = {
   batch: TroopTrainingBatch;
   isSelected: boolean;
@@ -299,6 +411,55 @@ const CompactTrainingSlot = ({
   );
 };
 
+type CompactSmithySlotProps = {
+  improvement: SmithyUnitImprovementItem;
+  isSelected: boolean;
+  onClick: () => void;
+};
+
+const CompactSmithySlot = ({
+  improvement,
+  isSelected,
+  onClick,
+}: CompactSmithySlotProps) => {
+  const { t } = useTranslation();
+  const unitName = t(`UNITS.${improvement.unitId}.NAME`, { count: 1 });
+
+  return (
+    <button
+      aria-label={t('{{unitName}} level {{level}} ({{building}})', {
+        unitName,
+        level: improvement.level,
+        building: t('BUILDINGS.SMITHY.NAME'),
+      })}
+      aria-pressed={isSelected}
+      className={clsx(
+        'relative flex cursor-pointer flex-col items-center overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color] non-selectable hover:bg-accent',
+        isSelected ? 'border-primary/70' : 'border-border',
+      )}
+      onClick={onClick}
+      type="button"
+    >
+      <span className="mx-2.5 mt-1 mb-4 inline-flex">
+        <Icon
+          className="size-6"
+          shouldShowTooltip={false}
+          subIcon="positiveChange"
+          type={unitIdToUnitIconMapper(improvement.unitId)}
+        />
+      </span>
+      <Countdown
+        className="absolute bottom-0 left-0 w-full border-t border-border bg-background text-center text-2xs leading-none transition-colors"
+        endsAt={improvement.endsAt}
+      />
+    </button>
+  );
+};
+
+type SelectedDockItem =
+  | { kind: 'training'; batchId: string }
+  | { kind: 'smithy'; improvementId: number };
+
 type TrainingQueueContentProps = {
   isExtended: boolean;
   onClose: () => void;
@@ -313,13 +474,25 @@ const TrainingQueueContent = ({
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
   const { eventsByType: trainingEvents } = useEventsByType('troopTraining');
+  const { eventsByType: unitImprovementEvents } =
+    useEventsByType('unitImprovement');
   const { areMobileDetailsVisible } = use(GameLayoutContext);
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [selectedDockItem, setSelectedDockItem] =
+    useState<SelectedDockItem | null>(null);
 
   const batches = useMemo(
     () => groupTroopTrainingBatches(trainingEvents),
     [trainingEvents],
+  );
+
+  const smithyImprovements = useMemo(
+    () =>
+      normalizeSmithyUnitImprovements(
+        unitImprovementEvents,
+        currentVillage.id,
+      ),
+    [unitImprovementEvents, currentVillage.id],
   );
 
   const builtTrainingBuildings = useMemo(
@@ -342,9 +515,25 @@ const TrainingQueueContent = ({
     totalUnitsInTraining += batch.count;
   }
 
+  const hasActiveActivity = batches.length > 0 || smithyImprovements.length > 0;
+  const dockBadgeCount =
+    totalUnitsInTraining > 0 ? totalUnitsInTraining : smithyImprovements.length;
+
   const [soonestBatch] = batches;
-  const selectedBatch = batches.find(
-    (batch) => batch.batchId === selectedBatchId,
+  const [soonestSmithyImprovement] = smithyImprovements;
+  const selectedBatch =
+    selectedDockItem?.kind === 'training'
+      ? batches.find((batch) => batch.batchId === selectedDockItem.batchId)
+      : undefined;
+  const selectedSmithyImprovement =
+    selectedDockItem?.kind === 'smithy'
+      ? smithyImprovements.find(
+          (improvement) => improvement.id === selectedDockItem.improvementId,
+        )
+      : undefined;
+
+  const smithyHref = getSmithyImprovementLink(
+    buildingFieldByBuildingId.get('SMITHY'),
   );
 
   const containerRef = useClickOutside<HTMLElement>(() => {
@@ -353,22 +542,22 @@ const TrainingQueueContent = ({
     }
 
     onClose();
-    setSelectedBatchId(null);
+    setSelectedDockItem(null);
   });
 
-  if (batches.length === 0 && builtTrainingBuildings.length === 0) {
+  if (!hasActiveActivity && builtTrainingBuildings.length === 0) {
     return null;
   }
 
-  // Keep mobile clean when nothing is actively training.
-  if (!isWiderThanLg && batches.length === 0 && !isExtended) {
+  // Keep mobile clean when nothing is actively training or improving.
+  if (!isWiderThanLg && !hasActiveActivity && !isExtended) {
     return null;
   }
 
   const handleNavigate = () => {
     if (!isWiderThanLg) {
       onClose();
-      setSelectedBatchId(null);
+      setSelectedDockItem(null);
     }
   };
 
@@ -391,7 +580,7 @@ const TrainingQueueContent = ({
             }
             className="inline-flex flex-col items-center gap-0.5 rounded-xs border border-border bg-muted px-1 py-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             onClick={() => {
-              setSelectedBatchId(null);
+              setSelectedDockItem(null);
               onToggle();
             }}
             type="button"
@@ -402,29 +591,68 @@ const TrainingQueueContent = ({
               <LuChevronDown className="text-2xl" />
             )}
             <span className="min-w-7 text-center text-xs font-semibold tabular-nums leading-none">
-              {formatNumber(totalUnitsInTraining)}
+              {formatNumber(dockBadgeCount)}
             </span>
           </button>
         </li>
 
-        <li>
-          {soonestBatch ? (
-            <CompactTrainingSlot
-              batch={soonestBatch}
-              isSelected={isExtended || soonestBatch.batchId === selectedBatchId}
-              onClick={() => {
-                if (isExtended) {
-                  onClose();
-                  return;
-                }
-                setSelectedBatchId((current) =>
-                  current === soonestBatch.batchId
-                    ? null
-                    : soonestBatch.batchId,
-                );
-              }}
-            />
-          ) : (
+        {soonestBatch || soonestSmithyImprovement ? (
+          <>
+            {soonestBatch && (
+              <li>
+                <CompactTrainingSlot
+                  batch={soonestBatch}
+                  isSelected={
+                    isExtended ||
+                    (selectedDockItem?.kind === 'training' &&
+                      selectedDockItem.batchId === soonestBatch.batchId)
+                  }
+                  onClick={() => {
+                    if (isExtended) {
+                      onClose();
+                      return;
+                    }
+                    setSelectedDockItem((current) =>
+                      current?.kind === 'training' &&
+                      current.batchId === soonestBatch.batchId
+                        ? null
+                        : { kind: 'training', batchId: soonestBatch.batchId },
+                    );
+                  }}
+                />
+              </li>
+            )}
+            {soonestSmithyImprovement && (
+              <li>
+                <CompactSmithySlot
+                  improvement={soonestSmithyImprovement}
+                  isSelected={
+                    isExtended ||
+                    (selectedDockItem?.kind === 'smithy' &&
+                      selectedDockItem.improvementId ===
+                        soonestSmithyImprovement.id)
+                  }
+                  onClick={() => {
+                    if (isExtended) {
+                      onClose();
+                      return;
+                    }
+                    setSelectedDockItem((current) =>
+                      current?.kind === 'smithy' &&
+                      current.improvementId === soonestSmithyImprovement.id
+                        ? null
+                        : {
+                            kind: 'smithy',
+                            improvementId: soonestSmithyImprovement.id,
+                          },
+                    );
+                  }}
+                />
+              </li>
+            )}
+          </>
+        ) : (
+          <li>
             <button
               aria-label={t('Troop training')}
               className="flex cursor-pointer"
@@ -440,8 +668,8 @@ const TrainingQueueContent = ({
                 )}
               />
             </button>
-          )}
-        </li>
+          </li>
+        )}
       </ul>
 
       {!isExtended && selectedBatch && (
@@ -454,22 +682,63 @@ const TrainingQueueContent = ({
         />
       )}
 
+      {!isExtended && selectedSmithyImprovement && (
+        <SmithyImprovementCard
+          href={smithyHref}
+          improvement={selectedSmithyImprovement}
+          onNavigate={handleNavigate}
+        />
+      )}
+
       {isExtended && (
         <div className="flex max-h-[min(24rem,50dvh)] max-w-full flex-col items-stretch gap-1 overflow-y-auto rounded-l-md border border-r-0 border-border bg-card/95 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
-          {batches.length > 0 ? (
-            <ul className="flex flex-col items-stretch gap-1">
-              {batches.map((batch) => (
-                <li key={batch.batchId}>
-                  <TrainingQueueBatchCard
-                    batch={batch}
-                    href={getTrainingBuildingLink(
-                      buildingFieldByBuildingId.get(batch.buildingId),
-                    )}
-                    onNavigate={handleNavigate}
-                  />
-                </li>
-              ))}
-            </ul>
+          {hasActiveActivity ? (
+            <>
+              <ul className="flex flex-col items-stretch gap-1">
+                {batches.map((batch) => (
+                  <li key={batch.batchId}>
+                    <TrainingQueueBatchCard
+                      batch={batch}
+                      href={getTrainingBuildingLink(
+                        buildingFieldByBuildingId.get(batch.buildingId),
+                      )}
+                      onNavigate={handleNavigate}
+                    />
+                  </li>
+                ))}
+                {smithyImprovements.map((improvement) => (
+                  <li key={`smithy-${improvement.id}`}>
+                    <SmithyImprovementCard
+                      href={smithyHref}
+                      improvement={improvement}
+                      onNavigate={handleNavigate}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {batches.length === 0 && builtTrainingBuildings.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1 border-t border-border/60 px-1.5 pt-1.5 text-xs text-muted-foreground">
+                  <span>{t('Train')}:</span>
+                  {builtTrainingBuildings.map((field) => {
+                    const href = getTrainingBuildingLink(field);
+                    if (!href) {
+                      return null;
+                    }
+
+                    return (
+                      <Link
+                        className="rounded-xs border border-border bg-muted px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                        key={field.id}
+                        onClick={handleNavigate}
+                        to={href}
+                      >
+                        {t(`BUILDINGS.${field.buildingId}.NAME`)}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           ) : (
             <div className="flex flex-col gap-1.5 px-1.5 py-0.5 text-xs text-muted-foreground">
               <span>{t('No units are currently being trained')}</span>
