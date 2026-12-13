@@ -66,7 +66,7 @@ const ActiveBuildStatusBanner = () => {
   const additionalCount = Math.max(0, totalQueuedCount - 1);
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs dark:border-[#3E4C60] dark:bg-[#28313F]">
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs dark:border-[#3A4658] dark:bg-[#262E3A]">
       <div className="flex min-w-0 items-center gap-2">
         {illustrationSrc ? (
           <img
@@ -299,7 +299,7 @@ export const TavernDialog = ({
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="grid-cols-[minmax(0,1fr)] gap-2.5 p-3.5 sm:max-w-md sm:p-4 dark:border-[#384456] dark:bg-[#1E2530]">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] gap-2.5 p-3.5 sm:max-w-md sm:p-4 dark:border-[#343E4D] dark:bg-[#1D232C]">
         <DialogHeader className="pr-8">
           <DialogTitle className="inline-flex items-center gap-1.5 text-base">
             <span>{t('Village Tavern')}</span>

@@ -93,6 +93,8 @@
 - Unify dock background, backdrop-blur, shadow clipping, and icon button padding across Stationed Troops, Training Queue, and Construction Queue HUD panels
 - Unify construction queue corner radii with nested panel corners
 - Make scheduled cost card flush with the screen edge like other queue panels
+- Scale Resources and Village play area smoothly up to 1536px on fullscreen desktop displays without vertical scrolling
+- Increase vertical viewport reserve on desktop map canvas so the bottom attribution footer stays fully visible
 - Rename Pockets Version badge to Pockets Edition linking to this repository and add padding around the bottom GitHub link
 - Merge upstream 0.4.89 hotfixes for animal wheat consumption, cookie initialization, and hero attributes
 - Add Roman tribe artwork pack (backdrops, wood biome, and core buildings) with lazy tribe-scoped asset preloading
@@ -104,3 +106,4 @@
 - Update Pockets Edition badge tooltip and FAQ wording to remove redundant "self-hosted" prefix
 - Enforce one active device per world with a live lock overlay, reliable logout/wake sync, and server clock offset
 - Persist Village Tavern achievements and Village Merge (2048) boards in /data/tavern.json across devices
+- Refine Village Tavern and Village Merge dark-mode board and dialog palette

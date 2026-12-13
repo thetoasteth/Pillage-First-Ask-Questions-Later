@@ -1658,7 +1658,7 @@ const GameLayout = memo<Route.ComponentProps>(
                   />
                   <TroopMovements />
                   <TrainingQueue />
-                  <div className="flex-1">
+                  <div className="flex flex-1 flex-col">
                     <Suspense fallback={<PageFallback />}>
                       <Outlet />
                       <GameStartupContentReady />
