@@ -81,7 +81,7 @@ Custom artwork for all 4 resource types and all 37 village buildings (plus Under
 
 Tribe-themed illustration packs live under `/illustrations/tribes/<tribe>/` and are loaded and cached **only when you play that tribe**, while other tribes reuse the default European set without extra downloads.
 
-- **Egyptians:** Dedicated Nile oasis valley & courtyard backdrops (walled Egyptian Stone Wall + unwalled) and 33 Egyptian sandstone buildings & construction scaffolding.
+- **Egyptians:** Dedicated Nile oasis valley & courtyard backdrops (walled Egyptian Stone Wall + unwalled) and 33 bold, high-readability Egyptian buildings & construction scaffolding.
 - **Romans:** Dedicated Mediterranean Tuscan valley & courtyard backdrops (walled City Wall + unwalled) and 21 bold, high-readability classical Roman buildings.
 - **Teutons:** Dedicated Earth Wall valley & courtyard backdrops paired with the northern European unwalled backdrops and medieval buildings.
 - **Gauls:** Dedicated Celtic woodland valley & courtyard backdrops (walled wooden Palisade + unwalled) and 19 Celtic timber-and-thatch buildings.
