@@ -145,8 +145,8 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ## Navigation, Planning & Workflow Polish (Frontend UX Audit)
 
-### Desktop Hero HUD, Multi-Village Controls, Keyboard Shortcuts & Collision-Free HUD
-- **What changed:** Restored the Hero indicator (avatar, HP/XP bars, dead/away badge, level-up star, rich tooltip) to the desktop top bar, added `<` / `>` Previous/Next village switcher buttons (with population counts in the village dropdown), turned Culture Points into a clickable Overview link with expansion progress tooltips, added a 1-click light/dark theme toggle, wired global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`[`/`]`/`?`), made `TroopList` collapsible/accessible, and hid `TrainingQueue` on `/map` so map controls never collide.
+### Desktop Hero HUD, Multi-Village Controls, Keyboard Shortcuts, Click-Outside Return & Collision-Free HUD
+- **What changed:** Restored the Hero indicator (avatar, HP/XP bars, dead/away badge, level-up star, rich tooltip) to the desktop top bar, added `<` / `>` Previous/Next village switcher buttons (with population counts in the village dropdown), turned Culture Points into a clickable Overview link with expansion progress tooltips, added a 1-click light/dark theme toggle, wired global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`[`/`]`/`?`), added click/tap outside the main detail card (`FixedWidthLayout`) to return straight to the **Resources** or **Village** view (matching the active building/resource route or last visited main screen while ignoring drags, text selections, HUD panels, and open modals/menus), made `TroopList` collapsible/accessible, and hid `TrainingQueue` on `/map` so map controls never collide.
 - **Why it helps:** Gives desktop players immediate visibility into Hero status and village expansion while making multi-village navigation instantaneous and eliminating overlapping floating HUD panels across desktop, tablet, and mobile viewports.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/layout.tsx`

@@ -33,6 +33,7 @@ import {
 } from 'app/(game)/(village-slug)/(village)/components/village-backdrop';
 import { VillageMapContext } from 'app/(game)/(village-slug)/(village)/providers/village-map-context';
 import { BuildingFieldTooltip } from 'app/(game)/(village-slug)/components/building-field-tooltip';
+import { recordLastMainScreen } from 'app/(game)/(village-slug)/fixed-width-layout';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useBookmarks } from 'app/(game)/(village-slug)/hooks/use-bookmarks';
@@ -274,6 +275,10 @@ const VillagePage = (props: Route.ComponentProps) => {
     },
     [buildingFieldById, t],
   );
+
+  useEffect(() => {
+    recordLastMainScreen(isResourcesPageOpen ? 'resources' : 'village');
+  }, [isResourcesPageOpen]);
 
   useEffect(() => {
     const className = layoutStyles['background-image--village'];
