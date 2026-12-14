@@ -100,7 +100,7 @@ const viteConfig = defineViteConfig({
                 sameOrigin && url.pathname.startsWith('/illustrations/'),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'pillage-first-local-assets-v2',
+                cacheName: 'pillage-first-local-assets-v3',
                 expiration: {
                   maxEntries: 1000,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -114,7 +114,7 @@ const viteConfig = defineViteConfig({
                   url.pathname.startsWith('/assets/')),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'pillage-first-local-assets-v2',
+                cacheName: 'pillage-first-local-assets-v3',
                 matchOptions: {
                   ignoreSearch: true,
                 },

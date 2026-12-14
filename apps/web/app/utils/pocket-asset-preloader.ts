@@ -23,8 +23,11 @@ export type AssetPreloadProgress = {
 };
 
 /** Shared with Workbox CacheFirst in vite.config.ts. */
-export const POCKET_LOCAL_ASSETS_CACHE_NAME = 'pillage-first-local-assets-v2';
-const LEGACY_LOCAL_ASSETS_CACHE_NAMES = ['pillage-first-local-assets-v1'];
+export const POCKET_LOCAL_ASSETS_CACHE_NAME = 'pillage-first-local-assets-v3';
+const LEGACY_LOCAL_ASSETS_CACHE_NAMES = [
+  'pillage-first-local-assets-v1',
+  'pillage-first-local-assets-v2',
+];
 
 const PRELOADED_BUILD_KEY = 'pillage-first:preloaded-build-id';
 const PRELOADED_TRIBE_BUILD_KEY_PREFIX =
@@ -124,8 +127,22 @@ export const isCachedIllustrationFresh = (
   return true;
 };
 
+export const versionIllustrationUrl = (
+  assetPath: string,
+  buildId: string | undefined,
+): string => {
+  if (buildId && isIllustrationPath(assetPath) && !assetPath.includes('?')) {
+    return `${assetPath}?b=${encodeURIComponent(buildId)}`;
+  }
+  return assetPath;
+};
+
 export const resolveCachedAssetUrl = (assetPath: string): string => {
-  return cachedBlobUrls.get(assetPath) ?? assetPath;
+  const blobUrl = cachedBlobUrls.get(assetPath);
+  if (blobUrl) {
+    return blobUrl;
+  }
+  return env.PROD ? versionIllustrationUrl(assetPath, env.BUILD_ID) : assetPath;
 };
 
 const isIllustrationPath = (path: string): boolean =>

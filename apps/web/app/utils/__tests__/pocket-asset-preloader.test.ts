@@ -4,6 +4,7 @@ import {
   isCachedIllustrationFresh,
   isIllustrationForTribe,
   isTribeIllustrationPath,
+  versionIllustrationUrl,
 } from '../pocket-asset-preloader';
 
 describe('pocket-asset-preloader tribe scoping helpers', () => {
@@ -110,5 +111,20 @@ describe('pocket-asset-preloader tribe scoping helpers', () => {
         {},
       ),
     ).toBe(true);
+  });
+
+  test('appends build version query to uncached illustration URLs in production', () => {
+    expect(
+      versionIllustrationUrl('/illustrations/biome-wheat.webp', 'build-42'),
+    ).toBe('/illustrations/biome-wheat.webp?b=build-42');
+    expect(
+      versionIllustrationUrl(
+        '/illustrations/tribes/romans/building-main.webp',
+        undefined,
+      ),
+    ).toBe('/illustrations/tribes/romans/building-main.webp');
+    expect(
+      versionIllustrationUrl('/graphic-packs/default/foo.png', 'build-42'),
+    ).toBe('/graphic-packs/default/foo.png');
   });
 });
