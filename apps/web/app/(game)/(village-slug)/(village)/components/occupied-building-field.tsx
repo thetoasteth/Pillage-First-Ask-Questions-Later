@@ -25,8 +25,10 @@ const getOccupiedFieldSizeClassName = (
   buildingId: BuildingFieldType['buildingId'],
 ): string => {
   if (buildingFieldId <= 18) {
-    // Larger feathered watercolor biome zones scaled proportionally to the 16:10 canvas
-    return 'group relative pointer-events-none size-[13.5cqw] non-selectable';
+    // Match visual weight between the feathered Woodcutter and crisp Clay/Iron/Wheat sprites
+    return buildingId === 'WOODCUTTER'
+      ? 'group relative pointer-events-none size-[13.2cqw] non-selectable'
+      : 'group relative pointer-events-none size-[11.8cqw] non-selectable';
   }
   if (buildingFieldId === 40) {
     // Compact gatehouse wall crest sitting directly on the perimeter gatehouse
