@@ -83,11 +83,11 @@ Tribe-themed illustration packs live under `/illustrations/tribes/<tribe>/` and 
 
 - **Egyptians:** Dedicated Nile oasis valley & courtyard backdrops (walled Egyptian Stone Wall + unwalled) and 33 bold, high-readability Egyptian buildings & construction scaffolding.
 - **Romans:** Dedicated Mediterranean Tuscan valley & courtyard backdrops (walled City Wall + unwalled) and 21 bold, high-readability classical Roman buildings.
-- **Teutons:** Dedicated Earth Wall valley & courtyard backdrops paired with the northern European unwalled backdrops and medieval buildings.
+- **Teutons:** Dedicated Earth Wall valley & courtyard backdrops paired with the northern European unwalled backdrops and 21 bold, high-readability medieval buildings.
 - **Gauls:** Dedicated Celtic woodland valley & courtyard backdrops (walled wooden Palisade + unwalled) and 19 Celtic timber-and-thatch buildings.
 - **Huns:** Dedicated golden Eurasian steppe valley & courtyard backdrops (walled staked Makeshift Wall + unwalled) and 19 Hunnic yurt-and-timber buildings.
 - **Spartans:** Dedicated Peloponnesian Laconia valley & courtyard backdrops (walled Cyclopean Defensive Wall + unwalled) and 8 Greek landmark buildings, sharing classical Roman utility buildings via cross-tribe pack fallback alongside Greek Asclepeion art.
-- All tribes share the unified feathered Woodcutter, Clay Pit, Iron Mine, and Wheat Field resource sprites.
+- All tribes share the unified Woodcutter, bold warm-ochre Clay Pit, grass-free Iron Mine, and bold cartoon Wheat Field resource sprites.
 
 | Romans (City Wall) | Gauls (Palisade) | Huns (Makeshift Wall) | Spartans (Defensive Wall) | Teutons (Earth Wall) |
 | :---: | :---: | :---: | :---: | :---: |
