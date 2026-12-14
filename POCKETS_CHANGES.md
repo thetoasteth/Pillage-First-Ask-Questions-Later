@@ -110,3 +110,5 @@
 - Fix false device-lockouts after mobile backgrounding or offline periods and allow offline local play recovery
 - Make local asset preloading skip already-cached files, run rebuild deltas silently in the background, and prune stale build chunks
 - Sync local-mode actions after 10s debounce and stop passive timers from triggering unsynced-change warnings on device handoff
+- Show last-synced timestamp instead of internal vN sync revision badges in Pocket sync and lock UI
+- Prioritize tribe valley/village backdrops during startup preload and defer high-res modal images to background so maps render immediately on frame 1

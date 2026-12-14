@@ -20,6 +20,7 @@ import { Button } from 'app/components/ui/button';
 import { Separator } from 'app/components/ui/separator';
 import { clearPreloadedAssetsMarker } from 'app/utils/pocket-asset-preloader';
 import {
+  formatSyncTimestamp,
   getPocketPlayModePreference,
   getPocketSyncState,
   isBrowserLocalPlaySupported,
@@ -321,14 +322,28 @@ const PocketSyncSettingsSectionInner = () => {
             {statusBadge.icon}
             <span>{statusBadge.label}</span>
           </span>
-          {syncState.version !== null && (
-            <Badge
-              variant="secondary"
-              className="font-mono text-2xs"
-            >
-              v{syncState.version}
-            </Badge>
-          )}
+          {(() => {
+            const formattedTime = formatSyncTimestamp(
+              syncState.lastSyncedAt,
+              now,
+            );
+            if (!formattedTime) {
+              return null;
+            }
+            return (
+              <Badge
+                variant="secondary"
+                className="font-mono text-2xs tabular-nums"
+                title={
+                  syncState.lastSyncedAt
+                    ? new Date(syncState.lastSyncedAt).toLocaleString()
+                    : undefined
+                }
+              >
+                {formattedTime}
+              </Badge>
+            );
+          })()}
         </div>
       </div>
 
@@ -358,10 +373,15 @@ const PocketSyncSettingsSectionInner = () => {
           <p className="text-foreground/90 text-xs">
             {syncState.conflictLease?.deviceName
               ? `${syncState.conflictLease.deviceName} is now editing this world`
-              : 'A newer snapshot exists on the Pocket server'}
-            {syncState.conflictServerVersion
-              ? ` (server v${syncState.conflictServerVersion}).`
-              : '.'}{' '}
+              : 'A newer save exists on the Pocket server'}
+            {(() => {
+              const conflictTime = formatSyncTimestamp(
+                syncState.conflictLease?.lastSyncedAt ??
+                  syncState.conflictLease?.acquiredAt,
+                now,
+              );
+              return conflictTime ? ` (${conflictTime}).` : '.';
+            })()}{' '}
             Your local progress is still safe in this browser.
           </p>
           <div className="flex flex-wrap gap-2">

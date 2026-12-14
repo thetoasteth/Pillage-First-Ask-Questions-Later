@@ -3,6 +3,7 @@ import ApiWorker from '@pillage-first/api?worker&url';
 import { PLAYER_ID } from '@pillage-first/game-assets/player';
 import type { RequestContext } from '@pillage-first/types/api-request';
 import type { Server } from '@pillage-first/types/models/server';
+import type { Tribe } from '@pillage-first/types/models/tribe';
 import { env } from '@pillage-first/utils/env';
 import { deserializeError } from '@pillage-first/utils/errors';
 import {
@@ -15,7 +16,12 @@ import {
   type Fetcher,
 } from 'app/(game)/providers/utils/worker-fetch';
 import { setServerClockOffsetMs } from 'app/(game)/utils/timer';
-import { preloadPocketAssetsIfNeeded } from 'app/utils/pocket-asset-preloader';
+import {
+  ensureTribeBackdropsReady,
+  getCachedWorldTribe,
+  preloadPocketAssetsIfNeeded,
+  setCachedWorldTribe,
+} from 'app/utils/pocket-asset-preloader';
 import {
   consumePendingWorldOpenAction,
   type EffectivePlayMode,
@@ -283,6 +289,14 @@ const createServerApiHandle = async (
     setServerClockOffsetMs(opened.serverTime - midpointMs);
   } else {
     setServerClockOffsetMs(0);
+  }
+
+  const openedTribe = opened.server?.playerConfiguration?.tribe as
+    | Tribe
+    | undefined;
+  if (openedTribe) {
+    setCachedWorldTribe(serverSlug, openedTribe);
+    void ensureTribeBackdropsReady(openedTribe);
   }
 
   const leaseId = opened.leaseId ?? null;
@@ -621,8 +635,9 @@ const createBorrowedWorldHandle = async (
     status: 'initializing',
   });
 
-  // Download all static game assets (JS chunks, lazy tabs, icons, illustrations)
-  // upfront once per build so every in-game click is 100% local and instant.
+  // Download essential static game assets (including this world's tribe
+  // backdrops) upfront once per build so the map renders completely on frame 1.
+  const rememberedTribe = getCachedWorldTribe(serverSlug);
   await preloadPocketAssetsIfNeeded({
     onProgress: (progress) => {
       updatePocketSyncState(serverSlug, {
@@ -640,6 +655,7 @@ const createBorrowedWorldHandle = async (
         },
       });
     },
+    tribe: rememberedTribe,
   });
 
   updatePocketSyncState(serverSlug, {
@@ -705,7 +721,7 @@ const createBorrowedWorldHandle = async (
     let checkout: {
       lease: PublicWorldLease;
       leaseId: string;
-      server: unknown;
+      server: { playerConfiguration?: { tribe?: string } };
       version: number;
     } | null = null;
 
@@ -741,6 +757,16 @@ const createBorrowedWorldHandle = async (
     if (checkout) {
       leaseId = checkout.leaseId;
       baseVersion = checkout.version;
+
+      const worldTribe = checkout.server?.playerConfiguration?.tribe as
+        | Tribe
+        | undefined;
+      if (worldTribe) {
+        setCachedWorldTribe(serverSlug, worldTribe);
+        if (worldTribe !== rememberedTribe) {
+          await ensureTribeBackdropsReady(worldTribe);
+        }
+      }
 
       if (options.resolution === 'use-server') {
         // Explicit request to pull latest from server — always download fresh

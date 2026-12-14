@@ -70,7 +70,7 @@ export const ErrorBoundary = () => {
                 Only one device can play a world at a time so your stats and
                 progress stay in sync. Taking over here will lock the session on{' '}
                 <strong>{error.lease.deviceName}</strong> and load the latest
-                synced save (v{error.version}).
+                synced save.
               </p>
             }
             steps={
@@ -148,7 +148,7 @@ export const ErrorBoundary = () => {
           <GameErrorContent
             variant="warning"
             title="Unsynced local progress found"
-            message={`This browser has unsynced changes from v${error.localMeta.baseVersion}, while your Pocket server is now at v${error.serverVersion}.`}
+            message={`This browser has unsynced local changes (last synced ${formatSyncAgo(error.localMeta.lastSyncedAt)}), while a newer save exists on your Pocket server.`}
             description={
               <p className="text-foreground">
                 Choose which copy you want to keep. You can download this
@@ -159,8 +159,8 @@ export const ErrorBoundary = () => {
             steps={
               <>
                 <li>
-                  <strong>Use latest from Pocket server:</strong> downloads v
-                  {error.serverVersion} and replaces this browser's local cache.
+                  <strong>Use latest from Pocket server:</strong> downloads the
+                  latest server save and replaces this browser's local cache.
                 </li>
                 <li>
                   <strong>Keep local progress:</strong> uploads this browser's

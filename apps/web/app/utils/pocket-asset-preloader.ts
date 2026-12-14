@@ -32,9 +32,61 @@ const LEGACY_LOCAL_ASSETS_CACHE_NAMES = [
 const PRELOADED_BUILD_KEY = 'pillage-first:preloaded-build-id';
 const PRELOADED_TRIBE_BUILD_KEY_PREFIX =
   'pillage-first:preloaded-tribe-build-id:';
+const WORLD_TRIBE_KEY_PREFIX = 'pillage-first:world-tribe:';
 const ILLUSTRATION_HASHES_KEY = 'pillage-first:illustration-hashes-v1';
 const TRIBE_ILLUSTRATIONS_PREFIX = '/illustrations/tribes/';
 const PRELOAD_CONCURRENCY = 12;
+
+export const getCachedWorldTribe = (slug: string): Tribe | undefined => {
+  if (typeof window === 'undefined') {
+    return undefined;
+  }
+  try {
+    const raw = window.localStorage.getItem(`${WORLD_TRIBE_KEY_PREFIX}${slug}`);
+    return raw ? (raw as Tribe) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export const setCachedWorldTribe = (slug: string, tribe: Tribe): void => {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(`${WORLD_TRIBE_KEY_PREFIX}${slug}`, tribe);
+  } catch {
+    // Ignore storage errors.
+  }
+};
+
+const isFullResIllustrationPath = (path: string): boolean =>
+  path.startsWith('/illustrations/') && path.includes('/full/');
+
+const isBackdropIllustrationPath = (path: string): boolean => {
+  if (!path.startsWith('/illustrations/') || isFullResIllustrationPath(path)) {
+    return false;
+  }
+  const filename = path.slice(path.lastIndexOf('/') + 1);
+  return (
+    filename.startsWith('valley-backdrop') ||
+    filename.startsWith('village-backdrop')
+  );
+};
+
+const getAssetPreloadPriority = (path: string): number => {
+  if (isBackdropIllustrationPath(path)) {
+    return 0;
+  }
+  if (path.startsWith('/illustrations/') && !isFullResIllustrationPath(path)) {
+    const filename = path.slice(path.lastIndexOf('/') + 1);
+    return filename.startsWith('biome-') ? 1 : 2;
+  }
+  if (isFullResIllustrationPath(path)) {
+    return 4;
+  }
+  return 3;
+};
 
 // Local blob: URLs backed by Cache Storage so <img> and SVG <image> render
 // instantaneously (<1 ms) even on iOS Safari / WebViews before SW activation.
@@ -552,6 +604,14 @@ const downloadManifestEntries = async (
     return { failedFiles: 0, totalFiles: 0 };
   }
 
+  // Always fetch visible map backdrops and resource biomes before buildings
+  // and high-res modal images so the main view never renders black.
+  missingEntries.sort(
+    (a, b) =>
+      getAssetPreloadPriority(a.entry.path) -
+      getAssetPreloadPriority(b.entry.path),
+  );
+
   const rawTotalBytes = missingEntries.reduce(
     (sum, item) => sum + item.entry.size,
     0,
@@ -639,41 +699,103 @@ const downloadManifestEntries = async (
   };
 };
 
+const hasPopulatedLocalAssetCache = async (): Promise<boolean> => {
+  const cache = await openLocalAssetsCache();
+  if (!cache) {
+    return false;
+  }
+  try {
+    const keys = await cache.keys();
+    return keys.length > 0;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Ensures the active tribe's valley & village backdrops (just 2–4 images) are
+ * hydrated into memory before entering the game so the map renders completely
+ * on frame 1 even on high-latency links or right after a Pocket update.
+ */
+export const ensureTribeBackdropsReady = async (
+  tribe: Tribe,
+): Promise<void> => {
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
+    return;
+  }
+
+  await hydrateIllustrationBlobUrlsFromCache(tribe);
+
+  try {
+    const manifest = await fetchAssetManifest();
+    if (!manifest) {
+      return;
+    }
+
+    const tribeBackdrops = manifest.files.filter(
+      (entry) =>
+        isIllustrationForTribe(entry.path, tribe) &&
+        isBackdropIllustrationPath(entry.path),
+    );
+    if (tribeBackdrops.length === 0) {
+      return;
+    }
+
+    await downloadManifestEntries(tribeBackdrops);
+  } catch {
+    // Best-effort; normal <img> loading falls back cleanly.
+  }
+};
+
 /**
  * Downloads core static game assets (JS chunks, lazy building tabs, CSS, WASM,
  * graphic-packs, icon sprite, and default illustrations) into persistent Cache
  * Storage once per build, and binds illustrations to local blob: URLs so
  * switching views and expanding images are instantaneous.
  *
- * Tribe-specific packs under `/illustrations/tribes/<tribe>/` are intentionally
- * excluded here and loaded on demand via `preloadTribeIllustrationsIfNeeded`
- * only for tribes the player actually plays.
+ * When `tribe` is provided, that tribe's valley & village backdrops are also
+ * prioritized upfront so the main play area never flashes black on entry, while
+ * large click-to-enlarge `/full/*` previews finish quietly in the background.
  */
 export const preloadPocketAssetsIfNeeded = async (options?: {
   force?: boolean;
   onProgress?: (progress: AssetPreloadProgress) => void;
+  tribe?: Tribe;
 }): Promise<void> => {
   if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
     return;
   }
 
   const alreadyLoaded = getPreloadedAssetsBuildId();
+  const cacheHasEntries =
+    alreadyLoaded !== null ? await hasPopulatedLocalAssetCache() : false;
+
   if (
     !options?.force &&
     alreadyLoaded &&
+    cacheHasEntries &&
     env.BUILD_ID &&
     alreadyLoaded === env.BUILD_ID
   ) {
     await hydrateIllustrationBlobUrlsFromCache();
+    if (options?.tribe) {
+      await ensureTribeBackdropsReady(options.tribe);
+    }
     return;
   }
 
-  // Returning browser after a Pocket rebuild/update: already-cached assets
-  // hydrate immediately so startup is instant, while any changed chunks or
-  // newly added illustrations warm up silently in the background.
-  const runInBackground = !options?.force && alreadyLoaded !== null;
+  // Returning browser after a Pocket rebuild/update with an already-populated
+  // cache: hydrate cached artwork immediately so startup is instant, while any
+  // changed chunks or newly added illustrations warm up in the background.
+  // If a cache-version bump emptied the cache, treat as a cold load so the
+  // essential map artwork is ready before the splash fades.
+  const runInBackground =
+    !options?.force && alreadyLoaded !== null && cacheHasEntries;
   if (runInBackground) {
     await hydrateIllustrationBlobUrlsFromCache();
+    if (options?.tribe) {
+      await hydrateIllustrationBlobUrlsFromCache(options.tribe);
+    }
   }
 
   const startPreload = () => {
@@ -686,28 +808,74 @@ export const preloadPocketAssetsIfNeeded = async (options?: {
         const manifest = await fetchAssetManifest();
         if (!manifest) {
           await hydrateIllustrationBlobUrlsFromCache();
+          if (options?.tribe) {
+            await hydrateIllustrationBlobUrlsFromCache(options.tribe);
+          }
           return;
         }
 
-        if (!options?.force && alreadyLoaded === manifest.buildId) {
+        if (
+          !options?.force &&
+          cacheHasEntries &&
+          alreadyLoaded === manifest.buildId
+        ) {
           await hydrateIllustrationBlobUrlsFromCache();
+          if (options?.tribe) {
+            await ensureTribeBackdropsReady(options.tribe);
+          }
           return;
         }
 
         const coreEntries = manifest.files.filter(
           (entry) => !isTribeIllustrationPath(entry.path),
         );
-        const result = await downloadManifestEntries(coreEntries, {
-          onProgress: runInBackground ? undefined : options?.onProgress,
-        });
+        const tribeBackdrops = options?.tribe
+          ? manifest.files.filter(
+              (entry) =>
+                isIllustrationForTribe(entry.path, options.tribe!) &&
+                isBackdropIllustrationPath(entry.path),
+            )
+          : [];
 
-        if (
-          result.failedFiles <=
-          Math.max(2, Math.floor(result.totalFiles * 0.02))
-        ) {
-          setPreloadedAssetsBuildId(manifest.buildId);
-          hydratedDefaultFromCache = true;
-          void pruneStaleBuildAssets(manifest);
+        const essentialEntries = [
+          ...tribeBackdrops,
+          ...coreEntries.filter(
+            (entry) => !isFullResIllustrationPath(entry.path),
+          ),
+        ];
+        const deferredFullEntries = coreEntries.filter((entry) =>
+          isFullResIllustrationPath(entry.path),
+        );
+
+        const essentialResult = await downloadManifestEntries(
+          essentialEntries,
+          {
+            onProgress: runInBackground ? undefined : options?.onProgress,
+          },
+        );
+
+        const finishDeferred = async () => {
+          const deferredResult =
+            deferredFullEntries.length > 0
+              ? await downloadManifestEntries(deferredFullEntries)
+              : { failedFiles: 0, totalFiles: 0 };
+          const totalFiles =
+            essentialResult.totalFiles + deferredResult.totalFiles;
+          const failedFiles =
+            essentialResult.failedFiles + deferredResult.failedFiles;
+          if (failedFiles <= Math.max(2, Math.floor(totalFiles * 0.02))) {
+            setPreloadedAssetsBuildId(manifest.buildId);
+            hydratedDefaultFromCache = true;
+            void pruneStaleBuildAssets(manifest);
+          }
+        };
+
+        if (runInBackground) {
+          await finishDeferred();
+        } else {
+          // Unblock startup as soon as essential map/UI assets are ready;
+          // high-res click-to-enlarge /full/* previews warm up in the background.
+          void finishDeferred();
         }
       } catch {
         // Network hiccup — allow entering the game with cached/on-demand assets.
@@ -725,8 +893,8 @@ export const preloadPocketAssetsIfNeeded = async (options?: {
     return;
   }
 
-  // On a brand-new browser (cold cache), await initial download unless the
-  // user clicks Skip (which unblocks startup while finishing in background).
+  // On a brand-new browser (or freshly bumped cache), await essential assets
+  // unless the user clicks Skip (which unblocks startup while finishing in background).
   await new Promise<void>((resolve) => {
     let settled = false;
     const finish = () => {
@@ -757,6 +925,12 @@ export const preloadTribeIllustrationsIfNeeded = async (
     return;
   }
 
+  // Always hydrate any already-cached tribe blobs immediately so backdrops
+  // render in <1 ms even right after an app update while hashes are verified.
+  if (!options?.force) {
+    await hydrateIllustrationBlobUrlsFromCache(tribe);
+  }
+
   const alreadyLoaded = getPreloadedTribeBuildId(tribe);
   if (
     !options?.force &&
@@ -764,7 +938,6 @@ export const preloadTribeIllustrationsIfNeeded = async (
     env.BUILD_ID &&
     alreadyLoaded === env.BUILD_ID
   ) {
-    await hydrateIllustrationBlobUrlsFromCache(tribe);
     return;
   }
 
@@ -795,10 +968,23 @@ export const preloadTribeIllustrationsIfNeeded = async (
         return;
       }
 
-      const result = await downloadManifestEntries(tribeEntries);
-      if (
-        result.failedFiles <= Math.max(1, Math.floor(result.totalFiles * 0.02))
-      ) {
+      const essentialTribe = tribeEntries.filter(
+        (entry) => !isFullResIllustrationPath(entry.path),
+      );
+      const fullResTribe = tribeEntries.filter((entry) =>
+        isFullResIllustrationPath(entry.path),
+      );
+
+      const essentialResult = await downloadManifestEntries(essentialTribe);
+      const fullResResult =
+        fullResTribe.length > 0
+          ? await downloadManifestEntries(fullResTribe)
+          : { failedFiles: 0, totalFiles: 0 };
+
+      const totalFiles = essentialResult.totalFiles + fullResResult.totalFiles;
+      const failedFiles =
+        essentialResult.failedFiles + fullResResult.failedFiles;
+      if (failedFiles <= Math.max(1, Math.floor(totalFiles * 0.02))) {
         setPreloadedTribeBuildId(tribe, manifest.buildId);
         hydratedTribesFromCache.add(tribe);
       }

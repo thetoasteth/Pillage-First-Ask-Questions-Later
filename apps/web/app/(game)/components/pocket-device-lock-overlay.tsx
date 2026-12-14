@@ -15,6 +15,7 @@ import { closeApiWorker } from 'app/(game)/providers/utils/api-worker-manager';
 import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import {
+  formatSyncTimestamp,
   getPocketSyncState,
   setPendingWorldOpenAction,
   subscribePocketSyncState,
@@ -76,6 +77,10 @@ const PocketDeviceLockOverlayInner = () => {
     : otherDeviceName
       ? 'Updated on another device'
       : 'Newer save on Pocket server';
+  const conflictTimestamp = formatSyncTimestamp(
+    syncState.conflictLease?.lastSyncedAt ??
+      syncState.conflictLease?.acquiredAt,
+  );
 
   const handlePlayHere = async () => {
     if (isBusy) {
@@ -167,12 +172,12 @@ const PocketDeviceLockOverlayInner = () => {
               >
                 {heading}
               </h2>
-              {syncState.conflictServerVersion !== undefined && (
+              {conflictTimestamp && (
                 <Badge
                   variant="secondary"
-                  className="font-mono text-2xs"
+                  className="font-mono text-2xs tabular-nums"
                 >
-                  v{syncState.conflictServerVersion}
+                  {conflictTimestamp}
                 </Badge>
               )}
             </div>

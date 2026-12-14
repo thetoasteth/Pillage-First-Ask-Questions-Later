@@ -480,6 +480,33 @@ const defaultSyncState: PocketSyncState = {
   version: null,
 };
 
+export const formatSyncTimestamp = (
+  timestamp: number | null | undefined,
+  now = Date.now(),
+): string | null => {
+  if (!timestamp || !Number.isFinite(timestamp)) {
+    return null;
+  }
+
+  const date = new Date(timestamp);
+  const current = new Date(now);
+  const isSameDay =
+    date.getFullYear() === current.getFullYear() &&
+    date.getMonth() === current.getMonth() &&
+    date.getDate() === current.getDate();
+
+  try {
+    return new Intl.DateTimeFormat(
+      undefined,
+      isSameDay
+        ? { hour: 'numeric', minute: '2-digit' }
+        : { day: 'numeric', hour: 'numeric', minute: '2-digit', month: 'short' },
+    ).format(date);
+  } catch {
+    return date.toLocaleTimeString();
+  }
+};
+
 export const getPocketSyncState = (slug: string): PocketSyncState => {
   return syncStates.get(slug) ?? defaultSyncState;
 };
