@@ -157,3 +157,4 @@
 - Persist Show/Hide level badges independently per screen (Resources vs Village)
 - Align remaining Roman and Spartan buildings to the base-free 2:1 isometric grid and clean trapped white background cutouts across all six tribes
 - Update READMEs with populated six-tribe village previews and Roman/Spartan building galleries
+- Refine resource field positions on the Resources view
