@@ -209,10 +209,12 @@ The header sync icon opens **Preferences → Pocket sync & local play**. On desk
 - **Conflict recovery** shows the last known local edit or sync time and the server save time. Export a local backup before choosing which copy to keep. A takeover locks connected devices through server-sent events. Offline changes stay on the original device until reconciled.
 - **Recover a backup** lists up to five timestamped server copies made before snapshot replacements. Download a SQLite file or confirm a restore. The outgoing world is backed up before replacement.
 - **Save integrity** uses per-world request queues, lease and version checks, world identity validation and upload receipts. A newer action stays pending when an older upload finishes. Local imports check SQLite integrity and game version before touching the playable file.
+- **Returning to a device** opens its cached SQLite database with exclusive locking so the browser can include pending changes in a backup before loading a newer save. The browser regression test exercises this round trip with separate profiles.
 
 - **Key files:**
   - `pocket/worlds.ts`
   - `pocket/sync.test.mjs`
+  - `pocket/browser-sync.mjs`
   - `apps/web/app/(game)/components/pocket-save-times.tsx`
   - `apps/web/app/(game)/workers/replace-world-snapshot.ts`
   - `pocket/handler.ts`

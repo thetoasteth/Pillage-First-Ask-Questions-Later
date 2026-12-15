@@ -46,7 +46,7 @@ export const useTavernProgressSnapshot = (): TavernProgressSnapshot => {
 
     totalPopulation = Math.max(totalPopulation, currentVillagePopulation);
 
-    const heroLevel = calculateHeroLevel(hero.stats.experience);
+    const heroLevel = calculateHeroLevel(hero.stats.experience).level;
 
     return {
       maxMainBuildingLevel,

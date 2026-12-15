@@ -255,7 +255,7 @@ const OasisAnimalFinderPage = () => {
       (form.getValues('animalFilters') ?? []).map(({ animal }) => animal),
     );
     const nextUnusedAnimal =
-      natureUnits.find((unit) => !usedAnimals.has(unit.id))?.id ?? 'RAT';
+      natureUnitIdSchema.options.find((id) => !usedAnimals.has(id)) ?? 'RAT';
 
     append({ animal: nextUnusedAnimal, amount: 1 });
   };

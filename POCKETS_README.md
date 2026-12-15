@@ -44,6 +44,19 @@ Install [Pockets](https://github.com/runpockets/pockets), then add this Pocket u
 
 Run `npm test` from the repository root with a supported Node version. The Pocket tests use temporary directories, SQLite databases and an ephemeral loopback port. The device tests simulate independent browser stores, worker messages and connection failures. They leave installed worlds untouched.
 
+Run `npm run test:sync:browser` to check the built Pocket in two separate Chrome or Playwright Chromium profiles. The test creates a temporary world on localhost, renames the village on both devices, checks the takeover lock, downloads and restores a backup, then verifies an offline edit in server mode and a server edit in local mode. It uses real browser storage and removes the test world on exit.
+
+For a fresh build, run these commands from the repository root with the workspace dependencies installed.
+
+```sh
+npm run inject-graphics
+VITE_API_URL=same-origin VITE_SERVER_STORAGE=true npm run build --workspace=@pillage-first/web
+npm exec --workspace=@pillage-first/web -- vite build --config "$PWD/pocket/vite.engine.config.ts"
+npm run test:sync:browser
+```
+
+The browser test looks for `apps/web/build/client` first. You can move the generated web build from `apps/web/build` to `apps/web/dist/pocket` to keep it out of Pockets source snapshots. The test also reads that location. The container builds its own assets.
+
 ## Visual Improvements
 
 ### Valley & Village Backdrops

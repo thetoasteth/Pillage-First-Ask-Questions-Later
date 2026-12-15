@@ -18,7 +18,7 @@ type BorderIndicatorProps = {
   isOrbiting?: boolean;
   size?: 'default' | 'compact';
   forceLightSurface?: boolean;
-} & HTMLProps<HTMLDivElement>;
+} & Omit<HTMLProps<HTMLDivElement>, 'size'>;
 
 const borderVariantToClassNameMap: Record<
   BorderIndicatorBorderVariant,

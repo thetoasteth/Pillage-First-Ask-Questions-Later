@@ -15,6 +15,7 @@
   ],
   "scripts": {
     "test": "node --test pocket/server.test.ts pocket/sync.test.mjs",
+    "test:sync:browser": "node --test pocket/browser-sync.mjs",
     "generate-api-route-types": "node scripts/generate-api-route-types.ts",
     "inject-graphics": "node scripts/inject-graphics.ts",
     "extract-sql-schema": "node scripts/extract-sql-schema.ts",

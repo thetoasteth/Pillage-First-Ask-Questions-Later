@@ -130,3 +130,4 @@
 - Prioritize tribe valley/village backdrops during startup preload and defer high-res modal images to background so maps render immediately on frame 1
 - Unify startup device-lock and unsynced-local conflict screens with the centered lock card design and remove remaining vN labels
 - Protect cross-device saves and add verified handoff, sync status, backup recovery and two-device tests
+- Fix cached SQLite saves on device handoff and test sync across two Chrome sessions

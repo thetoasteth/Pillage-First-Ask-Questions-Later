@@ -43,6 +43,9 @@ export const replaceWorldSnapshot = async (
   if (existing) {
     const db = new pool.OpfsSAHPoolDb(path);
     try {
+      // The local game uses WAL. SQLite WASM needs exclusive locking before
+      // the first read of a WAL database in the OPFS access handle pool.
+      db.selectValue('PRAGMA locking_mode = EXCLUSIVE');
       if (db.selectValue('PRAGMA main.wal_checkpoint(TRUNCATE)') !== 0) {
         throw new Error('Unable to back up the local database.');
       }

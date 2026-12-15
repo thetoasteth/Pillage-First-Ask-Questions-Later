@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { createReadStream, createWriteStream } from 'node:fs';
 import {
   copyFile,
@@ -2011,10 +2012,7 @@ export class WorldManager {
         }
 
         if (!writer.write(buf)) {
-          await new Promise<void>((resolve, reject) => {
-            writer.once('drain', resolve);
-            writer.once('error', reject);
-          });
+          await once(writer, 'drain');
         }
       }
 

@@ -42,10 +42,9 @@ globalThis.addEventListener(
 
       // Checkpoint any pending WAL pages so the exported .sqlite3 snapshot is complete.
       database = new opfsSahPool.OpfsSAHPoolDb(databasePath);
-      try {
-        database.selectValue('PRAGMA main.wal_checkpoint(TRUNCATE)');
-      } catch {
-        // Non-WAL databases can skip checkpointing.
+      database.selectValue('PRAGMA locking_mode = EXCLUSIVE');
+      if (database.selectValue('PRAGMA main.wal_checkpoint(TRUNCATE)') !== 0) {
+        throw new Error('Unable to checkpoint the local world for export.');
       }
       database.close();
       database = null;

@@ -988,7 +988,7 @@ const createBorrowedWorldHandle = async (
     let hasPassiveChanges = false;
     let closePromise: Promise<void> | null = null;
     let inFlightSync: Promise<boolean> | null = null;
-    let quickSyncTimer: ReturnType<typeof setTimeout> | null = null;
+    let quickSyncTimer: number | null = null;
     let lastSyncAttemptAt = 0;
     let closeLeaseWatcher: (() => void) | null = null;
 
