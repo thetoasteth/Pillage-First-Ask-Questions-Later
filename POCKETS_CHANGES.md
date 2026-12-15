@@ -158,3 +158,5 @@
 - Align remaining Roman and Spartan buildings to the base-free 2:1 isometric grid and clean trapped white background cutouts across all six tribes
 - Update READMEs with populated six-tribe village previews and Roman/Spartan building galleries
 - Refine resource field positions on the Resources view
+- Fine-tune outer resource field positions (slots 1, 8, 11, 14, 16, 18) on the Resources view
+- Horizontally flip the bottom Clay Pit (slot 18) on the Resources view

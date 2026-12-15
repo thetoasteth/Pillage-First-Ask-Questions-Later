@@ -75,7 +75,7 @@ const renderBuildingArtwork = (
 
 // Explicit horizontal mirroring for resource slots so lighting and hillsides match the valley
 // (notably keeping eastern mines 7, 10, 11 facing the same ridge while varying adjacent woods/clay/wheat)
-const MIRRORED_RESOURCE_FIELD_IDS = new Set([2, 3, 4, 6, 8, 12, 14]);
+const MIRRORED_RESOURCE_FIELD_IDS = new Set([2, 3, 4, 6, 8, 12, 14, 18]);
 
 export const BuildingIllustration = memo(
   ({
