@@ -117,6 +117,12 @@
 - Make desktop/iPad header full width, remove green tint from unlocked milestone cards, and rename Village Tavern to Tavern
 - Rename Village Merge (2048) mini-game to Pillage 2048
 - Center the Scheduled cost summary inside the expanded Construction Queue card
+- Remove hide-numbers toggle and Game Over View board button in Pillage 2048 so tiles always show numbers and Game Over shows only Play again
+- Always use white map level badges in both light and dark modes and remove the dark-mode badge color toggle from Preferences
+- Restyle the top-bar Pocket sync indicator as a clean borderless inline label
+- Make desktop Population and Culture Points readouts borderless and remove inner nested borders inside the Hero pill
+- Give desktop Hero HUD pill roomier spacing and separate the status icon from the avatar badge
+- Clarify startup splash download messages to state assets and worlds are downloaded from your Pocket server
 - Add bold high-readability cartoon building packs for Romans, Gauls, Huns, and Spartans plus Spartan Cyclopean wall backdrops
 - Content-hash illustrations in the Pocket asset manifest and bust stale illustration caches automatically after rebuilds
 - Center level badges on village buildings while keeping resource field badges bottom-right anchored
@@ -132,3 +138,9 @@
 - Protect cross-device saves and add verified handoff, sync status, backup recovery and two-device tests
 - Fix cached SQLite saves on device handoff and test sync across two Chrome sessions
 - Sync upstream 0.4.90 combat prep refactor, React insertBefore fixes, Academy research links, Older/Newer report navigation, and bug-report removal
+- Tidy desktop header: settings menu, status card and labeled hero bars
+- Compact the header status card on narrow desktops so it no longer slides under the nav
+- Move the server sync status to the top-right row beside Tavern
+- Show the hero status badge on the mobile hero chip
+- Drop borders from mobile hero badges to match desktop
+- Add vertical breathing room to the desktop header second row

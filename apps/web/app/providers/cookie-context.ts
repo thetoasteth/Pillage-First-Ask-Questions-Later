@@ -11,7 +11,6 @@ export type CookieContextType = {
   skinVariant: SkinVariant;
   timeOfDay: TimeOfDay;
   uiColorScheme: UIColorScheme;
-  shouldUseLightLevelBadgesInDarkMode: boolean;
 };
 
 export const CookieContext = createContext<CookieContextType>({} as never);

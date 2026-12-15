@@ -123,7 +123,7 @@ Tribe-themed illustration packs live under `/illustrations/tribes/<tribe>/` and 
 
 ### Theme & UI Polish
 
-- **Light & dark themes:** Refined typography, contrast, and a dark slate palette with a 1-click theme toggle in the top bar.
+- **Light & dark themes:** Refined typography, contrast, and a dark slate palette with a theme toggle in the top-bar ⚙ menu.
 - **Illustrated notifications:** Concise browser notifications with building/resource icons and matching thumbnails on in-app toasts.
 - **Pockets branding:** Clean **Pillage First!** header with a compact **Pockets Edition** badge linking to this repository and upstream attribution links.
 
@@ -137,6 +137,7 @@ Focused on planning clarity and everyday ergonomics without changing game balanc
 - **Scheduled Upgrade Resource Warnings:** Projects production, storage caps, and build times forward to flag scheduled upgrades (and chained follow-ups) that would run short of resources at start time.
 - **Map & Oasis Tools:** Floating jump-to-coordinates/recenter bar, Arrow/WASD panning, persisted zoom, active troop-movement badges, sortable Oasis Finders, and one-click **Open in simulator** on unoccupied oases.
 - **Hero, Adventures & Auctions:** Restored desktop Hero HUD (HP/XP bars and status), Adventures status strip with paginated past adventures log, and responsive non-clipping tables across Auctions, Reports, Statistics, and Overview.
+- **Tidier Desktop Header:** Top-right keeps only **Tavern**, **Statistics** and a ⚙ menu (keyboard shortcuts, theme, preferences, logout); Population, Culture-point progress bar and a labeled HP/XP Hero chip share one status card aligned with the village selector.
 - **Planning & Safety Aids:** Storage full/empty countdown tooltips, quest reward overflow warnings, live troop travel/carry previews, Marketplace **Split evenly**, building search, **Buildable now** filters, clearer additional-copy badges and max-level unlock hints for extra Granaries/Warehouses/Crannies, click/tap outside detail cards to return to **Village** or **Resources**, confirmation prompts on destructive actions, and global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`t`/`[`/`]`/`?`).
 - **Getting Started Guide:** In-app `/getting-started` guide under Resources navigation.
 - **Optional Tavern & Pillage 2048:** Achievement-unlocked **Tavern** modal (`T` shortcut, top bar, mobile **More** menu, expanded Construction Queue link, and **Quests → Tavern** tab) with a live active-build countdown banner and **Pillage 2048** (unlocked early at Main Building Lv. 3 or 25 population) featuring bold stylized medieval emblems (`Wheat` → `Wood` → `Clay` → `Iron` → `Castle`), toggleable `2`–`2048` badges, discovered-tile strip, and auto-saved boards persisted in `/data/tavern.json` with revision checks and server-side merging of achievements, discovered tiles and high scores—zero balance or SQLite save-schema changes.

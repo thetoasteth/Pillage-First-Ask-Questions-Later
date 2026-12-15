@@ -26,6 +26,49 @@ export const DropdownMenuTrigger = ({
   );
 };
 
+/**
+ * Unstyled trigger (no chevron, no input styling) for icon buttons that open a menu.
+ */
+export const DropdownMenuBareTrigger = (
+  props: ComponentProps<typeof DropdownMenuPrimitive.Trigger>,
+) => {
+  return (
+    <DropdownMenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      {...props}
+    />
+  );
+};
+
+export const DropdownMenuItem = ({
+  className,
+  ...props
+}: ComponentProps<typeof DropdownMenuPrimitive.Item>) => {
+  return (
+    <DropdownMenuPrimitive.Item
+      data-slot="dropdown-menu-item"
+      className={clsx(
+        'text-popover-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground relative flex w-full cursor-default items-center gap-2.5 rounded-sm py-1.5 px-2 text-sm outline-hidden non-selectable data-disabled:pointer-events-none data-disabled:opacity-50',
+        className,
+      )}
+      {...props}
+    />
+  );
+};
+
+export const DropdownMenuSeparator = ({
+  className,
+  ...props
+}: ComponentProps<typeof DropdownMenuPrimitive.Separator>) => {
+  return (
+    <DropdownMenuPrimitive.Separator
+      data-slot="dropdown-menu-separator"
+      className={clsx('-mx-1 my-1 h-px bg-border', className)}
+      {...props}
+    />
+  );
+};
+
 export const DropdownMenuContent = ({
   className,
   align = 'start',

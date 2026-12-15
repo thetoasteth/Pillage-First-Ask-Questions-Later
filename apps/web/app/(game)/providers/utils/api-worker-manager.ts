@@ -712,8 +712,8 @@ const createBorrowedWorldHandle = async (
           completedBytes: progress.completedBytes,
           completedFiles: progress.completedFiles,
           detail:
-            'One-time download for this version — navigating inside the game will be instant once ready.',
-          label: 'Downloading assets locally',
+            'One-time cache from your Pocket server for this version — navigating inside the game will be instant once ready.',
+          label: 'Downloading assets from your Pocket server',
           percent: progress.percent,
           stage: 'downloading-assets',
           totalBytes: progress.totalBytes,
@@ -754,7 +754,7 @@ const createBorrowedWorldHandle = async (
   const downloadAndStageServerSnapshot = async (): Promise<void> => {
     updatePocketSyncState(serverSlug, {
       startupProgress: {
-        label: 'Downloading game world',
+        label: 'Downloading game world from your Pocket server',
         percent: 0,
         stage: 'downloading-world',
       },
@@ -764,7 +764,7 @@ const createBorrowedWorldHandle = async (
         updatePocketSyncState(serverSlug, {
           startupProgress: {
             completedBytes: loadedBytes,
-            label: 'Downloading game world',
+            label: 'Downloading game world from your Pocket server',
             percent,
             stage: 'downloading-world',
             totalBytes,

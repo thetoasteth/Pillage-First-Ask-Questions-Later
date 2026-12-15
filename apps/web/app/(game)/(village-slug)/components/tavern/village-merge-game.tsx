@@ -8,19 +8,12 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  LuEye,
-  LuEyeOff,
-  LuRotateCcw,
-  LuSparkles,
-  LuTrophy,
-} from 'react-icons/lu';
+import { LuRotateCcw, LuSparkles, LuTrophy } from 'react-icons/lu';
 import { formatNumber } from '@pillage-first/utils/format';
 import { Button } from 'app/components/ui/button';
 import {
   ensureInitialVillageMergeGame,
   saveVillageMergeProgress,
-  setVillageMergeShowNumbers,
   useTavernState,
 } from './tavern-storage';
 import type {
@@ -73,7 +66,7 @@ const EMPTY_PLACEHOLDER_GAME: VillageMergeSavedGame = {
 export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
   const { t } = useTranslation();
   const tavernState = useTavernState();
-  const { bestScore, discoveredTiles, showNumbers, savedGame, gamesWon } =
+  const { bestScore, discoveredTiles, savedGame, gamesWon } =
     tavernState.villageMerge;
 
   const game = savedGame ?? EMPTY_PLACEHOLDER_GAME;
@@ -83,7 +76,6 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
     key: number;
   } | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
-  const [isGameOverCardDismissed, setIsGameOverCardDismissed] = useState(false);
 
   const pointerStartRef = useRef<{
     x: number;
@@ -139,7 +131,6 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
   const handleStartNewGame = useCallback(() => {
     const fresh = createInitialVillageMergeGame();
     setConfirmingReset(false);
-    setIsGameOverCardDismissed(false);
     setLastScoreGain(null);
     saveVillageMergeProgress(fresh, { incrementGamesPlayed: true });
   }, []);
@@ -302,28 +293,6 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            aria-pressed={showNumbers}
-            aria-label={
-              showNumbers ? t('Hide tile numbers') : t('Show tile numbers')
-            }
-            title={
-              showNumbers ? t('Hide tile numbers') : t('Show tile numbers')
-            }
-            onClick={() => setVillageMergeShowNumbers(!showNumbers)}
-            className="px-2.5"
-          >
-            {showNumbers ? (
-              <LuEye className="size-4" />
-            ) : (
-              <LuEyeOff className="size-4" />
-            )}
-            <span className="hidden sm:inline text-xs">
-              {showNumbers ? t('Numbers') : t('Art only')}
-            </span>
-          </Button>
           {confirmingReset ? (
             <div className="flex items-center gap-1">
               <Button
@@ -393,29 +362,22 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
                 >
                   <VillageMergeEmblem
                     value={tile.value}
-                    className={clsx(
-                      'shrink-0 drop-shadow-xs select-none',
-                      showNumbers
-                        ? 'size-[68%] -translate-y-1.5'
-                        : 'size-[78%]',
-                    )}
+                    className="size-[68%] -translate-y-1.5 shrink-0 drop-shadow-xs select-none"
                   />
 
-                  {showNumbers && (
-                    <span
-                      className={clsx(
-                        'pointer-events-none absolute right-1.5 bottom-1 font-black leading-none tracking-tight tabular-nums',
-                        tile.value < 100
-                          ? 'text-[20px]'
-                          : tile.value < 1000
-                            ? 'text-[16px]'
-                            : 'text-[13.5px]',
-                        meta.badgeClassName,
-                      )}
-                    >
-                      {tile.value}
-                    </span>
-                  )}
+                  <span
+                    className={clsx(
+                      'pointer-events-none absolute right-1.5 bottom-1 font-black leading-none tracking-tight tabular-nums',
+                      tile.value < 100
+                        ? 'text-[20px]'
+                        : tile.value < 1000
+                          ? 'text-[16px]'
+                          : 'text-[13.5px]',
+                      meta.badgeClassName,
+                    )}
+                  >
+                    {tile.value}
+                  </span>
                 </div>
               );
             }),
@@ -464,7 +426,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
         )}
 
         {/* Game Over Overlay */}
-        {showGameOverOverlay && !isGameOverCardDismissed && (
+        {showGameOverOverlay && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-black/20 p-4 dark:bg-black/30">
             <div className="flex w-full max-w-[240px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 px-4 py-3.5 text-center shadow-lg dark:border-[#343E4D] dark:bg-[#1D232C]/95">
               <div className="space-y-0.5">
@@ -478,51 +440,23 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
                   })}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="confirm"
-                  size="sm"
-                  onClick={handleStartNewGame}
-                >
-                  <LuRotateCcw className="size-3.5" />
-                  {t('Play again')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsGameOverCardDismissed(true)}
-                >
-                  {t('View board')}
-                </Button>
-              </div>
+              <Button
+                variant="confirm"
+                size="sm"
+                onClick={handleStartNewGame}
+              >
+                <LuRotateCcw className="size-3.5" />
+                {t('Play again')}
+              </Button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Controls hint or dismissed Game Over bar */}
-      {showGameOverOverlay && isGameOverCardDismissed ? (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs">
-          <span className="truncate font-medium text-foreground tabular-nums">
-            {t('No more moves · Best tile: {{tile}}', {
-              tile: boardHighestTile,
-            })}
-          </span>
-          <Button
-            variant="confirm"
-            size="sm"
-            onClick={handleStartNewGame}
-            className="h-7 shrink-0 px-2.5 text-xs"
-          >
-            <LuRotateCcw className="size-3" />
-            {t('Play again')}
-          </Button>
-        </div>
-      ) : (
-        <p className="text-center text-[11px] leading-tight text-muted-foreground">
-          {t('Swipe or use Arrow keys / WASD.')}
-        </p>
-      )}
+      {/* Controls hint */}
+      <p className="text-center text-[11px] leading-tight text-muted-foreground">
+        {t('Swipe or use Arrow keys / WASD.')}
+      </p>
 
       {/* Discovered Progression Strip */}
       <div className="min-w-0 overflow-hidden rounded-lg border border-border/80 bg-muted/35 p-1.5 dark:border-[#463B30] dark:bg-[#26201A]">

@@ -108,16 +108,16 @@ const SyncHud = () => {
       aria-label={`Pocket sync · ${labels[status]}. Open Preferences`}
       title={lastError ?? labels[status]}
       className={clsx(
-        'inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-1 text-xs font-medium',
+        'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-accent/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
         status === 'error' || status === 'conflict'
-          ? 'text-destructive border-destructive/40'
+          ? 'text-destructive'
           : status === 'offline' || status === 'dirty'
-            ? 'text-amber-700 dark:text-amber-300 border-amber-500/40'
-            : 'bg-card text-muted-foreground',
+            ? 'text-amber-700 dark:text-amber-300'
+            : 'text-muted-foreground hover:text-foreground',
       )}
     >
       <Icon
-        className={clsx('size-4', status === 'syncing' && 'animate-spin')}
+        className={clsx('size-3.5', status === 'syncing' && 'animate-spin')}
       />
       <span className="hidden lg:inline">{labels[status]}</span>
     </Link>

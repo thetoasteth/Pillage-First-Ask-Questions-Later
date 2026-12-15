@@ -24,6 +24,19 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ## HUD, Queues & Resource Planning
 
+### Tidier Desktop Header (Settings Menu + Status Card)
+- **What changed:** The desktop top-right row now shows only **Tavern**, **Statistics** and a **⚙ menu**; Keyboard shortcuts, theme toggle, Preferences and Logout moved into that menu. Population, Culture points and the Hero chip are grouped into a single status card on the second row.
+- **Why it helps:** Gameplay actions (Tavern notifications, Statistics) stand out from app chrome, Logout is no longer a one-click mis-tap next to Settings, and the right-hand stats line up with the village selector instead of floating as unlabeled numbers.
+- **How it works:**
+  - The ⚙ trigger keeps the Pocket sync status dot and highlights while on Preferences; the menu shows the `?` shortcut hint.
+  - Culture points gain a mini progress bar toward the next village slot (turns green when a slot is ready).
+  - The Hero chip shows labeled **HP** / **XP** bars, level, status badge and the unspent-attribute star.
+  - Below `xl` (1280px) the card compacts (no culture bar, no HP/XP labels or level text, tighter padding) so it never slides under the centre nav; full values remain in tooltips.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/layout.tsx`
+  - `apps/web/app/components/ui/dropdown-menu.tsx`
+
+
 ### Expandable Troop Training Queue HUD Card
 - **What changed:** Added a top-right edge-docked expandable HUD card mirroring the Construction Queue, including active **Smithy** unit improvements.
 - **Why it helps:** Makes active and queued unit training/healing and ongoing Smithy unit upgrades visible from any screen without opening each military building individually.

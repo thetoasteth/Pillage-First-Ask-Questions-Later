@@ -117,9 +117,12 @@ import {
 } from 'app/components/ui/dialog';
 import {
   DropdownMenu,
+  DropdownMenuBareTrigger,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'app/components/ui/dropdown-menu';
 import {
@@ -236,7 +239,7 @@ const DesktopPopulation = () => {
       data-tooltip-id="general-tooltip"
       data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
       data-tooltip-content={`${t('Population')}: ${formatNumber(population)}`}
-      className="flex gap-1.5 justify-center items-center rounded-md border border-border bg-muted/50 px-2 py-1 my-1 shrink-0 transition-colors hover:bg-accent"
+      className="flex h-full gap-1.5 justify-center items-center px-2 xl:px-3 shrink-0 transition-colors hover:bg-accent/70"
     >
       <Icon
         type="population"
@@ -335,10 +338,10 @@ const DesktopCulturePointsProgress = () => {
       data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
       data-tooltip-content={tooltipLines.join(' · ')}
       className={clsx(
-        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border px-2 py-1 my-1 transition-colors',
+        'inline-flex h-full shrink-0 items-center justify-center gap-1.5 px-2 xl:gap-2 xl:px-3 transition-colors',
         hasNewVillageSlotReady
-          ? 'border-emerald-500/70 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
-          : 'border-border bg-muted/50 text-foreground hover:bg-accent',
+          ? 'bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+          : 'text-foreground hover:bg-accent/70',
       )}
     >
       <Icon
@@ -346,7 +349,21 @@ const DesktopCulturePointsProgress = () => {
         className="size-4 shrink-0"
         shouldShowTooltip={false}
       />
-      <span className="text-sm font-medium tabular-nums">
+      <span
+        aria-hidden="true"
+        className="relative hidden h-1.5 w-14 overflow-hidden rounded-full bg-stone-300 xl:block dark:bg-slate-800"
+      >
+        <span
+          className={clsx(
+            'block h-full origin-left rounded-full transition-transform',
+            hasNewVillageSlotReady ? 'bg-emerald-500' : 'bg-amber-500',
+          )}
+          style={{
+            transform: `scaleX(${Math.min(100, Math.max(0, progress)) / 100})`,
+          }}
+        />
+      </span>
+      <span className="text-xs font-medium tabular-nums">
         {Math.floor(progress)}%
       </span>
     </Link>
@@ -456,53 +473,60 @@ const HeroNavigationItem = ({
         data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
         data-tooltip-content={tooltipContent}
         className={clsx(
-          'flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 my-1 shadow-xs transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+          'flex h-full shrink-0 items-center gap-2 px-2 xl:pr-3 transition-colors',
           isHeroTabActive
-            ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
-            : 'border-border bg-card hover:bg-accent',
+            ? 'bg-primary/10 text-primary'
+            : 'text-foreground hover:bg-accent/70',
         )}
       >
-        <span className="relative flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted/60">
+        <span className="relative flex size-6 shrink-0 items-center justify-center">
           {isHeroAlive ? (
-            <MdFace className="text-lg text-foreground" />
+            <MdFace className="text-xl text-foreground" />
           ) : (
-            <FaSkull className="text-base text-destructive" />
+            <FaSkull className="text-lg text-destructive" />
           )}
           {isLevelUpAvailable && (
-            <span className="absolute -top-1 -right-1 inline-flex size-3.5 items-center justify-center rounded-full border border-border bg-card shadow-xs">
-              <HiStar className="text-amber-400 text-2xs" />
+            <span className="absolute -top-1.5 -right-1.5 inline-flex size-3.5 items-center justify-center rounded-full bg-card">
+              <HiStar className="text-amber-400 text-xs" />
             </span>
           )}
-          <span className="absolute -bottom-1 -right-1 inline-flex size-3.5 items-center justify-center rounded-full border border-border bg-card shadow-xs">
+          <span className="absolute -bottom-1 -right-1.5 inline-flex size-3.5 items-center justify-center rounded-full bg-card [&_svg]:size-2.5">
             {statusIcon}
           </span>
         </span>
-        <span className="flex flex-col gap-0.5">
-          <span className="relative inline-flex h-3.5 w-11 items-center justify-center rounded-full border border-border/80 overflow-hidden bg-stone-700/80 dark:bg-slate-800">
-            <span
-              className={clsx(
-                'absolute inset-0 origin-left transition-transform',
-                health > 50
-                  ? 'bg-emerald-600'
-                  : health > 20
-                    ? 'bg-amber-500'
-                    : 'bg-red-600',
-              )}
-              style={{ transform: `scaleX(${health / 100})` }}
-            />
-            <span className="relative text-2xs leading-none font-medium tabular-nums text-white text-shadow-lg">
-              {health}%
+        <span className="flex w-10 flex-col gap-0.75 xl:w-16">
+          <span className="flex items-center gap-1">
+            <span className="hidden w-3.5 text-[9px] leading-none font-medium text-muted-foreground xl:inline">
+              {t('HP')}
+            </span>
+            <span className="relative block h-1.5 flex-1 overflow-hidden rounded-full bg-stone-300 dark:bg-slate-800">
+              <span
+                className={clsx(
+                  'block h-full origin-left rounded-full transition-transform',
+                  health > 50
+                    ? 'bg-emerald-500'
+                    : health > 20
+                      ? 'bg-amber-500'
+                      : 'bg-red-500',
+                )}
+                style={{ transform: `scaleX(${health / 100})` }}
+              />
             </span>
           </span>
-          <span className="relative inline-flex h-3.5 w-11 items-center justify-center rounded-full border border-border/80 overflow-hidden bg-stone-700/80 dark:bg-slate-800">
-            <span
-              className="absolute inset-0 bg-sky-600 origin-left transition-transform"
-              style={{ transform: `scaleX(${percentToNextLevel / 100})` }}
-            />
-            <span className="relative text-2xs leading-none font-medium tabular-nums text-white text-shadow-lg">
-              {percentToNextLevel}%
+          <span className="flex items-center gap-1">
+            <span className="hidden w-3.5 text-[9px] leading-none font-medium text-muted-foreground xl:inline">
+              {t('XP')}
+            </span>
+            <span className="relative block h-1.5 flex-1 overflow-hidden rounded-full bg-stone-300 dark:bg-slate-800">
+              <span
+                className="block h-full origin-left rounded-full bg-sky-500 transition-transform"
+                style={{ transform: `scaleX(${percentToNextLevel / 100})` }}
+              />
             </span>
           </span>
+        </span>
+        <span className="hidden text-xs font-medium tabular-nums text-muted-foreground xl:inline">
+          {t('Lv.')} {level}
         </span>
       </Link>
     );
@@ -528,10 +552,13 @@ const HeroNavigationItem = ({
           <FaSkull className="text-lg text-destructive" />
         )}
         {isLevelUpAvailable && (
-          <span className="absolute -top-1 -right-1 inline-flex size-3 items-center justify-center rounded-full border border-border bg-card shadow-2xs">
+          <span className="absolute -top-1 -right-1 inline-flex size-3 items-center justify-center rounded-full bg-card">
             <HiStar className="text-amber-400 text-[9px]" />
           </span>
         )}
+        <span className="absolute -bottom-1 -right-1 inline-flex size-3 items-center justify-center rounded-full bg-card [&_svg]:size-2">
+          {statusIcon}
+        </span>
       </span>
       <span className="flex flex-col gap-1">
         <span className="relative block h-1.5 w-8 overflow-hidden rounded-full bg-stone-700/70 dark:bg-slate-800">
@@ -949,6 +976,81 @@ type TopNavigationProps = {
   onTavernToggle: () => void;
 };
 
+type DesktopSettingsMenuProps = {
+  onKeyboardShortcutsToggle: () => void;
+};
+
+const DesktopSettingsMenu = ({
+  onKeyboardShortcutsToggle,
+}: DesktopSettingsMenuProps) => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { uiColorScheme } = use(CookieContext);
+  const nextColorScheme = uiColorScheme === 'dark' ? 'light' : 'dark';
+  const themeToggleLabel =
+    uiColorScheme === 'dark'
+      ? t('Switch to light mode')
+      : t('Switch to dark mode');
+  const isPreferencesActive = pathname.endsWith('/preferences');
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuBareTrigger
+        aria-label={t('Menu')}
+        data-tooltip-id="general-tooltip"
+        data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
+        data-tooltip-class-name="hidden lg:flex"
+        data-tooltip-content={t('Menu')}
+        className={clsx(
+          'relative',
+          getDesktopTopRowItemClassName(isPreferencesActive),
+        )}
+      >
+        <MdSettings className="text-xl" />
+        <PocketSyncStatusDot />
+      </DropdownMenuBareTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="min-w-52"
+      >
+        <DropdownMenuItem onClick={onKeyboardShortcutsToggle}>
+          <LuKeyboard className="size-4 opacity-80" />
+          <span className="flex-1">{t('Keyboard shortcuts')}</span>
+          <kbd className="rounded border border-border px-1 text-2xs text-muted-foreground">
+            ?
+          </kbd>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            void setCookie(UI_COLOR_SCHEME_COOKIE_NAME, nextColorScheme);
+          }}
+        >
+          {uiColorScheme === 'dark' ? (
+            <LuSun className="size-4 opacity-80" />
+          ) : (
+            <LuMoon className="size-4 opacity-80" />
+          )}
+          <span className="flex-1">{themeToggleLabel}</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => void navigate('preferences')}>
+          <MdSettings className="size-4 opacity-80" />
+          <span className="flex-1">{t('Preferences')}</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => void navigate('/game-worlds')}
+          className="text-destructive! data-highlighted:bg-destructive/10!"
+        >
+          <RxExit className="size-4" />
+          <span className="flex-1">{t('Logout')}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
 const TopNavigation = ({
   onDeveloperToolsToggle,
   onKeyboardShortcutsToggle,
@@ -957,14 +1059,8 @@ const TopNavigation = ({
   const { t } = useTranslation();
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
   const { preferences } = usePreferences();
-  const { uiColorScheme } = use(CookieContext);
   const tavernState = useTavernState();
   const unseenTavernCount = getUnseenUnlockedAchievements(tavernState).length;
-  const nextColorScheme = uiColorScheme === 'dark' ? 'light' : 'dark';
-  const themeToggleLabel =
-    uiColorScheme === 'dark'
-      ? t('Switch to light mode')
-      : t('Switch to dark mode');
 
   return (
     <header className="flex flex-col w-full px-safe-or-2 pb-1.5 lg:px-safe lg:py-0 relative bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
@@ -988,7 +1084,6 @@ const TopNavigation = ({
                   size="xs"
                   showTooltip
                 />
-                <PocketSyncHud />
               </div>
               <ul className="flex items-center gap-1">
                 {preferences.isDeveloperToolsConsoleEnabled && (
@@ -1002,23 +1097,8 @@ const TopNavigation = ({
                     </DesktopTopRowItem>
                   </li>
                 )}
-                <li>
-                  <DesktopTopRowItem
-                    aria-label={themeToggleLabel}
-                    data-tooltip-content={themeToggleLabel}
-                    onClick={() => {
-                      void setCookie(
-                        UI_COLOR_SCHEME_COOKIE_NAME,
-                        nextColorScheme,
-                      );
-                    }}
-                  >
-                    {uiColorScheme === 'dark' ? (
-                      <LuSun className="size-5" />
-                    ) : (
-                      <LuMoon className="size-5" />
-                    )}
-                  </DesktopTopRowItem>
+                <li className="empty:hidden">
+                  <PocketSyncHud />
                 </li>
                 <li>
                   <DesktopTopRowItem
@@ -1037,15 +1117,6 @@ const TopNavigation = ({
                   </DesktopTopRowItem>
                 </li>
                 <li>
-                  <DesktopTopRowItem
-                    aria-label={t('Keyboard shortcuts')}
-                    data-tooltip-content={`${t('Keyboard shortcuts')} (?)`}
-                    onClick={onKeyboardShortcutsToggle}
-                  >
-                    <LuKeyboard className="size-5" />
-                  </DesktopTopRowItem>
-                </li>
-                <li>
                   <NavLink
                     prefetch="intent"
                     to="statistics"
@@ -1061,43 +1132,19 @@ const TopNavigation = ({
                     <GoGraph className="text-xl" />
                   </NavLink>
                 </li>
+                <li
+                  aria-hidden="true"
+                  className="mx-1 h-5 w-px bg-border"
+                />
                 <li>
-                  <NavLink
-                    prefetch="intent"
-                    to="preferences"
-                    aria-label={t('Preferences')}
-                    data-tooltip-id="general-tooltip"
-                    data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
-                    data-tooltip-class-name="hidden lg:flex"
-                    data-tooltip-content={t('Preferences')}
-                    className={({ isActive }) =>
-                      clsx(
-                        'relative',
-                        getDesktopTopRowItemClassName(isActive),
-                      )
-                    }
-                  >
-                    <MdSettings className="text-xl" />
-                    <PocketSyncStatusDot />
-                  </NavLink>
-                </li>
-                <li>
-                  <Link
-                    to="/game-worlds"
-                    aria-label={t('Logout')}
-                    data-tooltip-id="general-tooltip"
-                    data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
-                    data-tooltip-class-name="hidden lg:flex"
-                    data-tooltip-content={t('Logout')}
-                    className={getDesktopTopRowItemClassName()}
-                  >
-                    <RxExit className="text-xl" />
-                  </Link>
+                  <DesktopSettingsMenu
+                    onKeyboardShortcutsToggle={onKeyboardShortcutsToggle}
+                  />
                 </li>
               </ul>
             </nav>
           </div>
-          <div className="flex justify-between items-center gap-2 w-full px-3 lg:px-4">
+          <div className="flex justify-between items-center gap-2 w-full px-3 lg:px-4 py-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <Suspense fallback={null}>
                 <VillageSelect />
@@ -1133,14 +1180,16 @@ const TopNavigation = ({
                 </li>
               </ul>
             </nav>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-              <DesktopPopulation />
-              <Suspense fallback={null}>
-                <DesktopCulturePointsProgress />
-              </Suspense>
-              <Suspense fallback={null}>
-                <HeroNavigationItem variant="desktop" />
-              </Suspense>
+            <div className="flex min-w-0 flex-1 items-center justify-end">
+              <div className="flex h-9 shrink-0 items-stretch overflow-hidden rounded-md border border-border bg-card shadow-xs divide-x divide-border">
+                <DesktopPopulation />
+                <Suspense fallback={null}>
+                  <DesktopCulturePointsProgress />
+                </Suspense>
+                <Suspense fallback={null}>
+                  <HeroNavigationItem variant="desktop" />
+                </Suspense>
+              </div>
             </div>
           </div>
         </div>
