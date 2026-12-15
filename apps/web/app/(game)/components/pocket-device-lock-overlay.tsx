@@ -1,21 +1,14 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { PocketSaveTimes } from 'app/(game)/components/pocket-save-times';
 import { use, useState, useSyncExternalStore } from 'react';
-import {
-  LuDownload,
-  LuLaptop,
-  LuLock,
-  LuRefreshCw,
-} from 'react-icons/lu';
+import { LuDownload, LuLaptop, LuLock, LuRefreshCw } from 'react-icons/lu';
 import { RxExit } from 'react-icons/rx';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { env } from '@pillage-first/utils/env';
 import { ApiContext } from 'app/(game)/providers/api-context';
 import { closeApiWorker } from 'app/(game)/providers/utils/api-worker-manager';
-import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import {
-  formatSyncTimestamp,
   getPocketSyncState,
   setPendingWorldOpenAction,
   subscribePocketSyncState,
@@ -50,7 +43,6 @@ export const PocketDeviceLockOverlay = () => {
 
 const PocketDeviceLockOverlayInner = () => {
   const { exportLocalBackup, serverSlug, syncNow } = use(ApiContext);
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [busyAction, setBusyAction] = useState<
     'backup' | 'leave' | 'overwrite' | 'takeover' | null
@@ -68,8 +60,7 @@ const PocketDeviceLockOverlayInner = () => {
 
   const isBusy = busyAction !== null;
   const activeOtherDeviceName = syncState.conflictLease?.deviceName;
-  const otherDeviceName =
-    activeOtherDeviceName ?? syncState.conflictDeviceName;
+  const otherDeviceName = activeOtherDeviceName ?? syncState.conflictDeviceName;
   const hasUnsyncedChanges =
     syncState.mode === 'local' && syncState.hasUnsyncedLocalChanges === true;
   const heading = activeOtherDeviceName
@@ -77,24 +68,28 @@ const PocketDeviceLockOverlayInner = () => {
     : otherDeviceName
       ? 'Updated on another device'
       : 'Newer save on Pocket server';
-  const conflictTimestamp = formatSyncTimestamp(
-    syncState.conflictLease?.lastSyncedAt ??
-      syncState.conflictLease?.acquiredAt,
-  );
-
   const handlePlayHere = async () => {
     if (isBusy) {
       return;
     }
+    if (
+      hasUnsyncedChanges &&
+      !window.confirm(
+        'Replace this device’s local save? Unsynced edits will be lost.',
+      )
+    )
+      return;
     setBusyAction('takeover');
     try {
       setPendingWorldOpenAction(serverSlug, {
         forceCheckout: true,
+        expectedVersion: hasUnsyncedChanges
+          ? syncState.conflictServerVersion
+          : undefined,
         preferMode: syncState.mode,
         resolution: 'use-server',
       });
       await closeApiWorker(serverSlug, { skipFinalSync: true });
-      await queryClient.resetQueries({ queryKey: ['api-worker', serverSlug] });
       window.location.reload();
     } catch (error) {
       setBusyAction(null);
@@ -109,11 +104,21 @@ const PocketDeviceLockOverlayInner = () => {
     if (!syncNow || isBusy) {
       return;
     }
+    if (
+      !window.confirm(
+        'Overwrite the Pocket server save and take over this world?',
+      )
+    )
+      return;
     setBusyAction('overwrite');
     try {
       const ok = await syncNow({ force: true });
       if (ok) {
         toast.success('This device is now active and synced to your Pocket');
+      } else {
+        toast.error(
+          'Overwrite was not confirmed. Check the latest save before retrying.',
+        );
       }
     } finally {
       setBusyAction(null);
@@ -159,7 +164,7 @@ const PocketDeviceLockOverlayInner = () => {
       aria-labelledby="pocket-device-lock-title"
       className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4 backdrop-blur-md"
     >
-      <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl">
+      <div className="flex max-h-full overflow-y-auto w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl">
         <div className="flex items-start gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400">
             <LuLock className="size-5" />
@@ -172,14 +177,6 @@ const PocketDeviceLockOverlayInner = () => {
               >
                 {heading}
               </h2>
-              {conflictTimestamp && (
-                <Badge
-                  variant="secondary"
-                  className="font-mono text-2xs tabular-nums"
-                >
-                  {conflictTimestamp}
-                </Badge>
-              )}
             </div>
             <p className="text-sm text-muted-foreground">
               {activeOtherDeviceName ? (
@@ -207,6 +204,11 @@ const PocketDeviceLockOverlayInner = () => {
           </div>
         </div>
 
+        <PocketSaveTimes
+          slug={serverSlug}
+          version={syncState.conflictServerVersion}
+          savedAt={syncState.conflictLease?.lastSyncedAt}
+        />
         {hasUnsyncedChanges && (
           <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
             This device has unsynced local changes from before{' '}

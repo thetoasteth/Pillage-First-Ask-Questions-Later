@@ -1688,3 +1688,40 @@ test('GET/PUT /api/tavern persists tavern state in DATA_DIR/tavern.json with val
     await cleanup();
   }
 });
+
+test('server-mode open and local checkout race for an unleased running worker', async () => {
+  const { cleanup, dataDir, root } = await createTempFixture();
+  const manager = new WorldManager({
+    dataDir,
+    workerScriptPath: await createTestEngineWorkerScript(root),
+  });
+  const slug = 's-race';
+  try {
+    await manager.createWorld({
+      slug, id: 'race', version: '1', name: 'Race', seed: 'seed', createdAt: Date.now(),
+      configuration: { mapSize: 100, speed: 1, culturePointsRequirementSpeed: 1 },
+      playerConfiguration: { name: 'Tester', tribe: 'romans' },
+    });
+    await manager.openWorld(slug);
+    const phone = { deviceId: 'phone', deviceName: 'Phone' };
+    const laptop = { deviceId: 'laptop', deviceName: 'Laptop' };
+    const [opened, rejected] = await Promise.all([
+      manager.openWorld(slug, laptop),
+      manager.checkoutWorld(slug, phone),
+    ]);
+    assert.ok(opened.leaseId);
+    assert.equal(rejected.conflict, true);
+    await manager.checkinWorld(slug, opened.leaseId);
+    const [first, second] = await Promise.all([
+      manager.checkoutWorld(slug, phone),
+      manager.checkoutWorld(slug, laptop),
+    ]);
+    assert.equal(first.conflict, false);
+    assert.equal(second.conflict, true);
+    await assert.rejects(manager.openWorld(slug, laptop), { code: 'WORLD_CHECKED_OUT' });
+    assert.equal((await manager.getWorld(slug))?.lease?.deviceName, 'Phone');
+  } finally {
+    await manager.closeAll();
+    await cleanup();
+  }
+});

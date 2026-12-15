@@ -200,15 +200,21 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/fixed-width-layout.tsx`
   - `apps/web/app/utils/time.ts`
 
-### Hybrid Local Play, Single-Device Lock & Background Pocket Sync
-- **What changed:** Added a hybrid play mode that runs the game engine locally in the browser's OPFS SQLite Web Worker on high-latency HTTPS connections while keeping the Pocket server (`/data`) as the authoritative store with single-active-device leases (for both Local and Server modes), instant SSE lock notifications, a full-screen **Playing on another device** lock overlay, Brotli/gzip snapshot transfers, rolling backups, server clock offset compensation, and reliable wake/logout sync.
-- **Why it helps:** Eliminates multi-hundred-millisecond remote round trips on every click (e.g. switching between Resources and Village over Tailscale) while making it impossible for two devices to silently diverge and show different stats.
-- **How it works:**
-  - **One active device at a time:** Both Local and Server sessions hold an exclusive lease on the Pocket server and subscribe to lightweight `/api/worlds/:slug/lease-events` SSE updates (plus immediate lease checks on tab wake/focus). Opening or taking over a world on another device locks the previous device immediately behind a full-screen overlay with a one-click **Play on this device** takeover (plus backup/overwrite choices if unsynced local edits exist).
-  - **Auto mode** (default) measures Pocket `/health` RTT and automatically checks out the world locally when latency is ≥ 50 ms on a secure HTTPS origin (with manual **Auto / This device / Server** toggles in **Preferences → Pocket sync & local play** and an explicit **Reload from server** button).
-  - Downloads a Brotli-compressed snapshot once (skipping when the OPFS copy already matches the server version unless explicitly reloading from server), runs every query and action locally in <5 ms, hashes the local DB on manual **Sync now** and logout (with a 45s remote-friendly timeout and visible warning if offline) before releasing the lease, and keeps 5 rolling server backups per world.
+### Hybrid local play, device handoff and recovery
+
+The header sync icon opens **Preferences → Pocket sync & local play**. On desktop it also shows the current status. Pending changes, saving, offline play, errors and conflicts have distinct indicators.
+
+- **Save & switch device** waits for pending writes, verifies the save and releases the lease before returning to Game worlds. A failed transfer keeps the session open. Changing play modes uses the same checks.
+- **Auto** selects local play in supported HTTPS browsers at 50 ms latency or above. Local snapshots sync after 10 seconds of inactivity, on the two-minute timer, on hide and on logout. The device retries on reconnect. A suspended browser can interrupt background sync.
+- **Conflict recovery** shows the last known local edit or sync time and the server save time. Export a local backup before choosing which copy to keep. A takeover locks connected devices through server-sent events. Offline changes stay on the original device until reconciled.
+- **Recover a backup** lists up to five timestamped server copies made before snapshot replacements. Download a SQLite file or confirm a restore. The outgoing world is backed up before replacement.
+- **Save integrity** uses per-world request queues, lease and version checks, world identity validation and upload receipts. A newer action stays pending when an older upload finishes. Local imports check SQLite integrity and game version before touching the playable file.
+
 - **Key files:**
   - `pocket/worlds.ts`
+  - `pocket/sync.test.mjs`
+  - `apps/web/app/(game)/components/pocket-save-times.tsx`
+  - `apps/web/app/(game)/workers/replace-world-snapshot.ts`
   - `pocket/handler.ts`
   - `apps/web/app/utils/server-worlds-api.ts`
   - `apps/web/app/utils/pocket-sync.ts`
@@ -244,7 +250,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 - **What changed:** Added an optional **Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) featuring an extensible browser-wide **Achievements** & **Games** hub with **Pillage 2048** as its first playable mini-game.
 - **Why it helps:** Gives players a completely optional, zero-balance-impact distraction while waiting on building timers—and surfaces unlockable mini-games and milestones right alongside Village and Global quests—without cluttering the illustrated Resources or Village views or touching core game mechanics / `.sqlite` saves.
 - **How it works:**
-  - Tracks Pocket-wide **Village Milestones** and **Tavern Mastery** achievements in `localStorage` (`pillage-first:tavern:v1`) with debounced background sync to `/data/tavern.json` (`GET`/`PUT /api/tavern`) and lossless cross-device merging (union of achievements & discovered tiles, max scores, and newest board via `boardUpdatedAt`), notifying via illustrated toast and an unseen dot when unlocked.
+  - Tracks Pocket-wide **Village Milestones** and **Tavern Mastery** achievements in `localStorage` (`pillage-first:tavern:v1`) with debounced background sync to `/data/tavern.json` (`GET`/`PUT /api/tavern`) and revision-checked writes and server-side merging of achievements, discovered tiles and high scores. Competing boards use `boardUpdatedAt` to select one board. An illustrated toast and an unseen dot flag new unlocks.
   - Unlocks **Pillage 2048** early via the **First Foundations** milestone (Main Building Level 3 or 25 village population) with live progress bars before unlock in both the Tavern modal and the **Quests → Tavern** tab (with a one-click **Play** button once unlocked).
   - Maps classic `2`–`2048` tiles (plus endless `4096` / `8192`) to custom bold stylized medieval SVG emblems (`Wheat` stem → `Wood` logs → `Clay` bricks → `Iron` ingots → `Granary` sack → `Warehouse` chest → `Marketplace` stall → `Barracks` shield & swords → `Smithy` anvil → `Town Hall` banner → `Main Building` castle keep → `Hero's Mansion` plumed helm → `Treasury` crown) inside strict `aspect-square` cells with compact bottom-right value badges, an optional **Numbers / Art only** toggle, a discovered-tile progression strip, auto-saved boards, keyboard (`Arrows` / `WASD`) and touch swipe controls, and a live active-construction countdown banner at the top of the Tavern modal.
 - **Key files:**

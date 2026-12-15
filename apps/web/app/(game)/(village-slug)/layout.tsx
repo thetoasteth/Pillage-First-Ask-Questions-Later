@@ -61,7 +61,7 @@ import { parseResourcesFromRFC } from '@pillage-first/utils/map';
 import type { Route } from '@react-router/types/app/(game)/(village-slug)/+types/layout';
 import { ConstructionQueue } from 'app/(game)/(village-slug)/components/construction-queue';
 import { DeveloperToolsButton } from 'app/(game)/(village-slug)/components/developer-tools-button';
-import { PocketSyncStatusDot } from 'app/(game)/(village-slug)/components/pocket-sync-indicator';
+import { PocketSyncHud, PocketSyncStatusDot } from 'app/(game)/(village-slug)/components/pocket-sync-indicator';
 import { PreferencesUpdater } from 'app/(game)/(village-slug)/components/preferences-updater';
 import { ResourceCounter } from 'app/(game)/(village-slug)/components/resource-counter';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
@@ -988,6 +988,7 @@ const TopNavigation = ({
                   size="xs"
                   showTooltip
                 />
+                <PocketSyncHud />
               </div>
               <ul className="flex items-center gap-1">
                 {preferences.isDeveloperToolsConsoleEnabled && (
@@ -1147,6 +1148,7 @@ const TopNavigation = ({
       {!isWiderThanLg && (
         <div className="flex justify-between items-center text-center lg:hidden h-12 w-full max-w-xl mx-auto gap-2 pt-0.5">
           <VillageOverviewMobileItem />
+          <PocketSyncHud />
           <Suspense fallback={null}>
             <VillageSelect />
           </Suspense>

@@ -3,6 +3,7 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import {
   copyFile,
   mkdir,
+  open,
   readdir,
   readFile,
   rename,
@@ -27,6 +28,7 @@ const sqliteSignature = Buffer.from('SQLite format 3\u0000', 'ascii');
 const defaultIdleTimeoutMs = 5 * 60 * 1000;
 const defaultLeaseTimeoutMs = 10 * 60 * 1000;
 const defaultMaxSnapshotBackups = 5;
+const backupPattern = /^v-(\d+)-(\d+)\.sqlite3$/u;
 const rpcTimeoutMs = 30_000;
 const closeTimeoutMs = 10_000;
 const sseKeepaliveMs = 25_000;
@@ -75,6 +77,8 @@ export type WorldServerMetadata = {
   lastOpenedAt?: number;
   lease?: PublicWorldLease;
   syncVersion?: number;
+  savedAt?: number;
+  lastUploadId?: string;
 };
 
 type SerializedError = {
@@ -256,7 +260,10 @@ const parseServerRow = (
       tribe: row.player_tribe,
     },
     seed: row.seed,
-    slug: typeof row.slug === 'string' && isValidSlug(row.slug) ? row.slug : fallbackSlug,
+    slug:
+      typeof row.slug === 'string' && isValidSlug(row.slug)
+        ? row.slug
+        : fallbackSlug,
     version: row.version,
   });
 };
@@ -327,6 +334,7 @@ const validateSqliteSnapshot = (
       return null;
     }
 
+    if (row.slug !== expectedSlug) return null;
     const parsed = parseServerRow(row, expectedSlug);
     if (!parsed) {
       return null;
@@ -359,7 +367,30 @@ export class WorldManager {
     string,
     Set<(event: LeaseChangeEvent) => void>
   >();
-  #indexCache: WorldIndexFile | null = null;
+  #loadingIndex?: Promise<WorldIndexFile>;
+  readonly #operations = new Map<string, Promise<void>>();
+
+  // Hold the queue through worker shutdown, file replacement, index commit and
+  // lease notification. Unrelated worlds can continue to run independently.
+  #serialized<Args extends unknown[], Result>(
+    operation: (slug: string, ...args: Args) => Promise<Result>,
+  ) {
+    return async (slug: string, ...args: Args): Promise<Result> => {
+      const previous = this.#operations.get(slug) ?? Promise.resolve();
+      const result = previous.then(() => operation.call(this, slug, ...args));
+      const tail = result.then(
+        () => {},
+        () => {},
+      );
+      this.#operations.set(slug, tail);
+      try {
+        return await result;
+      } finally {
+        if (this.#operations.get(slug) === tail) this.#operations.delete(slug);
+      }
+    };
+  }
+
   #indexWriteChain: Promise<void> = Promise.resolve();
 
   public constructor({
@@ -449,6 +480,7 @@ export class WorldManager {
     return {
       ...base,
       syncVersion: entry?.version ?? 1,
+      savedAt: entry?.server.savedAt ?? entry?.mtimeMs,
       ...(lease ? { lease } : {}),
     };
   }
@@ -495,29 +527,25 @@ export class WorldManager {
   }
 
   async #loadIndex(): Promise<WorldIndexFile> {
-    if (this.#indexCache) {
-      return this.#indexCache;
-    }
+    this.#loadingIndex ??= this.#readIndex();
+    return this.#loadingIndex;
+  }
 
+  async #readIndex(): Promise<WorldIndexFile> {
     try {
       const raw = await readFile(this.#indexPath, 'utf8');
       const parsed = JSON.parse(raw) as Partial<WorldIndexFile>;
       if (parsed && isRecord(parsed.worlds)) {
-        this.#indexCache = {
-          worlds: parsed.worlds as Record<string, WorldIndexEntry>,
-        };
-        return this.#indexCache;
+        return { worlds: parsed.worlds as Record<string, WorldIndexEntry> };
       }
     } catch {
       // Missing or corrupt index starts empty and self-heals from .sqlite3 files.
     }
 
-    this.#indexCache = { worlds: {} };
-    return this.#indexCache;
+    return { worlds: {} };
   }
 
   async #saveIndex(index: WorldIndexFile): Promise<void> {
-    this.#indexCache = index;
     const serialized = `${JSON.stringify(index, null, 2)}\n`;
     const run = async () => {
       await this.#ensureWorldsDir();
@@ -539,8 +567,11 @@ export class WorldManager {
     const resolvedLastOpenedAt =
       lastOpenedAt ?? existing?.server.lastOpenedAt ?? server.lastOpenedAt;
 
-    const { lease: _ignoredLease, syncVersion: _ignoredVersion, ...cleanServer } =
-      server;
+    const {
+      lease: _ignoredLease,
+      syncVersion: _ignoredVersion,
+      ...cleanServer
+    } = server;
     const merged: WorldServerMetadata = {
       ...cleanServer,
       ...(resolvedLastOpenedAt !== undefined
@@ -625,6 +656,18 @@ export class WorldManager {
         continue;
       }
 
+      // A concurrent save may have replaced this entry during stat().
+      if (index.worlds[slug] !== cached) {
+        const latest = index.worlds[slug];
+        if (latest)
+          results.push(this.#attachSyncMetadata(latest.server, latest));
+        continue;
+      }
+      if (this.#operations.has(slug)) {
+        const world = await this.getWorld(slug);
+        if (world) results.push(world);
+        continue;
+      }
       const parsed = readServerMetadataFromSqlite(filePath, slug);
       if (!parsed) {
         continue;
@@ -633,6 +676,7 @@ export class WorldManager {
       const merged: WorldServerMetadata = {
         ...parsed,
         slug,
+        ...(cached?.server.savedAt ? { savedAt: cached.server.savedAt } : {}),
         ...(cached?.server.lastOpenedAt !== undefined
           ? { lastOpenedAt: cached.server.lastOpenedAt }
           : {}),
@@ -650,7 +694,11 @@ export class WorldManager {
     }
 
     for (const slug of Object.keys(index.worlds)) {
-      if (!presentSlugs.has(slug)) {
+      if (
+        !presentSlugs.has(slug) &&
+        !this.#operations.has(slug) &&
+        !(await stat(this.#worldFilePath(slug)).catch(() => null))
+      ) {
         delete index.worlds[slug];
         indexChanged = true;
       }
@@ -663,7 +711,9 @@ export class WorldManager {
     return results;
   }
 
-  public async getWorld(slug: string): Promise<WorldServerMetadata | null> {
+  public readonly getWorld = this.#serialized(this.#getWorld);
+
+  async #getWorld(slug: string): Promise<WorldServerMetadata | null> {
     if (!isValidSlug(slug)) {
       return null;
     }
@@ -797,7 +847,8 @@ export class WorldManager {
           break;
         }
         case 'init-error': {
-          const error = (message.error as SerializedError) ??
+          const error =
+            (message.error as SerializedError) ??
             makeError('Error', 'Unable to open game world database.');
           if (this.#activeWorlds.get(slug) === active) {
             this.#activeWorlds.delete(slug);
@@ -1027,10 +1078,15 @@ export class WorldManager {
       return;
     }
     entry.version = (entry.version ?? 1) + 1;
+    delete entry.server.lastUploadId;
+    entry.server.savedAt = Date.now();
+    if (entry.lease) entry.lease.lastSyncedAt = entry.server.savedAt;
     await this.#saveIndex(index);
   }
 
-  public async openWorld(
+  public readonly openWorld = this.#serialized(this.#openWorld);
+
+  async #openWorld(
     slug: string,
     options: { deviceId?: string; deviceName?: string; force?: boolean } = {},
   ): Promise<{
@@ -1077,16 +1133,21 @@ export class WorldManager {
         expiresAt: now + this.#leaseTimeoutMs,
         leaseId: randomUUID(),
         mode: 'server',
+        lastSyncedAt: entry.server.savedAt ?? entry.mtimeMs,
       };
 
       const index = await this.#loadIndex();
       const current = index.worlds[slug] ?? entry;
-      const { lease: _oldLease, syncVersion: _oldVersion, ...cleanServer } =
-        server;
+      const {
+        lease: _oldLease,
+        syncVersion: _oldVersion,
+        ...cleanServer
+      } = server;
       current.lease = nextLease;
       current.version = current.version ?? 1;
       current.server = {
         ...cleanServer,
+        savedAt: current.server.savedAt ?? current.mtimeMs,
         lastOpenedAt: now,
       };
       index.worlds[slug] = current;
@@ -1116,7 +1177,9 @@ export class WorldManager {
     };
   }
 
-  public async rpc(
+  public readonly rpc = this.#serialized(this.#rpc);
+
+  async #rpc(
     slug: string,
     payload: {
       body: unknown;
@@ -1165,14 +1228,16 @@ export class WorldManager {
     );
 
     const upperMethod = payload.method.toUpperCase();
-    if (upperMethod !== 'GET' && upperMethod !== 'HEAD') {
+    if (!['GET', 'HEAD', 'QUERY'].includes(upperMethod)) {
       await this.#bumpVersionOnServerWrite(slug);
     }
 
     return result;
   }
 
-  public async checkoutWorld(
+  public readonly checkoutWorld = this.#serialized(this.#checkoutWorld);
+
+  async #checkoutWorld(
     slug: string,
     options: { deviceId: string; deviceName: string; force?: boolean },
   ): Promise<
@@ -1227,10 +1292,7 @@ export class WorldManager {
       expiresAt: now + this.#leaseTimeoutMs,
       leaseId: randomUUID(),
       mode: 'local',
-      ...(activeLease?.deviceId === options.deviceId &&
-      activeLease.lastSyncedAt !== undefined
-        ? { lastSyncedAt: activeLease.lastSyncedAt }
-        : {}),
+      lastSyncedAt: entry.server.savedAt ?? entry.mtimeMs,
     };
 
     const index = await this.#loadIndex();
@@ -1255,12 +1317,20 @@ export class WorldManager {
     };
   }
 
-  public async heartbeatWorld(
+  public readonly heartbeatWorld = this.#serialized(this.#heartbeatWorld);
+
+  async #heartbeatWorld(
     slug: string,
     leaseId: string,
     options?: { baseVersion?: number },
   ): Promise<
-    | { expiresAt: number; ok: true; serverTime: number; version: number }
+    | {
+        expiresAt: number;
+        ok: true;
+        savedAt: number;
+        serverTime: number;
+        version: number;
+      }
     | {
         code: 'LEASE_LOST' | 'VERSION_CONFLICT';
         lease?: PublicWorldLease;
@@ -1295,7 +1365,9 @@ export class WorldManager {
     if (!entry.lease || entry.lease.leaseId !== leaseId) {
       return {
         code: 'LEASE_LOST',
-        ...(activeLease ? { lease: this.#toPublicLease(activeLease, now) } : {}),
+        ...(activeLease
+          ? { lease: this.#toPublicLease(activeLease, now) }
+          : {}),
         ok: false,
         ...(entry.lease?.deviceName
           ? { ownerDeviceName: entry.lease.deviceName }
@@ -1305,13 +1377,12 @@ export class WorldManager {
       };
     }
 
-    if (
-      options?.baseVersion !== undefined &&
-      options.baseVersion !== version
-    ) {
+    if (options?.baseVersion !== undefined && options.baseVersion !== version) {
       return {
         code: 'VERSION_CONFLICT',
-        ...(activeLease ? { lease: this.#toPublicLease(activeLease, now) } : {}),
+        ...(activeLease
+          ? { lease: this.#toPublicLease(activeLease, now) }
+          : {}),
         ok: false,
         serverTime: now,
         version,
@@ -1340,13 +1411,16 @@ export class WorldManager {
 
     return {
       expiresAt: current.lease.expiresAt,
+      savedAt: current.server.savedAt ?? current.mtimeMs,
       ok: true,
       serverTime: now,
       version: current.version ?? 1,
     };
   }
 
-  public async checkinWorld(
+  public readonly checkinWorld = this.#serialized(this.#checkinWorld);
+
+  async #checkinWorld(
     slug: string,
     leaseId: string,
   ): Promise<{ ok: boolean; version: number }> {
@@ -1361,6 +1435,8 @@ export class WorldManager {
     const activeLease = this.#getActiveLease(entry, now);
 
     if (!activeLease) {
+      if (entry.lease && entry.lease.leaseId !== leaseId)
+        return { ok: false, version };
       if (entry.lease) {
         delete entry.lease;
         await this.#saveIndex(index);
@@ -1379,14 +1455,17 @@ export class WorldManager {
     return { ok: true, version };
   }
 
-  public async uploadWorldSnapshot(
+  public readonly uploadWorldSnapshot = this.#serialized(
+    this.#uploadWorldSnapshot,
+  );
+
+  async #uploadWorldSnapshot(
     slug: string,
     stagedPath: string,
     options: {
-      baseVersion?: number;
-      deviceId?: string;
-      deviceName?: string;
-      force?: boolean;
+      baseVersion: number;
+      uploadId?: string;
+      restore?: boolean;
       leaseId: string;
     },
   ): Promise<
@@ -1414,55 +1493,44 @@ export class WorldManager {
 
       const now = Date.now();
       const currentVersion = entry.version ?? 1;
-      const activeLease = this.#getActiveLease(entry, now);
-
-      if (!options.force) {
-        if (activeLease && activeLease.leaseId !== options.leaseId) {
-          return {
-            conflict: 'LEASE_LOST',
-            lease: this.#toPublicLease(activeLease, now),
-            version: currentVersion,
-          };
-        }
-
-        if (
-          options.baseVersion !== undefined &&
-          options.baseVersion !== currentVersion
-        ) {
-          return {
-            conflict: 'VERSION_CONFLICT',
-            ...(activeLease
-              ? { lease: this.#toPublicLease(activeLease, now) }
-              : {}),
-            version: currentVersion,
-          };
-        }
-
-        // Allow upload when lease matches (even if it just expired, as long as
-        // no one else checked it out or modified the version).
-        if (!entry.lease || entry.lease.leaseId !== options.leaseId) {
-          return {
-            conflict: 'LEASE_LOST',
-            ...(activeLease
-              ? { lease: this.#toPublicLease(activeLease, now) }
-              : {}),
-            version: currentVersion,
-          };
-        }
+      const conflict = (code: 'LEASE_LOST' | 'VERSION_CONFLICT') => ({
+        conflict: code,
+        lease: this.#toPublicLease(entry.lease, now),
+        version: entry.version ?? 1,
+      });
+      // A takeover obtains a fresh lease first. No upload may bypass this
+      // check, including a delayed overwrite or an expired former owner's save.
+      if (
+        !entry.lease ||
+        entry.lease.leaseId !== options.leaseId ||
+        (!options.restore && entry.lease.mode !== 'local')
+      ) {
+        return conflict('LEASE_LOST');
       }
+      if (options.baseVersion !== currentVersion)
+        return conflict('VERSION_CONFLICT');
 
       const parsed = validateSqliteSnapshot(stagedPath, slug);
-      if (!parsed) {
+      if (!parsed || parsed.id !== entry.server.id) {
         throw makeError(
           'InvalidSnapshotError',
-          'The uploaded snapshot failed SQLite integrity validation.',
+          'The snapshot failed SQLite validation or belongs to a different world.',
         );
       }
 
       // Close any server worker defensively before swapping files.
       await this.closeWorld(slug);
 
+      // An engine event can finish while the worker is shutting down.
+      if ((entry.version ?? 1) !== currentVersion)
+        return conflict('VERSION_CONFLICT');
       await this.#backupWorldBeforeSwap(slug, currentVersion);
+      const index = await this.#loadIndex();
+      const current = index.worlds[slug];
+      if (current?.lease?.leaseId !== options.leaseId)
+        return conflict('LEASE_LOST');
+      if ((current.version ?? 1) !== currentVersion)
+        return conflict('VERSION_CONFLICT');
 
       const targetPath = this.#worldFilePath(slug);
       await rename(stagedPath, targetPath);
@@ -1476,30 +1544,21 @@ export class WorldManager {
       const expiresAt = syncedAt + this.#leaseTimeoutMs;
       const fileStat = await stat(targetPath);
 
-      const index = await this.#loadIndex();
-      const current = index.worlds[slug] ?? entry;
       const updatedServer: WorldServerMetadata = {
         ...parsed,
         lastOpenedAt: syncedAt,
+        savedAt: syncedAt,
+        lastUploadId: options.uploadId,
         slug,
       };
       const updatedLease: StoredWorldLease = {
-        acquiredAt: current.lease?.acquiredAt ?? syncedAt,
-        deviceId:
-          options.deviceId ?? current.lease?.deviceId ?? 'unknown-device',
-        deviceName:
-          (options.deviceName ?? current.lease?.deviceName ?? 'Browser').slice(
-            0,
-            80,
-          ),
+        ...current.lease,
         expiresAt,
         lastSyncedAt: syncedAt,
-        leaseId: options.leaseId || current.lease?.leaseId || randomUUID(),
-        mode: 'local',
       };
 
       const nextEntry: WorldIndexEntry = {
-        lease: updatedLease,
+        lease: options.restore ? undefined : updatedLease,
         mtimeMs: fileStat.mtimeMs,
         server: updatedServer,
         version: nextVersion,
@@ -1540,10 +1599,14 @@ export class WorldManager {
     };
   }
 
-  public async subscribeEvents(
+  public readonly subscribeEvents = this.#serialized(this.#subscribeEvents);
+
+  async #subscribeEvents(
     slug: string,
     listener: (event: unknown) => void,
+    leaseId?: string,
   ): Promise<() => void> {
+    await this.#assertLeaseAllowsServerAccess(slug, { leaseId });
     const active = await this.#getOrOpenActiveWorld(slug);
     active.sseSubscribers.add(listener);
 
@@ -1634,51 +1697,53 @@ export class WorldManager {
 
     const filePath = this.#worldFilePath(targetServer.slug);
 
-    const created = await new Promise<WorldServerMetadata>((resolve, reject) => {
-      const worker = new Worker(this.#workerScriptPath, {
-        workerData: {
-          filePath,
-          mode: 'create',
-          server: targetServer,
-        },
-      });
+    const created = await new Promise<WorldServerMetadata>(
+      (resolve, reject) => {
+        const worker = new Worker(this.#workerScriptPath, {
+          workerData: {
+            filePath,
+            mode: 'create',
+            server: targetServer,
+          },
+        });
 
-      let settled = false;
+        let settled = false;
 
-      worker.on('message', (message: Record<string, unknown>) => {
-        if (message.type === 'progress') {
-          onProgress?.();
-        } else if (message.type === 'result') {
-          settled = true;
-          resolve(message.server as WorldServerMetadata);
-        } else if (message.type === 'error') {
-          settled = true;
-          reject(
-            (message.error as SerializedError) ??
-              makeError('Error', 'Failed to create game world.'),
-          );
-        }
-      });
+        worker.on('message', (message: Record<string, unknown>) => {
+          if (message.type === 'progress') {
+            onProgress?.();
+          } else if (message.type === 'result') {
+            settled = true;
+            resolve(message.server as WorldServerMetadata);
+          } else if (message.type === 'error') {
+            settled = true;
+            reject(
+              (message.error as SerializedError) ??
+                makeError('Error', 'Failed to create game world.'),
+            );
+          }
+        });
 
-      worker.on('error', (err) => {
-        if (!settled) {
-          settled = true;
-          reject(makeError(err.name || 'Error', err.message));
-        }
-      });
+        worker.on('error', (err) => {
+          if (!settled) {
+            settled = true;
+            reject(makeError(err.name || 'Error', err.message));
+          }
+        });
 
-      worker.on('exit', (code) => {
-        if (!settled) {
-          settled = true;
-          reject(
-            makeError(
-              'Error',
-              `World creation worker exited unexpectedly (code ${code}).`,
-            ),
-          );
-        }
-      });
-    });
+        worker.on('exit', (code) => {
+          if (!settled) {
+            settled = true;
+            reject(
+              makeError(
+                'Error',
+                `World creation worker exited unexpectedly (code ${code}).`,
+              ),
+            );
+          }
+        });
+      },
+    );
 
     return this.#upsertIndexEntry(created, Date.now());
   }
@@ -1760,11 +1825,16 @@ export class WorldManager {
     return { alreadyExisted: false, server: saved };
   }
 
-  public async exportWorldSnapshot(slug: string): Promise<{
+  public readonly exportWorldSnapshot = this.#serialized(
+    this.#exportWorldSnapshot,
+  );
+
+  async #exportWorldSnapshot(slug: string): Promise<{
     cleanup: () => Promise<void>;
     filename: string;
     size: number;
     tempPath: string;
+    version: number;
   }> {
     if (!isValidSlug(slug)) {
       throw makeError(
@@ -1777,10 +1847,7 @@ export class WorldManager {
     try {
       await stat(filePath);
     } catch {
-      throw makeError(
-        'MissingGameWorldDatabaseError',
-        'Game world not found.',
-      );
+      throw makeError('MissingGameWorldDatabaseError', 'Game world not found.');
     }
 
     await this.#ensureWorldsDir();
@@ -1820,7 +1887,9 @@ export class WorldManager {
     }
 
     const fileStat = await stat(tempPath);
+    const entry = await this.#ensureIndexEntry(slug);
     return {
+      version: entry?.version ?? 1,
       cleanup: () => rm(tempPath, { force: true }),
       filename: `${slug}.sqlite3`,
       size: fileStat.size,
@@ -1841,7 +1910,9 @@ export class WorldManager {
     }
   }
 
-  public async deleteWorld(slug: string): Promise<boolean> {
+  public readonly deleteWorld = this.#serialized(this.#deleteWorld);
+
+  async #deleteWorld(slug: string): Promise<boolean> {
     if (!isValidSlug(slug)) {
       return false;
     }
@@ -1883,10 +1954,7 @@ export class WorldManager {
     }
 
     const contentLength = Number(request.headers.get('content-length'));
-    if (
-      Number.isFinite(contentLength) &&
-      contentLength > this.#maxFileBytes
-    ) {
+    if (Number.isFinite(contentLength) && contentLength > this.#maxFileBytes) {
       return {
         errorResponse: jsonResponse(
           { error: 'The world file exceeds the maximum allowed size.' },
@@ -2016,7 +2084,10 @@ export class WorldManager {
 
       const server = parseServerPayload(body);
       if (!server) {
-        return jsonResponse({ error: 'Invalid game world configuration.' }, 400);
+        return jsonResponse(
+          { error: 'Invalid game world configuration.' },
+          400,
+        );
       }
 
       const encoder = new TextEncoder();
@@ -2090,7 +2161,7 @@ export class WorldManager {
 
     // Routes with :slug
     const slugMatch =
-      /^\/api\/worlds\/([^/]+)(?:\/(open|rpc|events|lease-events|export|duplicate|checkout|heartbeat|checkin|snapshot))?$/u.exec(
+      /^\/api\/worlds\/([^/]+)(?:\/(open|rpc|events|lease-events|export|duplicate|checkout|heartbeat|checkin|snapshot|backups|restore))?$/u.exec(
         pathname,
       );
     if (!slugMatch) {
@@ -2104,11 +2175,96 @@ export class WorldManager {
       return jsonResponse({ error: 'Invalid game world slug.' }, 400);
     }
 
+    if (action === 'backups' && method === 'GET') {
+      const world = await this.getWorld(slug);
+      if (!world) return jsonResponse({ error: 'Game world not found.' }, 404);
+      const dir = join(this.#backupsDir, slug);
+      const id = url.searchParams.get('id');
+      if (id !== null) {
+        if (!backupPattern.test(id))
+          return jsonResponse({ error: 'Invalid backup.' }, 400);
+        const file = await open(join(dir, id), 'r').catch(() => null);
+        if (!file)
+          return jsonResponse({ error: 'Backup no longer available.' }, 404);
+        return new Response(
+          Readable.toWeb(file.createReadStream()) as ReadableStream,
+          {
+            headers: {
+              'Content-Type': 'application/vnd.sqlite3',
+              'Content-Disposition': `attachment; filename="${slug}-${id}"`,
+              'Cache-Control': 'no-store',
+            },
+          },
+        );
+      }
+      const files = await readdir(dir).catch((error) => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      });
+      const backups = files
+        .flatMap((name) => {
+          const match = backupPattern.exec(name);
+          return match ? [{ id: name, createdAt: Number(match[2]) }] : [];
+        })
+        .sort((a, b) => b.createdAt - a.createdAt);
+      return jsonResponse({ backups, version: world.syncVersion });
+    }
+
+    if (action === 'restore' && method === 'POST') {
+      const body: unknown = await request.json().catch(() => null);
+      if (
+        !isRecord(body) ||
+        typeof body.id !== 'string' ||
+        !backupPattern.test(body.id) ||
+        typeof body.leaseId !== 'string' ||
+        typeof body.baseVersion !== 'number' ||
+        !Number.isSafeInteger(body.baseVersion)
+      ) {
+        return jsonResponse({ error: 'Invalid restore request.' }, 400);
+      }
+      // Copy first so rotating the oldest backup cannot remove our input.
+      const stagedPath = join(
+        this.#worldsDir,
+        `.restore-${randomUUID()}.sqlite3`,
+      );
+      try {
+        await copyFile(join(this.#backupsDir, slug, body.id), stagedPath);
+        const result = await this.uploadWorldSnapshot(slug, stagedPath, {
+          leaseId: body.leaseId,
+          baseVersion: body.baseVersion,
+          restore: true,
+        });
+        if (result.conflict) {
+          return jsonResponse(
+            { error: 'The world changed. Refresh backups and try again.' },
+            409,
+          );
+        }
+        return jsonResponse({
+          version: result.version,
+          syncedAt: result.syncedAt,
+        });
+      } catch (error) {
+        if (isRecord(error) && error.code === 'ENOENT') {
+          return jsonResponse({ error: 'Backup no longer available.' }, 404);
+        }
+        if (isRecord(error) && error.name === 'InvalidSnapshotError') {
+          return jsonResponse({ error: error.message }, 422);
+        }
+        return jsonResponse({ error: 'Unable to restore the backup.' }, 500);
+      } finally {
+        await rm(stagedPath, { force: true });
+      }
+    }
+
     // GET /api/worlds/:slug
     if (!action && method === 'GET') {
       const world = await this.getWorld(slug);
       if (!world) {
-        return jsonResponse({ error: 'Game world not found.', exists: false }, 404);
+        return jsonResponse(
+          { error: 'Game world not found.', exists: false },
+          404,
+        );
       }
       return jsonResponse({ exists: true, world });
     }
@@ -2134,7 +2290,8 @@ export class WorldManager {
         }
       }
 
-      const force = url.searchParams.get('force') === '1' || body?.force === true;
+      const force =
+        url.searchParams.get('force') === '1' || body?.force === true;
       const deviceId =
         typeof body?.deviceId === 'string' && body.deviceId.trim().length > 0
           ? body.deviceId.trim().slice(0, 128)
@@ -2164,7 +2321,9 @@ export class WorldManager {
             ? (error as SerializedError)
             : makeError(
                 'Error',
-                error instanceof Error ? error.message : 'Unable to open world.',
+                error instanceof Error
+                  ? error.message
+                  : 'Unable to open world.',
               );
         const extra =
           isRecord(error) &&
@@ -2265,7 +2424,8 @@ export class WorldManager {
       }
 
       const baseVersion =
-        typeof body.baseVersion === 'number' && Number.isInteger(body.baseVersion)
+        typeof body.baseVersion === 'number' &&
+        Number.isInteger(body.baseVersion)
           ? body.baseVersion
           : undefined;
 
@@ -2293,6 +2453,7 @@ export class WorldManager {
         }
         return jsonResponse({
           expiresAt: result.expiresAt,
+          savedAt: result.savedAt,
           ok: true,
           serverTime: result.serverTime,
           version: result.version,
@@ -2333,10 +2494,6 @@ export class WorldManager {
     // GET /api/worlds/:slug/snapshot — compressed SQLite download for local play
     if (action === 'snapshot' && method === 'GET') {
       try {
-        const entry = await this.#ensureIndexEntry(slug);
-        if (!entry) {
-          return jsonResponse({ error: 'Game world not found.' }, 404);
-        }
         const snapshot = await this.exportWorldSnapshot(slug);
         const fileStream = createReadStream(snapshot.tempPath);
         let cleaned = false;
@@ -2357,7 +2514,7 @@ export class WorldManager {
           Vary: 'Accept-Encoding',
           'X-Content-Type-Options': 'nosniff',
           'X-World-Uncompressed-Size': String(snapshot.size),
-          'X-World-Version': String(entry.version ?? 1),
+          'X-World-Version': String(snapshot.version),
         };
 
         let bodyStream: Readable;
@@ -2406,8 +2563,7 @@ export class WorldManager {
     // PUT /api/worlds/:slug/snapshot — upload updated SQLite snapshot (raw or gzip)
     if (action === 'snapshot' && method === 'PUT') {
       const leaseId = request.headers.get('x-lease-id')?.trim() ?? '';
-      const force = url.searchParams.get('force') === '1';
-      if (!leaseId && !force) {
+      if (!leaseId) {
         return jsonResponse({ error: 'X-Lease-Id header is required.' }, 400);
       }
 
@@ -2417,9 +2573,13 @@ export class WorldManager {
           ? Number(rawBaseVersion)
           : undefined;
 
-      const deviceId = request.headers.get('x-device-id')?.trim() || undefined;
-      const deviceName =
-        request.headers.get('x-device-name')?.trim() || undefined;
+      if (!Number.isSafeInteger(baseVersion) || !baseVersion) {
+        return jsonResponse({ error: 'X-Base-Version is required.' }, 400);
+      }
+      const uploadId = request.headers.get('x-upload-id') ?? undefined;
+      if (uploadId && !/^[a-f0-9-]{36}$/iu.test(uploadId)) {
+        return jsonResponse({ error: 'Invalid upload ID.' }, 400);
+      }
 
       const uploadResult = await this.#streamUploadToTempFile(request, {
         allowGzip: true,
@@ -2429,17 +2589,11 @@ export class WorldManager {
       }
 
       try {
-        const result = await this.uploadWorldSnapshot(
-          slug,
-          uploadResult.path,
-          {
-            baseVersion,
-            deviceId,
-            deviceName,
-            force,
-            leaseId,
-          },
-        );
+        const result = await this.uploadWorldSnapshot(slug, uploadResult.path, {
+          baseVersion,
+          uploadId,
+          leaseId,
+        });
         if (result.conflict) {
           await rm(uploadResult.path, { force: true });
           return jsonResponse(
@@ -2511,7 +2665,7 @@ export class WorldManager {
         });
 
         if (result.binary && result.data instanceof Uint8Array) {
-          return new Response(result.data, {
+          return new Response(new Uint8Array(result.data), {
             headers: {
               'Cache-Control': 'no-store',
               'Content-Type': 'application/octet-stream',
@@ -2552,7 +2706,7 @@ export class WorldManager {
 
     // GET /api/worlds/:slug/lease-events (SSE — lightweight active-device lease notifications)
     if (action === 'lease-events' && method === 'GET') {
-      const entry = await this.#ensureIndexEntry(slug);
+      const entry = await this.#serialized(this.#ensureIndexEntry)(slug);
       if (!entry) {
         return jsonResponse({ error: 'Game world not found.' }, 404);
       }
@@ -2631,12 +2785,9 @@ export class WorldManager {
       const leaseId = url.searchParams.get('leaseId')?.trim() || undefined;
 
       try {
-        await this.#assertLeaseAllowsServerAccess(slug, {
-          force: false,
+        await this.#serialized(this.#assertLeaseAllowsServerAccess)(slug, {
           leaseId,
         });
-        // Ensure world is open before establishing SSE stream so errors return JSON status.
-        await this.#getOrOpenActiveWorld(slug);
       } catch (error) {
         const serialized =
           isRecord(error) && typeof error.name === 'string'
@@ -2673,9 +2824,13 @@ export class WorldManager {
           };
 
           try {
-            unsubscribe = await this.subscribeEvents(slug, (event) => {
-              send(`data: ${JSON.stringify(event)}\n\n`);
-            });
+            unsubscribe = await this.subscribeEvents(
+              slug,
+              (event) => {
+                send(`data: ${JSON.stringify(event)}\n\n`);
+              },
+              leaseId,
+            );
           } catch {
             closeStream();
             return;

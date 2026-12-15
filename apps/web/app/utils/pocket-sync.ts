@@ -19,6 +19,7 @@ export type PocketSyncStatus =
   | 'synced'
   | 'dirty'
   | 'syncing'
+  | 'error'
   | 'offline'
   | 'conflict';
 
@@ -55,6 +56,9 @@ export type PocketSyncState = {
 };
 
 export type LocalWorldSyncMeta = {
+  worldId?: string;
+  lastEditedAt?: number;
+  pendingUploadId?: string;
   baseVersion: number;
   deviceId: string;
   dirty: boolean;
@@ -69,9 +73,11 @@ export type PendingWorldOpenAction = {
   forceCheckout?: boolean;
   preferMode?: EffectivePlayMode;
   resolution?: 'keep-local' | 'use-server';
+  expectedVersion?: number;
 };
 
 export class LocalDirtyConflictError extends Error {
+  public readonly identityMismatch: boolean;
   public readonly localMeta: LocalWorldSyncMeta;
   public readonly serverVersion: number;
   public readonly slug: string;
@@ -80,6 +86,7 @@ export class LocalDirtyConflictError extends Error {
     slug: string,
     localMeta: LocalWorldSyncMeta,
     serverVersion: number,
+    identityMismatch = false,
   ) {
     super(
       'This device has unsynced local progress, while a newer version exists on the Pocket server.',
@@ -87,6 +94,7 @@ export class LocalDirtyConflictError extends Error {
     this.name = 'LocalDirtyConflictError';
     this.slug = slug;
     this.localMeta = localMeta;
+    this.identityMismatch = identityMismatch;
     this.serverVersion = serverVersion;
   }
 }
@@ -247,6 +255,16 @@ export const getLocalWorldSyncMeta = (
       typeof parsed.deviceId === 'string'
     ) {
       return {
+        pendingUploadId:
+          typeof parsed.pendingUploadId === 'string'
+            ? parsed.pendingUploadId
+            : undefined,
+        worldId:
+          typeof parsed.worldId === 'string' ? parsed.worldId : undefined,
+        lastEditedAt:
+          typeof parsed.lastEditedAt === 'number'
+            ? parsed.lastEditedAt
+            : undefined,
         baseVersion: parsed.baseVersion,
         deviceId: parsed.deviceId,
         dirty: Boolean(parsed.dirty),
@@ -266,9 +284,9 @@ export const getLocalWorldSyncMeta = (
   return null;
 };
 
-export const setLocalWorldSyncMeta = (meta: LocalWorldSyncMeta): void => {
+export const setLocalWorldSyncMeta = (meta: LocalWorldSyncMeta): boolean => {
   if (typeof window === 'undefined') {
-    return;
+    return false;
   }
 
   try {
@@ -276,8 +294,9 @@ export const setLocalWorldSyncMeta = (meta: LocalWorldSyncMeta): void => {
       `${SYNC_META_KEY_PREFIX}${meta.slug}`,
       JSON.stringify(meta),
     );
+    return true;
   } catch {
-    // Ignore quota errors.
+    return false;
   }
 };
 
@@ -322,6 +341,7 @@ export const hasOpfsWorldDatabase = async (slug: string): Promise<boolean> => {
 export const stageSnapshotInOpfs = async (
   serverSlug: string,
   databaseBuffer: ArrayBuffer,
+  worldId: string,
 ): Promise<void> => {
   return new Promise<void>((resolve, reject) => {
     const worker = new Worker(StageWorldSnapshotWorker, { type: 'module' });
@@ -360,6 +380,7 @@ export const stageSnapshotInOpfs = async (
     const payload: StageWorldSnapshotPayload = {
       databaseBuffer,
       serverSlug,
+      worldId,
     };
     worker.postMessage(payload, [databaseBuffer]);
   });
@@ -425,7 +446,20 @@ export const resolveEffectivePlayMode = async (
   }
 
   if (!isBrowserLocalPlaySupported()) {
+    if (getLocalWorldSyncMeta(slug)?.dirty) {
+      throw new Error(
+        'Unsynced progress needs access to local storage. Reopen this world over HTTPS.',
+      );
+    }
     return { latencyMs: getCachedServerLatencyMs(), mode: 'server' };
+  }
+
+  // If this device has unsynced local OPFS progress for this world, open in
+  // local mode first so the progress is uploaded or safely reconciled.
+  const localMeta = getLocalWorldSyncMeta(slug);
+  const hasLocalDb = await hasOpfsWorldDatabase(slug);
+  if (localMeta?.dirty) {
+    return { latencyMs: getCachedServerLatencyMs(), mode: 'local' };
   }
 
   if (pendingAction?.preferMode) {
@@ -441,14 +475,6 @@ export const resolveEffectivePlayMode = async (
   }
   if (preference === 'server') {
     return { latencyMs: getCachedServerLatencyMs(), mode: 'server' };
-  }
-
-  // If this device has unsynced local OPFS progress for this world, open in
-  // local mode first so the progress is uploaded or safely reconciled.
-  const localMeta = getLocalWorldSyncMeta(slug);
-  const hasLocalDb = await hasOpfsWorldDatabase(slug);
-  if (localMeta?.dirty && hasLocalDb) {
-    return { latencyMs: getCachedServerLatencyMs(), mode: 'local' };
   }
 
   const rttMs = await measureServerLatencyMs();
@@ -500,7 +526,12 @@ export const formatSyncTimestamp = (
       undefined,
       isSameDay
         ? { hour: 'numeric', minute: '2-digit' }
-        : { day: 'numeric', hour: 'numeric', minute: '2-digit', month: 'short' },
+        : {
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            month: 'short',
+          },
     ).format(date);
   } catch {
     return date.toLocaleTimeString();

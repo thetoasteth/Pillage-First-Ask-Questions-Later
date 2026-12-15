@@ -30,7 +30,7 @@ export const TavernAchievementWatcher = () => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         hiddenAt = Date.now();
-        flushPendingTavernSync({ keepalive: true });
+        void flushPendingTavernSync({ keepalive: true });
         return;
       }
 
@@ -44,11 +44,10 @@ export const TavernAchievementWatcher = () => {
     };
 
     const handlePageHide = () => {
-      flushPendingTavernSync({ keepalive: true });
+      void flushPendingTavernSync({ keepalive: true });
     };
 
     const handleOnline = () => {
-      flushPendingTavernSync();
       void syncTavernStateFromServer();
     };
 
@@ -60,7 +59,7 @@ export const TavernAchievementWatcher = () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('online', handleOnline);
-      flushPendingTavernSync({ keepalive: true });
+      void flushPendingTavernSync({ keepalive: true });
     };
   }, []);
 

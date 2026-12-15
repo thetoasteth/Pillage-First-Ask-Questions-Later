@@ -95,6 +95,9 @@
 - Make scheduled cost card flush with the screen edge like other queue panels
 - Scale Resources and Village play area smoothly up to 1536px on fullscreen desktop displays without vertical scrolling
 - Increase vertical viewport reserve on desktop map canvas so the bottom attribution footer stays fully visible
+- Fix FixedWidthLayout shrink-wrapping across tabs and widen in-game pages uniformly up to max-w-5xl
+- Disable hover tooltips on touch and mobile viewports so tapped buttons never leave stuck tooltips
+- Match FixedWidthLayout width exactly to the top resource bar (max-w-xl xl:max-w-3xl) while keeping uniform tab widths
 - Rename Pockets Version badge to Pockets Edition linking to this repository and add padding around the bottom GitHub link
 - Merge upstream 0.4.89 hotfixes for animal wheat consumption, cookie initialization, and hero attributes
 - Add Roman tribe artwork pack (backdrops, wood biome, and core buildings) with lazy tribe-scoped asset preloading
@@ -104,11 +107,26 @@
 - Clarify additional multi-instance building copies in Construct new building with ordinal copy badges, unlock hints, and Existing max-level requirements
 - Show active Smithy unit improvements in the Training Queue HUD card with live countdowns and direct Smithy links
 - Update Pockets Edition badge tooltip and FAQ wording to remove redundant "self-hosted" prefix
+- Add Gaulish Palisade and Hunnic Makeshift Wall backdrops, share unified resource biomes across all tribes, and keep Roman/Gaul/Hun buildings on the bold default set until stylized replacements are ready
 - Enforce one active device per world with a live lock overlay, reliable logout/wake sync, and server clock offset
 - Persist Village Tavern achievements and Village Merge (2048) boards in /data/tavern.json across devices
 - Refine Village Tavern and Village Merge dark-mode board and dialog palette
 - Fix false device-lockouts after mobile backgrounding or offline periods and allow offline local play recovery
 - Make local asset preloading skip already-cached files, run rebuild deltas silently in the background, and prune stale build chunks
 - Sync local-mode actions after 10s debounce and stop passive timers from triggering unsynced-change warnings on device handoff
+- Make desktop/iPad header full width, remove green tint from unlocked milestone cards, and rename Village Tavern to Tavern
+- Rename Village Merge (2048) mini-game to Pillage 2048
+- Center the Scheduled cost summary inside the expanded Construction Queue card
+- Add bold high-readability cartoon building packs for Romans, Gauls, Huns, and Spartans plus Spartan Cyclopean wall backdrops
+- Content-hash illustrations in the Pocket asset manifest and bust stale illustration caches automatically after rebuilds
+- Center level badges on village buildings while keeping resource field badges bottom-right anchored
+- Refresh 21 Egyptian core, Great, and specialty buildings in the bold high-readability cartoon style
+- Redo 21 default/Teuton buildings in the bold cartoon style and update Wheat Field, Clay Pit, and grass-free Iron Mine sprites
+- Version uncached illustration URLs with the active build ID so Server mode and Workbox always load updated artwork after rebuilds
+- Rebalance resource field sizing and valley/courtyard slot coordinates so biomes and buildings clear the walls cleanly
+- Lower upper-inner valley resource slots 5 and 6 onto the sunlit meadow clear of hillside terraces and village towers
+- Allow clicking or tapping outside the main detail card to return to the Village or Resources view
 - Show last-synced timestamp instead of internal vN sync revision badges in Pocket sync and lock UI
 - Prioritize tribe valley/village backdrops during startup preload and defer high-res modal images to background so maps render immediately on frame 1
+- Unify startup device-lock and unsynced-local conflict screens with the centered lock card design and remove remaining vN labels
+- Protect cross-device saves and add verified handoff, sync status, backup recovery and two-device tests

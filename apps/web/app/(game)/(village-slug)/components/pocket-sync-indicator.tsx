@@ -1,4 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import { backupUrl, listWorldBackups } from 'app/utils/server-worlds-api';
+import { flushPendingTavernSync } from './tavern/tavern-storage';
 import { clsx } from 'clsx';
 import { use, useEffect, useState, useSyncExternalStore } from 'react';
 import {
@@ -13,7 +15,10 @@ import { toast } from 'sonner';
 import { env } from '@pillage-first/utils/env';
 import { SectionContent } from 'app/(game)/(village-slug)/components/building-layout';
 import { ApiContext } from 'app/(game)/providers/api-context';
-import { closeApiWorker } from 'app/(game)/providers/utils/api-worker-manager';
+import {
+  closeApiWorker,
+  finishWorldSession,
+} from 'app/(game)/providers/utils/api-worker-manager';
 import { Text } from 'app/components/text';
 import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
@@ -68,11 +73,57 @@ const triggerSqliteDownload = (bytes: Uint8Array, slug: string): void => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-/**
- * Unobtrusive alert dot rendered on the Preferences icon only when sync is
- * offline or in conflict, plus a one-time toast notification if a conflict
- * happens mid-session.
- */
+const labels = {
+  initializing: 'Opening',
+  synced: 'Saved',
+  server: 'Server',
+  dirty: 'Pending',
+  syncing: 'Saving',
+  offline: 'Offline',
+  conflict: 'Conflict',
+  error: 'Save error',
+};
+
+export const PocketSyncHud = () =>
+  env.SERVER_WORLD_STORAGE ? <SyncHud /> : null;
+
+const SyncHud = () => {
+  const { serverSlug } = use(ApiContext);
+  const { status, lastError } = useSyncExternalStore(
+    (listener) => subscribePocketSyncState(serverSlug, listener),
+    () => getPocketSyncState(serverSlug),
+    () => getPocketSyncState(serverSlug),
+  );
+  const Icon =
+    status === 'offline'
+      ? LuCloudOff
+      : status === 'conflict' || status === 'error'
+        ? LuTriangleAlert
+        : status === 'syncing' || status === 'dirty'
+          ? LuRefreshCw
+          : LuCloud;
+  return (
+    <Link
+      to="preferences"
+      aria-label={`Pocket sync · ${labels[status]}. Open Preferences`}
+      title={lastError ?? labels[status]}
+      className={clsx(
+        'inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-1 text-xs font-medium',
+        status === 'error' || status === 'conflict'
+          ? 'text-destructive border-destructive/40'
+          : status === 'offline' || status === 'dirty'
+            ? 'text-amber-700 dark:text-amber-300 border-amber-500/40'
+            : 'bg-card text-muted-foreground',
+      )}
+    >
+      <Icon
+        className={clsx('size-4', status === 'syncing' && 'animate-spin')}
+      />
+      <span className="hidden lg:inline">{labels[status]}</span>
+    </Link>
+  );
+};
+
 export const PocketSyncStatusDot = () => {
   if (!env.SERVER_WORLD_STORAGE) {
     return null;
@@ -90,10 +141,10 @@ const PocketSyncStatusDotInner = () => {
     () => getPocketSyncState(serverSlug),
   );
 
-  if (syncState.status === 'conflict') {
+  if (syncState.status === 'conflict' || syncState.status === 'error') {
     return (
       <span
-        aria-label="Sync conflict"
+        aria-label={labels[syncState.status]}
         className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-destructive ring-2 ring-card"
       />
     );
@@ -129,7 +180,9 @@ export const PocketSyncSettingsSection = () => {
 
 const PocketSyncSettingsSectionInner = () => {
   const { exportLocalBackup, serverSlug, syncNow } = use(ApiContext);
-  const queryClient = useQueryClient();
+  const [history, setHistory] = useState<Awaited<
+    ReturnType<typeof listWorldBackups>
+  > | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -161,21 +214,10 @@ const PocketSyncSettingsSectionInner = () => {
       const ok = await syncNow();
       if (ok) {
         toast.success('Synced world to Pocket server');
-      }
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleForceUpload = async () => {
-    if (!syncNow || isBusy) {
-      return;
-    }
-    setIsBusy(true);
-    try {
-      const ok = await syncNow({ force: true });
-      if (ok) {
-        toast.success('Uploaded this session to Pocket server');
+      } else {
+        toast.warning(
+          'Save still pending. Check the sync status before switching devices.',
+        );
       }
     } finally {
       setIsBusy(false);
@@ -202,69 +244,93 @@ const PocketSyncSettingsSectionInner = () => {
   };
 
   const handleReloadFromServer = async () => {
-    if (isBusy) {
+    if (
+      isBusy ||
+      !window.confirm(
+        'Replace this device’s local save with the Pocket server copy? Unsynced edits will be lost.',
+      )
+    )
+      return;
+    setIsBusy(true);
+    await closeApiWorker(serverSlug, { skipFinalSync: true });
+    setPendingWorldOpenAction(serverSlug, {
+      expectedVersion: syncState.hasUnsyncedLocalChanges
+        ? (syncState.version ?? undefined)
+        : undefined,
+      preferMode: 'local',
+      resolution: 'use-server',
+    });
+    window.location.reload();
+  };
+
+  const finish = async (
+    action: 'handoff' | 'switch' | 'restore',
+    preference?: PocketPlayModePreference,
+    backupId?: string,
+  ) => {
+    if (isBusy) return;
+    if (preference && preference === syncState.mode) {
+      setPocketPlayModePreference(preference);
       return;
     }
+    if (
+      action === 'restore' &&
+      (!backupId ||
+        !history ||
+        !window.confirm(
+          'Restore this backup? Your current world will be saved as a rolling backup first.',
+        ))
+    )
+      return;
     setIsBusy(true);
     try {
-      setPendingWorldOpenAction(serverSlug, {
-        forceCheckout: true,
-        preferMode: 'local',
-        resolution: 'use-server',
+      if (!(await flushPendingTavernSync())) {
+        throw new Error(
+          'Tavern changes are still pending. Reconnect and try again.',
+        );
+      }
+      await finishWorldSession(
+        serverSlug,
+        backupId && history
+          ? { id: backupId, version: history.version }
+          : undefined,
+      );
+      if (preference) setPocketPlayModePreference(preference);
+      if (action === 'handoff') {
+        window.location.assign('/game-worlds');
+      } else {
+        window.location.reload();
+      }
+    } catch (error) {
+      setIsBusy(false);
+      toast.error('Could not finish saving', {
+        description:
+          error instanceof Error ? error.message : 'Please try again.',
       });
-      await closeApiWorker(serverSlug, { skipFinalSync: true });
-      await queryClient.resetQueries({ queryKey: ['api-worker', serverSlug] });
-      window.location.reload();
+    }
+  };
+
+  const refreshBackups = async () => {
+    setIsBusy(true);
+    try {
+      setHistory(await listWorldBackups(serverSlug));
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Unable to load backups.',
+      );
     } finally {
       setIsBusy(false);
     }
   };
 
-  const handleSwitchMode = async (nextPref: PocketPlayModePreference) => {
-    if (isBusy) {
-      return;
-    }
-    setPocketPlayModePreference(nextPref);
-
-    const targetMode =
-      nextPref === 'local'
-        ? 'local'
-        : nextPref === 'server'
-          ? 'server'
-          : undefined;
-
-    if (targetMode && targetMode === syncState.mode) {
-      return;
-    }
-
-    setIsBusy(true);
-    try {
-      if (targetMode) {
-        setPendingWorldOpenAction(serverSlug, {
-          forceCheckout: true,
-          preferMode: targetMode,
-        });
-      }
-      await closeApiWorker(serverSlug);
-      await queryClient.resetQueries({ queryKey: ['api-worker', serverSlug] });
-      window.location.reload();
-    } catch (error) {
-      setIsBusy(false);
-      toast.error('Failed to switch play mode', {
-        description:
-          error instanceof Error ? error.message : 'Unexpected error.',
-      });
-    }
-  };
-
   const statusBadge = (() => {
     switch (syncState.status) {
+      case 'error':
       case 'conflict':
         return {
-          className:
-            'border-destructive/50 bg-destructive/15 text-destructive',
+          className: 'border-destructive/50 bg-destructive/15 text-destructive',
           icon: <LuTriangleAlert className="size-3.5 shrink-0" />,
-          label: 'Sync conflict',
+          label: labels[syncState.status],
         };
       case 'offline':
         return {
@@ -351,8 +417,7 @@ const PocketSyncSettingsSectionInner = () => {
         {syncState.mode === 'local'
           ? `Playing locally on this device and syncing snapshots to your Pocket ~10s after actions and every 2 minutes (last synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}).`
           : 'Playing directly on your Pocket server.'}{' '}
-        Only one device can play a world at a time — opening it elsewhere locks
-        this device automatically.
+        Use Save &amp; switch device before continuing on another device.
         {syncState.latencyMs !== null && (
           <>
             {' '}
@@ -365,116 +430,139 @@ const PocketSyncSettingsSectionInner = () => {
         )}
       </Text>
 
-      {syncState.status === 'conflict' && (
-        <div className="flex flex-col gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          <div className="font-semibold text-destructive">
-            Another device took over this world
+      {syncState.lastError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs"
+        >
+          {syncState.lastError}{' '}
+          {syncState.status === 'offline' && syncState.mode === 'local'
+            ? 'Local play can continue. Sync retries on reconnect.'
+            : 'Check the save before switching devices.'}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          disabled={isBusy || syncState.status === 'conflict'}
+          onClick={() => void finish('handoff')}
+        >
+          <LuLaptop className="size-4" />
+          Save &amp; switch device
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={isBusy}
+          onClick={() => void refreshBackups()}
+        >
+          {history ? 'Refresh backups' : 'Recover a backup'}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Save &amp; switch device waits for confirmation, releases this session
+        and returns to Game worlds.
+      </p>
+      {history && (
+        <section className="flex flex-col gap-2 rounded-lg border p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Rolling server backups</h3>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setHistory(null)}
+            >
+              Close
+            </Button>
           </div>
-          <p className="text-foreground/90 text-xs">
-            {syncState.conflictLease?.deviceName
-              ? `${syncState.conflictLease.deviceName} is now editing this world`
-              : 'A newer save exists on the Pocket server'}
-            {(() => {
-              const conflictTime = formatSyncTimestamp(
-                syncState.conflictLease?.lastSyncedAt ??
-                  syncState.conflictLease?.acquiredAt,
-                now,
-              );
-              return conflictTime ? ` (${conflictTime}).` : '.';
-            })()}{' '}
-            Your local progress is still safe in this browser.
+          <p className="text-xs text-muted-foreground">
+            Pocket keeps up to five copies made before snapshot replacements.
+            Times show when each backup was created.
           </p>
-          <div className="flex flex-wrap gap-2">
-            {exportLocalBackup && (
+          {!history.backups.length && (
+            <p className="text-sm">No backups yet.</p>
+          )}
+          {history.backups.map((backup) => (
+            <div
+              key={backup.id}
+              className="flex flex-wrap items-center gap-3 border-t pt-2 text-xs"
+            >
+              <time className="mr-auto tabular-nums">
+                {new Date(backup.createdAt).toLocaleString()}
+              </time>
+              <a
+                className="underline"
+                href={backupUrl(serverSlug, backup.id)}
+                download
+              >
+                Download
+              </a>
               <Button
                 size="sm"
                 variant="outline"
                 disabled={isBusy}
-                onClick={handleDownloadBackup}
+                onClick={() => void finish('restore', undefined, backup.id)}
               >
-                <LuDownload className="size-3.5" />
-                Download local backup
+                Restore
               </Button>
-            )}
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={isBusy}
-              onClick={handleForceUpload}
-            >
-              Overwrite server with this session
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={isBusy}
-              onClick={handleReloadFromServer}
-            >
-              Reload latest from server
-            </Button>
-          </div>
-        </div>
+            </div>
+          ))}
+        </section>
       )}
 
-      {syncState.status === 'offline' && syncState.lastError && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
-          Sync paused ({syncState.lastError}). You can keep playing — progress
-          is saved locally and will sync automatically once reconnected.
-        </div>
-      )}
-
-        {syncState.mode === 'local' && syncState.status !== 'conflict' && (
-          <div className="flex flex-wrap gap-2">
-            {syncNow && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={isBusy || syncState.status === 'syncing'}
-                onClick={handleManualSync}
-              >
-                <LuRefreshCw
-                  className={clsx(
-                    'size-3.5',
-                    (isBusy || syncState.status === 'syncing') && 'animate-spin',
-                  )}
-                />
-                Sync now
-              </Button>
-            )}
+      {syncState.mode === 'local' && syncState.status !== 'conflict' && (
+        <div className="flex flex-wrap gap-2">
+          {syncNow && (
             <Button
               size="sm"
               variant="outline"
               disabled={isBusy || syncState.status === 'syncing'}
-              onClick={handleReloadFromServer}
+              onClick={handleManualSync}
             >
-              <LuCloud className="size-3.5" />
-              Reload from server
+              <LuRefreshCw
+                className={clsx(
+                  'size-3.5',
+                  (isBusy || syncState.status === 'syncing') && 'animate-spin',
+                )}
+              />
+              Sync now
             </Button>
-            {exportLocalBackup && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={isBusy}
-                onClick={handleDownloadBackup}
-              >
-                <LuDownload className="size-3.5" />
-                Download backup
-              </Button>
-            )}
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isBusy || syncState.status === 'syncing'}
+            onClick={handleReloadFromServer}
+          >
+            <LuCloud className="size-3.5" />
+            Reload from server
+          </Button>
+          {exportLocalBackup && (
             <Button
               size="sm"
               variant="outline"
               disabled={isBusy}
-              onClick={() => {
-                clearPreloadedAssetsMarker();
-                window.location.reload();
-              }}
+              onClick={handleDownloadBackup}
             >
-              <LuRefreshCw className="size-3.5" />
-              Re-download local assets
+              <LuDownload className="size-3.5" />
+              Download backup
             </Button>
-          </div>
-        )}
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isBusy}
+            onClick={() => {
+              clearPreloadedAssetsMarker();
+              window.location.reload();
+            }}
+          >
+            <LuRefreshCw className="size-3.5" />
+            Re-download local assets
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-1.5 pt-1">
         <div className="text-sm font-semibold text-foreground">
@@ -495,7 +583,7 @@ const PocketSyncSettingsSectionInner = () => {
                 key={id}
                 type="button"
                 disabled={disabled}
-                onClick={() => void handleSwitchMode(id)}
+                onClick={() => void finish('switch', id)}
                 className={clsx(
                   'rounded-md border px-2.5 py-1.5 text-center text-xs font-medium transition-colors',
                   selected

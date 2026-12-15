@@ -26,7 +26,10 @@ Install [Pockets](https://github.com/runpockets/pockets), then add this Pocket u
 
 - **Single non-root container:** Builds the web client and Node game-engine server on `node:24-alpine`, serving on `0.0.0.0:8080` with `GET /health` and Brotli/gzip compression.
 - **Persistent storage (`/data`):** Worlds, SQLite databases, uploads, and auto-generated secrets live under `DATA_DIR` (default `/data`), shared across browsers and devices.
-- **Hybrid local play & single-device lock:** Only one device can actively play a world at a time so stats never diverge across devices. When opened on another device, the previous device locks immediately via SSE behind a full-screen overlay with one-click **Play on this device** takeover (and local backup/overwrite options if unsynced local changes exist). On higher-latency connections (such as remote Tailscale), **Auto** mode preloads assets once and runs the world locally in your browser's OPFS SQLite engine for instant clicks, syncing snapshots back to `/data` every 2 minutes (and on tab hide / logout) with rolling backups and lock recovery. Switchable per browser (**Auto**, **This device**, or **Server**).
+- **Play modes.** Choose **Auto**, **This device**, or **Server** in Preferences. Auto uses local SQLite on supported HTTPS browsers when Pocket latency reaches 50 ms. Local play tries to sync 10 seconds after the last action, every two minutes, on tab hide and on logout. Backgrounding or closing a browser can interrupt a transfer.
+- **Changing devices.** Open the cloud icon in the header, then choose **Save & switch device**. Wait for Game worlds before continuing elsewhere. This checks pending Tavern and world saves and releases the active session. When offline, keep the local copy until you can reconnect.
+- **Conflicts.** A takeover locks the previous connected session. A disconnected device can keep its own edits. Compare the device and server times, then download a local backup before choosing either copy. Replacing a world selects one complete SQLite save. Separate gameplay histories cannot be combined.
+- **Recovery.** In **Preferences → Pocket sync & local play → Recover a backup**, download or restore one of up to five server copies created before snapshot replacements. Restore checks your lease and saves the outgoing world first. Only changes that reached the server are available here. Tavern progress is separate.
 - **Self-contained:** Zero outbound `previewApis` required.
 - **Optional `runtimeVariables`** (secrets auto-generate in `DATA_DIR` when unset):
   - `API_TOKEN` *(secret)* — Admin token (32+ chars) for `/bugs`.
@@ -36,6 +39,10 @@ Install [Pockets](https://github.com/runpockets/pockets), then add this Pocket u
   - `UPLOAD_LINK_TTL_MINUTES` *(plain)* — Upload link expiry in minutes (default `1440`; `0` disables expiry).
 
 ---
+
+## Verifying sync
+
+Run `npm test` from the repository root with a supported Node version. The Pocket tests use temporary directories, SQLite databases and an ephemeral loopback port. The device tests simulate independent browser stores, worker messages and connection failures. They leave installed worlds untouched.
 
 ## Visual Improvements
 
@@ -119,7 +126,7 @@ Focused on planning clarity and everyday ergonomics without changing game balanc
 - **Hero, Adventures & Auctions:** Restored desktop Hero HUD (HP/XP bars and status), Adventures status strip with paginated past adventures log, and responsive non-clipping tables across Auctions, Reports, Statistics, and Overview.
 - **Planning & Safety Aids:** Storage full/empty countdown tooltips, quest reward overflow warnings, live troop travel/carry previews, Marketplace **Split evenly**, building search, **Buildable now** filters, clearer additional-copy badges and max-level unlock hints for extra Granaries/Warehouses/Crannies, click/tap outside detail cards to return to **Village** or **Resources**, confirmation prompts on destructive actions, and global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`t`/`[`/`]`/`?`).
 - **Getting Started Guide:** In-app `/getting-started` guide under Resources navigation.
-- **Optional Tavern & Pillage 2048:** Achievement-unlocked **Tavern** modal (`T` shortcut, top bar, mobile **More** menu, expanded Construction Queue link, and **Quests → Tavern** tab) with a live active-build countdown banner and **Pillage 2048** (unlocked early at Main Building Lv. 3 or 25 population) featuring bold stylized medieval emblems (`Wheat` → `Wood` → `Clay` → `Iron` → `Castle`), toggleable `2`–`2048` badges, discovered-tile strip, and auto-saved boards persisted in `/data/tavern.json` across devices—zero balance or SQLite save-schema changes.
+- **Optional Tavern & Pillage 2048:** Achievement-unlocked **Tavern** modal (`T` shortcut, top bar, mobile **More** menu, expanded Construction Queue link, and **Quests → Tavern** tab) with a live active-build countdown banner and **Pillage 2048** (unlocked early at Main Building Lv. 3 or 25 population) featuring bold stylized medieval emblems (`Wheat` → `Wood` → `Clay` → `Iron` → `Castle`), toggleable `2`–`2048` badges, discovered-tile strip, and auto-saved boards persisted in `/data/tavern.json` with revision checks and server-side merging of achievements, discovered tiles and high scores—zero balance or SQLite save-schema changes.
 
 ---
 

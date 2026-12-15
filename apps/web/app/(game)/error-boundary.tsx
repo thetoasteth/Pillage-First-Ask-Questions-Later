@@ -1,5 +1,8 @@
 import { FaroErrorBoundary } from '@grafana/faro-react';
+import { clsx } from 'clsx';
 import { useState } from 'react';
+import { LuDownload, LuLaptop, LuLock } from 'react-icons/lu';
+import { RxExit } from 'react-icons/rx';
 import {
   Link,
   Links,
@@ -17,6 +20,7 @@ import { GameErrorContent } from 'app/(game)/components/game-error-content';
 import { exportBrowserGameWorldDatabase } from 'app/(public)/(game-worlds)/hooks/use-game-world-actions';
 import { HeadLinks } from 'app/components/head-links';
 import { ThemedDocument } from 'app/components/themed-document';
+import { PocketSaveTimes } from 'app/(game)/components/pocket-save-times';
 import { Button } from 'app/components/ui/button';
 import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
@@ -25,71 +29,56 @@ import {
 } from 'app/utils/pocket-sync';
 import { WorldCheckedOutError } from 'app/utils/server-worlds-api';
 
-const formatSyncAgo = (timestamp?: number): string => {
-  if (!timestamp) {
-    return 'recently';
-  }
-  const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (diffSec < 60) {
-    return `${diffSec}s ago`;
-  }
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) {
-    return `${diffMin} min ago`;
-  }
-  return `${Math.floor(diffMin / 60)}h ago`;
-};
-
 export const ErrorBoundary = () => {
   const error = useRouteError() as Error;
   const [isExportingLocal, setIsExportingLocal] = useState(false);
+  const [exportError, setExportError] = useState<string>();
 
   if (error instanceof WorldCheckedOutError) {
-    const syncedText = error.lease.lastSyncedAt
-      ? `last synced ${formatSyncAgo(error.lease.lastSyncedAt)}`
-      : `opened ${formatSyncAgo(error.lease.acquiredAt)}`;
-
     return (
       <FaroErrorBoundary>
         <ThemedDocument
           lang="en"
           head={
             <>
-              <title>World open on another device | Pillage First!</title>
+              <title>Playing on another device | Pillage First!</title>
               <HeadLinks />
               <Links />
             </>
           }
+          bodyClassName="bg-background text-foreground"
         >
-          <GameErrorContent
-            variant="warning"
-            title="World is active on another device"
-            message={`Currently open on ${error.lease.deviceName} (${syncedText}).`}
-            description={
-              <p className="text-foreground">
-                Only one device can play a world at a time so your stats and
-                progress stay in sync. Taking over here will lock the session on{' '}
-                <strong>{error.lease.deviceName}</strong> and load the latest
-                synced save.
-              </p>
-            }
-            steps={
-              <>
-                <li>
-                  For the cleanest handoff, click <strong>Logout</strong> (or
-                  return to Game worlds) on {error.lease.deviceName} first so
-                  any recent progress finishes syncing.
-                </li>
-                <li>
-                  Otherwise, click <strong>Play on this device</strong> below to
-                  lock {error.lease.deviceName} and continue here from the
-                  latest server save.
-                </li>
-              </>
-            }
-            actions={
-              <>
+          <main className="flex min-h-dvh items-center justify-center p-4">
+            <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl">
+              <div className="flex items-start gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  <LuLock className="size-5" />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-lg font-semibold leading-tight text-foreground">
+                      Playing on another device
+                    </h1>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    This world is currently active on{' '}
+                    <strong className="font-medium text-foreground">
+                      {error.lease.deviceName}
+                    </strong>
+                    . Only one device can play a world at a time so your stats
+                    and progress stay in sync.
+                  </p>
+                </div>
+              </div>
+
+              <PocketSaveTimes
+                slug={error.slug}
+                version={error.version}
+                savedAt={error.lease.lastSyncedAt}
+              />
+              <div className="flex flex-col gap-2 pt-1">
                 <Button
+                  className="w-full"
                   onClick={() => {
                     setPendingWorldOpenAction(error.slug, {
                       forceCheckout: true,
@@ -98,17 +87,26 @@ export const ErrorBoundary = () => {
                     window.location.reload();
                   }}
                 >
-                  Play on this device (locks other device)
+                  <LuLaptop className="size-4" />
+                  Play on this device
                 </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                  Locks the session on {error.lease.deviceName} and loads the
+                  latest save from your Pocket server.
+                </p>
                 <Link
                   to="/game-worlds"
-                  className={buttonVariants({ variant: 'outline' })}
+                  className={clsx(
+                    buttonVariants({ variant: 'outline' }),
+                    'mt-1 w-full',
+                  )}
                 >
-                  Game worlds
+                  <RxExit className="size-4" />
+                  Return to Game worlds
                 </Link>
-              </>
-            }
-          />
+              </div>
+            </div>
+          </main>
           <ScrollRestoration />
           <Scripts />
         </ThemedDocument>
@@ -119,15 +117,20 @@ export const ErrorBoundary = () => {
   if (error instanceof LocalDirtyConflictError) {
     const handleDownloadLocal = async () => {
       setIsExportingLocal(true);
+      setExportError(undefined);
       try {
         const buffer = await exportBrowserGameWorldDatabase(error.slug);
         const blob = new Blob([buffer], { type: 'application/vnd.sqlite3' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `${error.slug}-unsynced-local-v${error.localMeta.baseVersion}.sqlite3`;
+        link.download = `${error.slug}-unsynced-local-backup.sqlite3`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (error) {
+        setExportError(
+          error instanceof Error ? error.message : 'Backup failed.',
+        );
       } finally {
         setIsExportingLocal(false);
       }
@@ -144,76 +147,124 @@ export const ErrorBoundary = () => {
               <Links />
             </>
           }
+          bodyClassName="bg-background text-foreground"
         >
-          <GameErrorContent
-            variant="warning"
-            title="Unsynced local progress found"
-            message={`This browser has unsynced local changes (last synced ${formatSyncAgo(error.localMeta.lastSyncedAt)}), while a newer save exists on your Pocket server.`}
-            description={
-              <p className="text-foreground">
-                Choose which copy you want to keep. You can download this
-                browser's local copy as a <code>.sqlite3</code> backup first so
-                nothing is lost.
-              </p>
-            }
-            steps={
-              <>
-                <li>
-                  <strong>Use latest from Pocket server:</strong> downloads the
-                  latest server save and replaces this browser's local cache.
-                </li>
-                <li>
-                  <strong>Keep local progress:</strong> uploads this browser's
-                  changes to the Pocket server (the previous server snapshot is
-                  kept in rolling backups).
-                </li>
-              </>
-            }
-            actions={
-              <>
+          <main className="flex min-h-dvh items-center justify-center p-4">
+            <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl">
+              <div className="flex items-start gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  <LuLock className="size-5" />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-lg font-semibold leading-tight text-foreground">
+                      Choose which save to use
+                    </h1>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {error.identityMismatch
+                      ? 'The local copy could not be matched to this world. Export it before replacing it.'
+                      : 'The server copy may have changed or another device may be playing.'}
+                  </p>
+                </div>
+              </div>
+
+              <PocketSaveTimes
+                slug={error.slug}
+                version={error.serverVersion}
+              />
+              {exportError && (
+                <p
+                  role="alert"
+                  className="text-sm text-destructive"
+                >
+                  {exportError}
+                </p>
+              )}
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+                This device may have unsynced changes. Download a backup before
+                replacing this copy.
+              </div>
+
+              <div className="flex flex-col gap-2 pt-1">
                 <Button
+                  className="w-full"
+                  disabled={isExportingLocal}
                   onClick={() => {
+                    if (
+                      !window.confirm(
+                        'Replace this device’s local save with the Pocket server copy? Unsynced edits will be lost.',
+                      )
+                    )
+                      return;
                     setPendingWorldOpenAction(error.slug, {
                       forceCheckout: true,
+                      expectedVersion: error.serverVersion,
                       preferMode: 'local',
                       resolution: 'use-server',
                     });
                     window.location.reload();
                   }}
                 >
-                  Use latest from Pocket (v{error.serverVersion})
+                  <LuLaptop className="size-4" />
+                  Play here with latest from server
                 </Button>
-                <Button
-                  variant="outline"
-                  disabled={isExportingLocal}
-                  onClick={() => void handleDownloadLocal()}
-                >
-                  {isExportingLocal
-                    ? 'Exporting...'
-                    : 'Download local backup (.sqlite3)'}
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    setPendingWorldOpenAction(error.slug, {
-                      forceCheckout: true,
-                      preferMode: 'local',
-                      resolution: 'keep-local',
-                    });
-                    window.location.reload();
-                  }}
-                >
-                  Keep local & overwrite server
-                </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                  Loads the latest save from your Pocket server and replaces
+                  this browser's local copy.
+                </p>
+
+                <div className="mt-1 flex flex-col gap-2 border-t border-border pt-3">
+                  <Button
+                    className="w-full"
+                    variant="outline"
+                    disabled={isExportingLocal}
+                    onClick={() => void handleDownloadLocal()}
+                  >
+                    <LuDownload className="size-4" />
+                    {isExportingLocal
+                      ? 'Exporting backup…'
+                      : 'Download local backup'}
+                  </Button>
+                  {!error.identityMismatch && (
+                    <Button
+                      className="w-full"
+                      disabled={isExportingLocal}
+                      variant="destructive"
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            'Overwrite the Pocket server save and take over this world?',
+                          )
+                        )
+                          return;
+                        setPendingWorldOpenAction(error.slug, {
+                          forceCheckout: true,
+                          expectedVersion: error.serverVersion,
+                          preferMode: 'local',
+                          resolution: 'keep-local',
+                        });
+                        window.location.reload();
+                      }}
+                    >
+                      Overwrite server with this device
+                    </Button>
+                  )}
+                </div>
+
                 <Link
                   to="/game-worlds"
-                  className={buttonVariants({ variant: 'outline' })}
+                  className={clsx(
+                    buttonVariants({ variant: 'outline' }),
+                    'mt-1 w-full',
+                  )}
                 >
-                  Game worlds
+                  <RxExit className="size-4" />
+                  Return to Game worlds
                 </Link>
-              </>
-            }
-          />
+              </div>
+            </div>
+          </main>
           <ScrollRestoration />
           <Scripts />
         </ThemedDocument>
@@ -254,7 +305,9 @@ export const ErrorBoundary = () => {
         lang="en"
         head={
           <>
-            <title>{name ? `${name} | Pillage First!` : 'Error | Pillage First!'}</title>
+            <title>
+              {name ? `${name} | Pillage First!` : 'Error | Pillage First!'}
+            </title>
             <HeadLinks />
             <Links />
           </>

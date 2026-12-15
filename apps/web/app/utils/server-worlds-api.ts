@@ -26,7 +26,10 @@ export type LeaseChangeEvent = {
 };
 
 export class PocketNetworkError extends Error {
-  public constructor(message = 'Unable to reach Pocket server.', cause?: unknown) {
+  public constructor(
+    message = 'Unable to reach Pocket server.',
+    cause?: unknown,
+  ) {
     super(message, cause !== undefined ? { cause } : undefined);
     this.name = 'PocketNetworkError';
   }
@@ -36,9 +39,7 @@ export const isPocketNetworkError = (error: unknown): boolean => {
   if (error instanceof PocketNetworkError) {
     return true;
   }
-  if (error instanceof TypeError) {
-    return true;
-  }
+
   if (error instanceof DOMException && error.name === 'AbortError') {
     return true;
   }
@@ -62,7 +63,9 @@ const fetchWithTimeout = async (
       if (externalSignal.aborted) {
         controller.abort();
       } else {
-        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+        externalSignal.addEventListener('abort', onExternalAbort, {
+          once: true,
+        });
       }
     }
     timer = setTimeout(() => {
@@ -74,7 +77,11 @@ const fetchWithTimeout = async (
 
   try {
     const response = await fetch(input, { ...rest, signal });
-    if (response.status === 502 || response.status === 503 || response.status === 504) {
+    if (
+      response.status === 502 ||
+      response.status === 503 ||
+      response.status === 504
+    ) {
       throw new PocketNetworkError(
         `Pocket server is temporarily unreachable (${response.status}).`,
       );
@@ -85,7 +92,10 @@ const fetchWithTimeout = async (
       throw error;
     }
     if (timedOut) {
-      throw new PocketNetworkError('Timed out contacting Pocket server.', error);
+      throw new PocketNetworkError(
+        'Timed out contacting Pocket server.',
+        error,
+      );
     }
     if (error instanceof TypeError) {
       throw new PocketNetworkError('Unable to reach Pocket server.', error);
@@ -110,8 +120,7 @@ export class WorldCheckedOutError extends Error {
     message?: string,
   ) {
     super(
-      message ??
-        `This game world is currently open on ${lease.deviceName}.`,
+      message ?? `This game world is currently open on ${lease.deviceName}.`,
     );
     this.name = 'WorldCheckedOutError';
     this.slug = slug;
@@ -249,9 +258,10 @@ export const openServerWorld = async (
 }> => {
   const query = options?.force ? '?force=1' : '';
   const hasDeviceBody = Boolean(options?.deviceId);
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `/api/worlds/${encodeURIComponent(slug)}/open${query}`,
     {
+      timeoutMs: 45_000,
       ...(hasDeviceBody
         ? {
             body: JSON.stringify({
@@ -337,7 +347,7 @@ export const checkoutServerWorld = async (
         'Content-Type': 'application/json',
       },
       method: 'POST',
-      timeoutMs: options.timeoutMs,
+      timeoutMs: options.timeoutMs ?? 45_000,
     },
   );
 
@@ -374,7 +384,12 @@ export const heartbeatServerWorld = async (
   slug: string,
   leaseId: string,
   options?: { baseVersion?: number; timeoutMs?: number },
-): Promise<{ expiresAt: number; serverTime?: number; version: number }> => {
+): Promise<{
+  expiresAt: number;
+  savedAt?: number;
+  serverTime?: number;
+  version: number;
+}> => {
   const response = await fetchWithTimeout(
     `/api/worlds/${encodeURIComponent(slug)}/heartbeat`,
     {
@@ -415,11 +430,22 @@ export const heartbeatServerWorld = async (
     await throwResponseError(response);
   }
 
-  return (await response.json()) as {
+  const result = (await response.json()) as {
     expiresAt: number;
+    savedAt?: number;
     serverTime?: number;
     version: number;
+    ok?: boolean;
   };
+  if (
+    !result.ok ||
+    !Number.isSafeInteger(result.version) ||
+    (options?.baseVersion !== undefined &&
+      result.version !== options.baseVersion)
+  ) {
+    throw new Error('The server did not confirm the current save.');
+  }
+  return result;
 };
 
 export const checkinServerWorld = async (
@@ -427,9 +453,10 @@ export const checkinServerWorld = async (
   leaseId: string,
   options?: { keepalive?: boolean },
 ): Promise<void> => {
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `/api/worlds/${encodeURIComponent(slug)}/checkin`,
     {
+      timeoutMs: 12_000,
       body: JSON.stringify({ leaseId }),
       cache: 'no-store',
       headers: {
@@ -443,6 +470,48 @@ export const checkinServerWorld = async (
   if (!response.ok) {
     await throwResponseError(response);
   }
+  const result = (await response.json()) as { ok?: boolean };
+  if (!result.ok) throw new Error('Another device took over before handoff.');
+};
+
+export type WorldBackup = { id: string; createdAt: number };
+
+export const backupUrl = (slug: string, id?: string) =>
+  `/api/worlds/${encodeURIComponent(slug)}/backups${id ? `?id=${encodeURIComponent(id)}` : ''}`;
+
+export const listWorldBackups = async (
+  slug: string,
+): Promise<{
+  backups: WorldBackup[];
+  version: number;
+}> => {
+  const response = await fetchWithTimeout(backupUrl(slug), {
+    cache: 'no-store',
+    timeoutMs: 12_000,
+  });
+  if (!response.ok) await throwResponseError(response);
+  return response.json();
+};
+
+export const restoreWorldBackup = async (
+  slug: string,
+  leaseId: string,
+  id: string,
+  baseVersion: number,
+): Promise<void> => {
+  const response = await fetchWithTimeout(
+    `/api/worlds/${encodeURIComponent(slug)}/restore`,
+    {
+      body: JSON.stringify({ leaseId, id, baseVersion }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      timeoutMs: 45_000,
+    },
+  );
+  if (!response.ok) await throwResponseError(response);
+  const result = (await response.json()) as { version?: number };
+  if (result.version !== baseVersion + 1)
+    throw new Error('Restore was not confirmed.');
 };
 
 export const downloadServerWorldSnapshot = async (
@@ -492,7 +561,10 @@ export const downloadServerWorldSnapshot = async (
         loadedBytes += value.byteLength;
         options.onProgress({
           loadedBytes,
-          percent: Math.min(100, Math.round((loadedBytes / expectedBytes) * 100)),
+          percent: Math.min(
+            100,
+            Math.round((loadedBytes / expectedBytes) * 100),
+          ),
           totalBytes: expectedBytes,
         });
       }
@@ -530,7 +602,10 @@ const gzipCompressBytes = async (
 
   try {
     const stream = new Blob([
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+      bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      ) as ArrayBuffer,
     ])
       .stream()
       .pipeThrough(new CompressionStream('gzip'));
@@ -545,12 +620,10 @@ export const uploadServerWorldSnapshot = async (
   slug: string,
   databaseBytes: Uint8Array,
   options: {
-    baseVersion?: number;
-    deviceId?: string;
-    deviceName?: string;
-    force?: boolean;
+    baseVersion: number;
     leaseId: string;
-    signal?: AbortSignal;
+    uploadId: string;
+    timeoutMs: number;
   },
 ): Promise<{
   expiresAt: number;
@@ -563,24 +636,15 @@ export const uploadServerWorldSnapshot = async (
   const headers: Record<string, string> = {
     'Content-Type': 'application/vnd.sqlite3',
     'X-Lease-Id': options.leaseId,
+    'X-Upload-Id': options.uploadId,
   };
 
   if (compressed) {
     headers['Content-Encoding'] = 'gzip';
   }
-  if (options.baseVersion !== undefined) {
-    headers['X-Base-Version'] = String(options.baseVersion);
-  }
-  if (options.deviceId) {
-    headers['X-Device-Id'] = options.deviceId;
-  }
-  if (options.deviceName) {
-    headers['X-Device-Name'] = options.deviceName;
-  }
-
-  const query = options.force ? '?force=1' : '';
-  const response = await fetch(
-    `/api/worlds/${encodeURIComponent(slug)}/snapshot${query}`,
+  headers['X-Base-Version'] = String(options.baseVersion);
+  const response = await fetchWithTimeout(
+    `/api/worlds/${encodeURIComponent(slug)}/snapshot`,
     {
       body: bodyBytes.buffer.slice(
         bodyBytes.byteOffset,
@@ -589,7 +653,7 @@ export const uploadServerWorldSnapshot = async (
       cache: 'no-store',
       headers,
       method: 'PUT',
-      signal: options.signal,
+      timeoutMs: options.timeoutMs,
     },
   );
 
@@ -613,12 +677,20 @@ export const uploadServerWorldSnapshot = async (
     await throwResponseError(response);
   }
 
-  return (await response.json()) as {
+  const receipt = (await response.json()) as {
     expiresAt: number;
     server: GameWorldListingEntry;
     syncedAt: number;
     version: number;
   };
+  if (
+    receipt.version !== options.baseVersion + 1 ||
+    !Number.isFinite(receipt.syncedAt) ||
+    receipt.server?.lastUploadId !== options.uploadId
+  ) {
+    throw new Error('The server did not confirm the uploaded snapshot.');
+  }
+  return receipt;
 };
 
 let cachedLatencySample: { measuredAt: number; rttMs: number } | null = null;
@@ -631,9 +703,9 @@ export const getCachedServerLatencyMs = (): number | null => {
   return cachedLatencySample.rttMs;
 };
 
-export const measureServerLatencyMs = async (
-  options?: { force?: boolean },
-): Promise<number | null> => {
+export const measureServerLatencyMs = async (options?: {
+  force?: boolean;
+}): Promise<number | null> => {
   const now = Date.now();
   if (
     !options?.force &&
@@ -679,17 +751,20 @@ export const rpcServerWorld = async (
     headers['X-Lease-Id'] = request.leaseId;
   }
 
-  const response = await fetch(`/api/worlds/${encodeURIComponent(slug)}/rpc`, {
-    body: JSON.stringify({
-      body: request.body ?? null,
-      context: request.context,
-      method: request.method,
-      url: request.url,
-    }),
-    cache: 'no-store',
-    headers,
-    method: 'POST',
-  });
+  const response = await fetchWithTimeout(
+    `/api/worlds/${encodeURIComponent(slug)}/rpc`,
+    {
+      body: JSON.stringify({
+        body: request.body ?? null,
+        context: request.context,
+        method: request.method,
+        url: request.url,
+      }),
+      cache: 'no-store',
+      headers,
+      method: 'POST',
+    },
+  );
 
   if (response.status === 423) {
     const payload = await parseJsonSafe<{
@@ -817,7 +892,9 @@ export const createServerWorld = async (
   }
 
   if (!createdServer) {
-    throw new Error('World creation finished without returning world metadata.');
+    throw new Error(
+      'World creation finished without returning world metadata.',
+    );
   }
 
   return createdServer;

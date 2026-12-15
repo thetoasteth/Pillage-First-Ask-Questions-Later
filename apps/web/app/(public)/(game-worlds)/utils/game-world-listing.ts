@@ -10,6 +10,8 @@ export type GameWorldListingEntry = Server & {
   lastOpenedAt?: number;
   lease?: PublicWorldLease;
   syncVersion?: number;
+  savedAt?: number;
+  lastUploadId?: string;
 };
 
 export const getBrowserGameWorldListing = (): GameWorldListingEntry[] => {

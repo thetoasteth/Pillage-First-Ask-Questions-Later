@@ -43,11 +43,13 @@ import {
   createServerWorldEventsSource,
   createServerWorldLeaseEventsSource,
   downloadServerWorldSnapshot,
+  fetchServerWorld,
   heartbeatServerWorld,
   isPocketNetworkError,
   type LeaseChangeEvent,
   openServerWorld,
   type PublicWorldLease,
+  restoreWorldBackup,
   rpcServerWorld,
   uploadServerWorldSnapshot,
   WorldCheckedOutError,
@@ -56,7 +58,15 @@ import {
 
 type WorkerNotificationListener = (event: MessageEvent) => void;
 
+type RestoreRequest = { id: string; version: number };
+
+const isWrite = (method: string) => !['GET', 'HEAD', 'QUERY'].includes(method);
+
+const failureStatus = (error: unknown) =>
+  isPocketNetworkError(error) ? ('offline' as const) : ('error' as const);
+
 export type ApiWorkerHandle = {
+  finishSession?: (restore?: RestoreRequest) => Promise<void>;
   apiWorker: Worker | null;
   closeApiWorker: (options?: { skipFinalSync?: boolean }) => Promise<void>;
   createFetcher: (context: RequestContext) => Fetcher;
@@ -66,7 +76,10 @@ export type ApiWorkerHandle = {
     listener: WorkerNotificationListener,
   ) => () => void;
   subscribeToResync: (listener: () => void) => () => void;
-  syncNow?: (options?: { force?: boolean; timeoutMs?: number }) => Promise<boolean>;
+  syncNow?: (options?: {
+    force?: boolean;
+    timeoutMs?: number;
+  }) => Promise<boolean>;
   wakeWorld: () => Promise<void>;
 };
 
@@ -211,7 +224,9 @@ const attachLeaseEventWatcher = (options: {
       return;
     }
     try {
-      const parsed = JSON.parse(String(event.data)) as Partial<LeaseChangeEvent>;
+      const parsed = JSON.parse(
+        String(event.data),
+      ) as Partial<LeaseChangeEvent>;
       if (parsed.type !== 'lease-changed') {
         return;
       }
@@ -247,8 +262,7 @@ const attachLeaseEventWatcher = (options: {
       const lease = parsed.lease ?? undefined;
       const ownerDeviceName =
         lease?.deviceName ?? parsed.ownerDeviceName ?? undefined;
-      const version =
-        typeof parsed.version === 'number' ? parsed.version : 1;
+      const version = typeof parsed.version === 'number' ? parsed.version : 1;
       const message = lease?.deviceName
         ? `${lease.deviceName} is now playing this world.`
         : ownerDeviceName
@@ -304,6 +318,9 @@ const createServerApiHandle = async (
   let hasConflict = false;
   let isClosed = false;
   let isClosing = false;
+  let checkedIn = false;
+  let finishing = false;
+  const writes = new Set<Promise<unknown>>();
   let lastHeartbeatAt = Date.now();
 
   updatePocketSyncState(serverSlug, {
@@ -311,7 +328,7 @@ const createServerApiHandle = async (
     conflictServerVersion: undefined,
     hasUnsyncedLocalChanges: false,
     lastError: null,
-    lastSyncedAt: Date.now(),
+    lastSyncedAt: opened.server.savedAt ?? null,
     latencyMs: options.latencyMs,
     mode: 'server',
     status: 'server',
@@ -354,13 +371,14 @@ const createServerApiHandle = async (
   };
 
   const verifyServerLease = async (): Promise<boolean> => {
-    if (isClosed || isClosing || hasConflict || !leaseId) {
+    if (isClosed || isClosing || finishing || hasConflict || !leaseId) {
       return false;
     }
     lastHeartbeatAt = Date.now();
     try {
       const started = Date.now();
       const hb = await heartbeatServerWorld(serverSlug, leaseId);
+      if (hasConflict || isClosed || isClosing || finishing) return false;
       const ended = Date.now();
       version = hb.version;
       if (typeof hb.serverTime === 'number') {
@@ -372,7 +390,7 @@ const createServerApiHandle = async (
         conflictServerVersion: undefined,
         hasUnsyncedLocalChanges: false,
         lastError: null,
-        lastSyncedAt: Date.now(),
+        lastSyncedAt: hb.savedAt ?? null,
         mode: 'server',
         status: 'server',
         version,
@@ -388,13 +406,22 @@ const createServerApiHandle = async (
         });
         return false;
       }
+      if (!hasConflict && !isClosed && !finishing) {
+        updatePocketSyncState(serverSlug, {
+          status: failureStatus(error),
+          lastError:
+            error instanceof Error
+              ? error.message
+              : 'Lease verification failed.',
+        });
+      }
       return false;
     }
   };
 
   closeLeaseWatcher = attachLeaseEventWatcher({
     getLeaseId: () => leaseId,
-    isStopping: () => isClosed || isClosing,
+    isStopping: () => isClosed || isClosing || checkedIn,
     onLeaseLost: enterConflict,
     onReconnect: () => {
       void verifyServerLease();
@@ -527,7 +554,7 @@ const createServerApiHandle = async (
       closeLeaseWatcher = null;
     }
     setServerClockOffsetMs(0);
-    if (!hasConflict && leaseId) {
+    if (!checkedIn && !hasConflict && leaseId) {
       await checkinServerWorld(serverSlug, leaseId).catch(() => {});
     }
     apiWorkerHandles.delete(serverSlug);
@@ -536,17 +563,24 @@ const createServerApiHandle = async (
   const createFetcher = (context: RequestContext): Fetcher => {
     return async (url, init) => {
       const method = (init?.method ?? 'GET').toUpperCase();
-      if (hasConflict && method !== 'GET' && method !== 'HEAD') {
+      if (isClosed || finishing) throw new Error('World session is closing.');
+      if (hasConflict && isWrite(method)) {
         throw new WorldSyncConflictError(serverSlug, 'LEASE_LOST', version);
       }
       try {
-        return await rpcServerWorld(serverSlug, {
+        const request = rpcServerWorld(serverSlug, {
           body: init?.body,
           context,
           leaseId: leaseId ?? undefined,
           method,
           url,
         });
+        if (isWrite(method)) writes.add(request);
+        try {
+          return await request;
+        } finally {
+          writes.delete(request);
+        }
       } catch (error) {
         if (error instanceof WorldSyncConflictError) {
           enterConflict({
@@ -556,13 +590,44 @@ const createServerApiHandle = async (
             serverVersion: error.version,
           });
         }
+        if (!hasConflict && !isClosed) {
+          updatePocketSyncState(serverSlug, {
+            lastError:
+              error instanceof Error ? error.message : 'Server request failed.',
+            status: failureStatus(error),
+          });
+        }
         throw error;
       }
     };
   };
 
+  const finishSession = async (restore?: RestoreRequest) => {
+    if (finishing || isClosed || hasConflict || !leaseId)
+      throw new Error('Session is no longer active.');
+    finishing = true;
+    try {
+      await Promise.all(writes);
+      if (restore) {
+        await restoreWorldBackup(
+          serverSlug,
+          leaseId,
+          restore.id,
+          restore.version,
+        );
+      } else {
+        await checkinServerWorld(serverSlug, leaseId);
+      }
+      checkedIn = true;
+      await closeApiWorker();
+    } finally {
+      finishing = false;
+    }
+  };
+
   return {
     apiWorker: null,
+    finishSession,
     closeApiWorker,
     createFetcher,
     playMode: 'server',
@@ -613,6 +678,7 @@ const createWorkerWithReadySignal = (
 const createBorrowedWorldHandle = async (
   serverSlug: Server['slug'],
   options: {
+    expectedVersion?: number;
     forceCheckout?: boolean;
     latencyMs: number | null;
     resolution?: 'keep-local' | 'use-server';
@@ -666,7 +732,11 @@ const createBorrowedWorldHandle = async (
     },
   });
 
-  const releaseTabLock = await acquireTabWorldLock(serverSlug, options.sessionId);
+  const releaseTabLock = await acquireTabWorldLock(
+    serverSlug,
+    options.sessionId,
+  );
+  let initializingWorker: ApiWorkerHandle | undefined;
 
   setServerClockOffsetMs(0);
 
@@ -677,6 +747,9 @@ const createBorrowedWorldHandle = async (
   let isDirty = false;
   let hasConflict = false;
   let forceImmediateUpload = false;
+  let worldId: string | undefined;
+  let lastEditedAt: number | undefined;
+  let pendingUploadId: string | undefined;
 
   const downloadAndStageServerSnapshot = async (): Promise<void> => {
     updatePocketSyncState(serverSlug, {
@@ -699,7 +772,11 @@ const createBorrowedWorldHandle = async (
         });
       },
     });
-    baseVersion = snapshot.version;
+    if (!worldId || snapshot.version !== baseVersion) {
+      throw new Error(
+        'The server save changed during download. Reopen this world.',
+      );
+    }
     lastSyncedHash = await sha256Hex(new Uint8Array(snapshot.buffer));
     lastSyncedAt = Date.now();
     isDirty = false;
@@ -710,18 +787,32 @@ const createBorrowedWorldHandle = async (
         stage: 'staging-world',
       },
     });
-    await stageSnapshotInOpfs(serverSlug, snapshot.buffer);
+    await stageSnapshotInOpfs(serverSlug, snapshot.buffer, worldId);
+    lastEditedAt = undefined;
+    pendingUploadId = undefined;
   };
 
   try {
-    const existingMeta = getLocalWorldSyncMeta(serverSlug);
     const hasLocalDb = await hasOpfsWorldDatabase(serverSlug);
+    const existingMeta = getLocalWorldSyncMeta(serverSlug);
+    if (existingMeta?.dirty && !hasLocalDb) {
+      throw new Error(
+        'Unsynced game data is unavailable. Check browser storage before reopening.',
+      );
+    }
+    worldId = existingMeta?.worldId;
+    lastEditedAt = existingMeta?.lastEditedAt;
+    pendingUploadId = existingMeta?.pendingUploadId;
     let startedOffline = false;
 
     let checkout: {
       lease: PublicWorldLease;
       leaseId: string;
-      server: { playerConfiguration?: { tribe?: string } };
+      server: {
+        id: string;
+        lastUploadId?: string;
+        playerConfiguration?: { tribe?: string };
+      };
       version: number;
     } | null = null;
 
@@ -735,6 +826,17 @@ const createBorrowedWorldHandle = async (
           : {}),
       });
     } catch (error) {
+      if (
+        error instanceof WorldCheckedOutError &&
+        existingMeta?.dirty &&
+        hasLocalDb
+      ) {
+        throw new LocalDirtyConflictError(
+          serverSlug,
+          existingMeta,
+          error.version,
+        );
+      }
       if (
         isPocketNetworkError(error) &&
         hasLocalDb &&
@@ -757,6 +859,45 @@ const createBorrowedWorldHandle = async (
     if (checkout) {
       leaseId = checkout.leaseId;
       baseVersion = checkout.version;
+      worldId = checkout.server.id;
+      // A server commit can outlive a disconnected phone's HTTP response.
+      if (
+        existingMeta &&
+        existingMeta.worldId === worldId &&
+        pendingUploadId &&
+        checkout.server.lastUploadId === pendingUploadId
+      ) {
+        existingMeta.baseVersion = checkout.version;
+        existingMeta.lastSyncedHash = '';
+        pendingUploadId = undefined;
+      }
+      const unknownIdentity =
+        !existingMeta ||
+        Boolean(existingMeta.worldId && existingMeta.worldId !== worldId);
+      const replacing = options.resolution === 'use-server';
+      const confirmed = options.expectedVersion === checkout.version;
+      const needsChoice = unknownIdentity || existingMeta?.dirty;
+      if (
+        hasLocalDb &&
+        needsChoice &&
+        ((unknownIdentity && !replacing) || (options.resolution && !confirmed))
+      ) {
+        throw new LocalDirtyConflictError(
+          serverSlug,
+          existingMeta ?? {
+            baseVersion: 0,
+            deviceId,
+            dirty: true,
+            lastSyncedAt: 0,
+            lastSyncedHash: '',
+            leaseId: null,
+            slug: serverSlug,
+            updatedAt: 0,
+          },
+          baseVersion,
+          unknownIdentity,
+        );
+      }
 
       const worldTribe = checkout.server?.playerConfiguration?.tribe as
         | Tribe
@@ -779,7 +920,7 @@ const createBorrowedWorldHandle = async (
       ) {
         if (options.resolution === 'keep-local') {
           // Keep local OPFS database and force-upload it immediately after opening.
-          lastSyncedHash = existingMeta.lastSyncedHash;
+          lastSyncedHash = '';
           lastSyncedAt = existingMeta.lastSyncedAt || Date.now();
           isDirty = true;
           forceImmediateUpload = true;
@@ -811,17 +952,6 @@ const createBorrowedWorldHandle = async (
       }
     }
 
-    setLocalWorldSyncMeta({
-      baseVersion,
-      deviceId,
-      dirty: isDirty,
-      lastSyncedAt,
-      lastSyncedHash,
-      leaseId,
-      slug: serverSlug,
-      updatedAt: Date.now(),
-    });
-
     updatePocketSyncState(serverSlug, {
       startupProgress: {
         label: 'Opening local game engine…',
@@ -831,10 +961,30 @@ const createBorrowedWorldHandle = async (
     });
 
     const localHandle = await createWorkerWithReadySignal(serverSlug);
+    initializingWorker = localHandle;
     const systemFetcher = localHandle.createFetcher({ playerId: PLAYER_ID });
 
     let isClosed = false;
     let isClosing = false;
+    const identity = (await systemFetcher('/server', { method: 'GET' }))
+      .data as Server;
+    if (identity.slug !== serverSlug || (worldId && identity.id !== worldId)) {
+      if (!existingMeta)
+        throw new Error('The downloaded world identity is invalid.');
+      throw new LocalDirtyConflictError(
+        serverSlug,
+        existingMeta,
+        baseVersion,
+        true,
+      );
+    }
+    worldId = identity.id;
+
+    let finishing = false;
+    let checkedIn = false;
+    const writes = new Set<Promise<unknown>>();
+    let manualRevision = 0;
+    let passiveRevision = 0;
     let hasPassiveChanges = false;
     let closePromise: Promise<void> | null = null;
     let inFlightSync: Promise<boolean> | null = null;
@@ -850,10 +1000,13 @@ const createBorrowedWorldHandle = async (
     };
 
     const persistMeta = () => {
-      setLocalWorldSyncMeta({
+      return setLocalWorldSyncMeta({
+        worldId,
+        pendingUploadId,
+        lastEditedAt,
         baseVersion,
         deviceId,
-        dirty: isDirty,
+        dirty: isDirty || writes.size > 0,
         lastSyncedAt,
         lastSyncedHash,
         leaseId,
@@ -862,15 +1015,21 @@ const createBorrowedWorldHandle = async (
       });
     };
 
+    if (!persistMeta()) {
+      throw new Error('Cannot save sync details. Check browser storage space.');
+    }
+
+    let leaseGeneration = 0;
+    let conflictVersion: number | undefined;
     const enterConflict = (info: {
       deviceName?: string;
       lease?: PublicWorldLease;
       message: string;
       serverVersion: number;
     }) => {
-      if (isClosed || isClosing) {
-        return;
-      }
+      if (isClosed || hasConflict) return;
+      conflictVersion = info.serverVersion;
+      leaseGeneration += 1;
       hasConflict = true;
       clearQuickSyncTimer();
       if (closeLeaseWatcher) {
@@ -890,9 +1049,7 @@ const createBorrowedWorldHandle = async (
     };
 
     const scheduleQuickActionSync = () => {
-      if (isClosed || isClosing || hasConflict) {
-        return;
-      }
+      if (isClosed || isClosing || finishing || hasConflict) return;
       clearQuickSyncTimer();
       quickSyncTimer = window.setTimeout(() => {
         quickSyncTimer = null;
@@ -910,25 +1067,27 @@ const createBorrowedWorldHandle = async (
         // Passive background timer completions (buildings/troops finishing)
         // still upload on the regular sync cycle, but do NOT flag unsynced
         // manual progress that would warn on another device taking over.
+        passiveRevision += 1;
         hasPassiveChanges = true;
         return;
       }
 
-      if (!isDirty) {
-        isDirty = true;
-        persistMeta();
-      }
+      manualRevision += 1;
+      lastEditedAt = Date.now();
+      isDirty = true;
+      const persisted = persistMeta();
       scheduleQuickActionSync();
-      if (!hasConflict && !inFlightSync) {
-        updatePocketSyncState(serverSlug, {
-          hasUnsyncedLocalChanges: true,
-          lastError: null,
-          lastSyncedAt,
-          mode: 'local',
-          status: 'dirty',
-          version: baseVersion,
-        });
-      }
+      updatePocketSyncState(serverSlug, {
+        hasUnsyncedLocalChanges: true,
+        ...(!hasConflict && !inFlightSync ? { status: 'dirty' as const } : {}),
+        ...(!hasConflict && !persisted
+          ? {
+              status: 'error' as const,
+              lastError:
+                'Cannot save sync details. Download a backup before leaving.',
+            }
+          : {}),
+      });
     };
 
     const serializeLocalDatabase = async (): Promise<Uint8Array> => {
@@ -950,386 +1109,219 @@ const createBorrowedWorldHandle = async (
       }
       closeLeaseWatcher = attachLeaseEventWatcher({
         getLeaseId: () => leaseId,
-        isStopping: () => isClosed || isClosing,
+        isStopping: () => isClosed || isClosing || checkedIn,
         onLeaseLost: enterConflict,
         onReconnect: () => {
           if (!hasConflict) {
-            void runSync({ heartbeatOnlyIfClean: true });
+            void runSync();
           }
         },
         serverSlug,
       });
     };
 
-    const ensureLeaseForSync = async (force = false): Promise<boolean> => {
-      if (leaseId) {
-        return true;
-      }
-      try {
-        const rechecked = await checkoutServerWorld(serverSlug, {
-          deviceId,
-          deviceName,
-          force,
-          timeoutMs: 12_000,
-        });
-        if (!force && rechecked.version !== baseVersion) {
-          await checkinServerWorld(serverSlug, rechecked.leaseId).catch(
-            () => {},
-          );
-          enterConflict({
-            message:
-              'A newer save of this world exists on your Pocket server.',
-            serverVersion: rechecked.version,
-          });
-          return false;
-        }
-        leaseId = rechecked.leaseId;
-        baseVersion = rechecked.version;
-        persistMeta();
-        startLeaseWatcher();
-        return true;
-      } catch (error) {
-        if (error instanceof WorldCheckedOutError) {
-          enterConflict({
-            deviceName: error.lease.deviceName,
-            lease: error.lease,
-            message: error.message,
-            serverVersion: error.version,
-          });
-          return false;
-        }
-        updatePocketSyncState(serverSlug, {
-          hasUnsyncedLocalChanges: isDirty,
-          lastError:
-            error instanceof Error
-              ? error.message
-              : 'Unable to reach Pocket server.',
-          mode: 'local',
-          status: 'offline',
-          version: baseVersion,
-        });
-        return false;
-      }
-    };
-
-    const handleSyncConflictError = async (
-      error: WorldSyncConflictError,
-    ): Promise<boolean> => {
-      // If nobody else holds the lease AND no other device took over AND the
-      // server is still on our exact baseVersion, transparently re-acquire
-      // the lease instead of falsely locking the user out.
-      if (
-        error.code === 'LEASE_LOST' &&
-        !error.lease &&
-        !error.ownerDeviceName &&
-        error.version === baseVersion
-      ) {
-        leaseId = null;
-        return ensureLeaseForSync(false);
-      }
-
-      enterConflict({
-        deviceName: error.ownerDeviceName,
-        lease: error.lease,
-        message: error.message,
-        serverVersion: error.version,
-      });
-      return false;
-    };
-
-    const runSync = async (syncOptions?: {
+    type SyncOptions = {
       checkHash?: boolean;
       force?: boolean;
-      heartbeatOnlyIfClean?: boolean;
       timeoutMs?: number;
-    }): Promise<boolean> => {
-      if (isClosed) {
-        return false;
-      }
-      if (hasConflict && !syncOptions?.force) {
-        return false;
-      }
+      final?: boolean;
+    };
 
-      if (inFlightSync) {
-        return inFlightSync;
-      }
+    const syncOnce = async (options: SyncOptions): Promise<boolean> => {
+      const generation = leaseGeneration;
+      const stale = () => isClosed || generation !== leaseGeneration;
+      lastSyncAttemptAt = Date.now();
+      clearQuickSyncTimer();
+      let recovered = false;
 
-      const task = (async (): Promise<boolean> => {
-        clearQuickSyncTimer();
-        lastSyncAttemptAt = Date.now();
-
-        if (!(await ensureLeaseForSync(syncOptions?.force === true))) {
-          return false;
-        }
-
-        const shouldSerialize =
-          isDirty ||
-          hasPassiveChanges ||
-          syncOptions?.force === true ||
-          syncOptions?.checkHash === true;
-
-        if (!shouldSerialize) {
-          if (!syncOptions?.heartbeatOnlyIfClean) {
-            return true;
-          }
-          try {
-            const hb = await heartbeatServerWorld(serverSlug, leaseId!, {
-              baseVersion,
+      // A force action takes a fresh lease, then uses a normal versioned PUT.
+      // Keep the conflict visible until that PUT has been acknowledged.
+      for (;;) {
+        try {
+          if (!leaseId || options.force) {
+            const checkout = await checkoutServerWorld(serverSlug, {
+              deviceId,
+              deviceName,
+              force: options.force,
+              timeoutMs: 12_000,
             });
-            baseVersion = hb.version;
-            startLeaseWatcher();
-            updatePocketSyncState(serverSlug, {
-              conflictDeviceName: undefined,
-              conflictLease: undefined,
-              conflictServerVersion: undefined,
-              hasUnsyncedLocalChanges: isDirty,
-              lastError: null,
-              lastSyncedAt,
-              mode: 'local',
-              status: isDirty ? 'dirty' : 'synced',
-              version: baseVersion,
-            });
-            return true;
-          } catch (error) {
-            if (error instanceof WorldSyncConflictError) {
-              const recovered = await handleSyncConflictError(error);
-              if (recovered) {
-                updatePocketSyncState(serverSlug, {
-                  conflictDeviceName: undefined,
-                  conflictLease: undefined,
-                  conflictServerVersion: undefined,
-                  hasUnsyncedLocalChanges: isDirty,
-                  lastError: null,
-                  lastSyncedAt,
-                  mode: 'local',
-                  status: isDirty ? 'dirty' : 'synced',
-                  version: baseVersion,
+            const expected = options.force ? conflictVersion : baseVersion;
+            if (
+              stale() ||
+              checkout.server.id !== worldId ||
+              checkout.version !== expected
+            ) {
+              await checkinServerWorld(serverSlug, checkout.leaseId).catch(
+                () => {},
+              );
+              if (!stale()) {
+                conflictVersion = checkout.version;
+                hasConflict = false;
+                enterConflict({
+                  serverVersion: checkout.version,
+                  message:
+                    'The server save changed. Review it before continuing.',
                 });
-                return true;
               }
               return false;
             }
+            leaseId = checkout.leaseId;
+          }
+
+          if (stale()) return false;
+          const session = leaseId;
+          if (pendingUploadId && !options.force) {
+            const server = await fetchServerWorld(serverSlug, {
+              timeoutMs: 12_000,
+            });
+            if (stale()) return false;
+            if (
+              server?.id === worldId &&
+              server?.lastUploadId === pendingUploadId &&
+              server.syncVersion === baseVersion + 1
+            ) {
+              baseVersion = server.syncVersion;
+              // Re-serialize even if the player has reverted an action since the lost reply.
+              lastSyncedHash = '';
+            }
+            pendingUploadId = undefined;
+          }
+          const manual = manualRevision;
+          const passive = passiveRevision;
+          const serialize =
+            isDirty || hasPassiveChanges || options.checkHash || options.force;
+          if (serialize && !hasConflict) {
+            updatePocketSyncState(serverSlug, {
+              status: 'syncing',
+              lastError: null,
+            });
+          }
+
+          const bytes = serialize ? await serializeLocalDatabase() : null;
+          const hash = bytes ? await sha256Hex(bytes) : lastSyncedHash;
+          if (stale()) return false;
+          if (bytes && (options.force || hash !== lastSyncedHash)) {
+            pendingUploadId = crypto.randomUUID();
+            if (!persistMeta()) {
+              throw new Error(
+                'Cannot save upload details. Download a local backup and check browser storage.',
+              );
+            }
+            const uploaded = await uploadServerWorldSnapshot(
+              serverSlug,
+              bytes,
+              {
+                uploadId: pendingUploadId,
+                baseVersion: options.force ? conflictVersion! : baseVersion,
+                leaseId: session,
+                timeoutMs: options.timeoutMs ?? 45_000,
+              },
+            );
+            if (stale()) return false;
+            pendingUploadId = undefined;
+            baseVersion = uploaded.version;
+            lastSyncedHash = hash;
+            lastSyncedAt = uploaded.syncedAt;
+          } else {
+            await heartbeatServerWorld(serverSlug, session, { baseVersion });
+            if (stale()) return false;
+            if (bytes) lastSyncedAt = Date.now();
+          }
+
+          // Acknowledge only actions included in this particular snapshot.
+          if (manual === manualRevision && writes.size === 0) isDirty = false;
+          if (passive === passiveRevision) hasPassiveChanges = false;
+          hasConflict = false;
+          startLeaseWatcher();
+          if (!persistMeta())
+            throw new Error(
+              'Cannot store sync details. Check browser storage.',
+            );
+          updatePocketSyncState(serverSlug, {
+            conflictDeviceName: undefined,
+            conflictLease: undefined,
+            conflictServerVersion: undefined,
+            hasUnsyncedLocalChanges: isDirty,
+            lastError: null,
+            lastSyncedAt,
+            mode: 'local',
+            status: isDirty ? 'dirty' : 'synced',
+            version: baseVersion,
+          });
+          return true;
+        } catch (error) {
+          if (stale()) return false;
+          if (
+            error instanceof WorldSyncConflictError &&
+            !options.force &&
+            !recovered &&
+            error.code === 'LEASE_LOST' &&
+            !error.lease &&
+            !error.ownerDeviceName &&
+            error.version === baseVersion
+          ) {
+            leaseId = null;
+            recovered = true;
+            continue;
+          }
+          if (
+            error instanceof WorldSyncConflictError ||
+            error instanceof WorldCheckedOutError
+          ) {
+            hasConflict = false;
+            enterConflict({
+              deviceName:
+                error instanceof WorldSyncConflictError
+                  ? error.ownerDeviceName
+                  : error.lease.deviceName,
+              lease: error.lease,
+              message: error.message,
+              serverVersion: error.version,
+            });
+          } else {
             updatePocketSyncState(serverSlug, {
               hasUnsyncedLocalChanges: isDirty,
               lastError:
                 error instanceof Error
                   ? error.message
-                  : 'Unable to reach Pocket server.',
-              mode: 'local',
-              status: 'offline',
-              version: baseVersion,
+                  : 'Unable to save the world.',
+              status: hasConflict ? 'conflict' : failureStatus(error),
             });
-            return false;
           }
-        }
-
-        updatePocketSyncState(serverSlug, {
-          hasUnsyncedLocalChanges: isDirty,
-          lastError: null,
-          mode: 'local',
-          status: 'syncing',
-          version: baseVersion,
-        });
-
-        let controller: AbortController | undefined;
-        let abortTimer: ReturnType<typeof setTimeout> | undefined;
-        if (syncOptions?.timeoutMs) {
-          controller = new AbortController();
-          abortTimer = setTimeout(
-            () => controller?.abort(),
-            syncOptions.timeoutMs,
-          );
-        }
-
-        try {
-          const bytes = await serializeLocalDatabase();
-          const hash = await sha256Hex(bytes);
-
-          if (!syncOptions?.force && hash === lastSyncedHash) {
-            // No actual database changes — renew lease instead of uploading.
-            const hb = await heartbeatServerWorld(serverSlug, leaseId!, {
-              baseVersion,
-            });
-            baseVersion = hb.version;
-            isDirty = false;
-            hasPassiveChanges = false;
-            lastSyncedAt = Date.now();
-            persistMeta();
-            startLeaseWatcher();
-            updatePocketSyncState(serverSlug, {
-              conflictDeviceName: undefined,
-              conflictLease: undefined,
-              conflictServerVersion: undefined,
-              hasUnsyncedLocalChanges: false,
-              lastError: null,
-              lastSyncedAt,
-              mode: 'local',
-              status: 'synced',
-              version: baseVersion,
-            });
-            return true;
-          }
-
-          // Clear dirty flags before awaiting upload; if new mutations happen
-          // while the upload is in flight, markDirty() sets them back to true.
-          const manualDirtyBeforeUpload = isDirty;
-          const passiveDirtyBeforeUpload =
-            hasPassiveChanges || (!isDirty && hash !== lastSyncedHash);
-          isDirty = false;
-          hasPassiveChanges = false;
-
-          try {
-            const uploaded = await uploadServerWorldSnapshot(
-              serverSlug,
-              bytes,
-              {
-                baseVersion: syncOptions?.force ? undefined : baseVersion,
-                deviceId,
-                deviceName,
-                force: syncOptions?.force === true,
-                leaseId: leaseId!,
-                signal: controller?.signal,
-              },
-            );
-
-            baseVersion = uploaded.version;
-            lastSyncedHash = hash;
-            lastSyncedAt = uploaded.syncedAt;
-            hasConflict = false;
-            persistMeta();
-            startLeaseWatcher();
-
-            updatePocketSyncState(serverSlug, {
-              conflictDeviceName: undefined,
-              conflictLease: undefined,
-              conflictServerVersion: undefined,
-              hasUnsyncedLocalChanges: isDirty,
-              lastError: null,
-              lastSyncedAt,
-              mode: 'local',
-              status: isDirty ? 'dirty' : 'synced',
-              version: baseVersion,
-            });
-            return true;
-          } catch (error) {
-            if (manualDirtyBeforeUpload) {
-              isDirty = true;
-              persistMeta();
-            }
-            if (passiveDirtyBeforeUpload) {
-              hasPassiveChanges = true;
-            }
-            throw error;
-          }
-        } catch (error) {
-          if (error instanceof WorldSyncConflictError) {
-            const recovered = await handleSyncConflictError(error);
-            if (recovered && leaseId) {
-              // Retry upload once after cleanly re-acquiring an unclaimed lease
-              // at the same baseVersion.
-              try {
-                const bytes = await serializeLocalDatabase();
-                const hash = await sha256Hex(bytes);
-                if (hash === lastSyncedHash) {
-                  isDirty = false;
-                  hasPassiveChanges = false;
-                  lastSyncedAt = Date.now();
-                  persistMeta();
-                  updatePocketSyncState(serverSlug, {
-                    conflictDeviceName: undefined,
-                    conflictLease: undefined,
-                    conflictServerVersion: undefined,
-                    hasUnsyncedLocalChanges: false,
-                    lastError: null,
-                    lastSyncedAt,
-                    mode: 'local',
-                    status: 'synced',
-                    version: baseVersion,
-                  });
-                  return true;
-                }
-                const uploaded = await uploadServerWorldSnapshot(
-                  serverSlug,
-                  bytes,
-                  {
-                    baseVersion,
-                    deviceId,
-                    deviceName,
-                    force: false,
-                    leaseId,
-                    signal: controller?.signal,
-                  },
-                );
-                baseVersion = uploaded.version;
-                lastSyncedHash = hash;
-                lastSyncedAt = uploaded.syncedAt;
-                isDirty = false;
-                hasPassiveChanges = false;
-                hasConflict = false;
-                persistMeta();
-                updatePocketSyncState(serverSlug, {
-                  conflictDeviceName: undefined,
-                  conflictLease: undefined,
-                  conflictServerVersion: undefined,
-                  hasUnsyncedLocalChanges: false,
-                  lastError: null,
-                  lastSyncedAt,
-                  mode: 'local',
-                  status: 'synced',
-                  version: baseVersion,
-                });
-                return true;
-              } catch (retryError) {
-                if (retryError instanceof WorldSyncConflictError) {
-                  enterConflict({
-                    deviceName: retryError.ownerDeviceName,
-                    lease: retryError.lease,
-                    message: retryError.message,
-                    serverVersion: retryError.version,
-                  });
-                  return false;
-                }
-                updatePocketSyncState(serverSlug, {
-                  hasUnsyncedLocalChanges: isDirty,
-                  lastError:
-                    retryError instanceof Error
-                      ? retryError.message
-                      : 'Unable to sync with Pocket server.',
-                  mode: 'local',
-                  status: 'offline',
-                  version: baseVersion,
-                });
-                return false;
-              }
-            }
-            return false;
-          }
-
-          updatePocketSyncState(serverSlug, {
-            hasUnsyncedLocalChanges: isDirty,
-            lastError:
-              error instanceof Error
-                ? error.message
-                : 'Unable to sync with Pocket server.',
-            mode: 'local',
-            status: 'offline',
-            version: baseVersion,
-          });
           return false;
-        } finally {
-          if (abortTimer) {
-            clearTimeout(abortTimer);
-          }
         }
-      })();
+      }
+    };
 
-      inFlightSync = task.finally(() => {
-        if (inFlightSync === task) {
-          inFlightSync = null;
-        }
-      });
-
-      return inFlightSync;
+    const runSync = async (options: SyncOptions = {}): Promise<boolean> => {
+      // A final/manual request must still examine the current database after
+      // any earlier heartbeat or upload finishes.
+      if (options.checkHash && writes.size) await Promise.allSettled(writes);
+      while (inFlightSync) {
+        const ok = await inFlightSync;
+        if (
+          !options.checkHash &&
+          !options.force &&
+          !isDirty &&
+          !hasPassiveChanges
+        )
+          return ok;
+      }
+      if (options.force && !hasConflict) return false;
+      if (
+        isClosed ||
+        ((finishing || isClosing) && !options.final) ||
+        (hasConflict && !options.force)
+      )
+        return false;
+      const task = syncOnce(options);
+      inFlightSync = task;
+      try {
+        const ok = await task;
+        return ok && !isDirty && !hasConflict;
+      } finally {
+        if (inFlightSync === task) inFlightSync = null;
+      }
     };
 
     if (!startedOffline) {
@@ -1337,12 +1329,12 @@ const createBorrowedWorldHandle = async (
     }
 
     const syncTimer = window.setInterval(() => {
-      void runSync({ heartbeatOnlyIfClean: true });
+      void runSync();
     }, POCKET_LOCAL_SYNC_INTERVAL_MS);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        if (isDirty && !hasConflict && Date.now() - lastSyncAttemptAt >= 5_000) {
+        if (isDirty && !hasConflict) {
           void runSync({ timeoutMs: 30_000 });
         }
         return;
@@ -1353,19 +1345,19 @@ const createBorrowedWorldHandle = async (
         !hasConflict &&
         Date.now() - lastSyncAttemptAt >= 3_000
       ) {
-        void runSync({ heartbeatOnlyIfClean: true });
+        void runSync();
       }
     };
 
     const handleFocus = () => {
       if (!hasConflict && Date.now() - lastSyncAttemptAt >= 15_000) {
-        void runSync({ heartbeatOnlyIfClean: true });
+        void runSync();
       }
     };
 
     const handleOnline = () => {
       if (!hasConflict) {
-        void runSync({ heartbeatOnlyIfClean: true });
+        void runSync();
       }
     };
 
@@ -1400,7 +1392,7 @@ const createBorrowedWorldHandle = async (
     });
 
     if (forceImmediateUpload && !startedOffline) {
-      void runSync({ force: options.resolution === 'keep-local' });
+      void runSync({ checkHash: true });
     }
 
     const closeApiWorker = (closeOptions?: { skipFinalSync?: boolean }) => {
@@ -1412,7 +1404,10 @@ const createBorrowedWorldHandle = async (
         isClosing = true;
         clearQuickSyncTimer();
         window.clearInterval(syncTimer);
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        document.removeEventListener(
+          'visibilitychange',
+          handleVisibilityChange,
+        );
         window.removeEventListener('focus', handleFocus);
         window.removeEventListener('online', handleOnline);
         unsubscribeDirtyWatcher();
@@ -1422,9 +1417,10 @@ const createBorrowedWorldHandle = async (
         }
 
         if (!closeOptions?.skipFinalSync && !hasConflict) {
+          await Promise.allSettled(writes);
           const synced = await runSync({
             checkHash: true,
-            heartbeatOnlyIfClean: false,
+            final: true,
             timeoutMs: 45_000,
           });
           if (!synced && isDirty) {
@@ -1437,22 +1433,12 @@ const createBorrowedWorldHandle = async (
 
         isClosed = true;
         await localHandle.closeApiWorker();
-        releaseTabLock();
-
-        if (!isDirty && !hasConflict && leaseId) {
+        if (!checkedIn && !isDirty && !hasConflict && leaseId) {
           await checkinServerWorld(serverSlug, leaseId).catch(() => {});
-          setLocalWorldSyncMeta({
-            baseVersion,
-            deviceId,
-            dirty: false,
-            lastSyncedAt,
-            lastSyncedHash,
-            leaseId: null,
-            slug: serverSlug,
-            updatedAt: Date.now(),
-          });
+          leaseId = null;
+          persistMeta();
         }
-
+        releaseTabLock();
         apiWorkerHandles.delete(serverSlug);
       })();
 
@@ -1463,23 +1449,84 @@ const createBorrowedWorldHandle = async (
       const inner = localHandle.createFetcher(context);
       return async (url, init) => {
         const method = (init?.method ?? 'GET').toUpperCase();
-        if (hasConflict && method !== 'GET' && method !== 'HEAD') {
+        if (isClosed || isClosing || finishing)
+          throw new Error('World session is closing.');
+        if (!isWrite(method)) return inner(url, init);
+        if (hasConflict) {
           throw new WorldSyncConflictError(
             serverSlug,
             'LEASE_LOST',
             baseVersion,
           );
         }
-        const result = await inner(url, init);
-        if (method !== 'GET' && method !== 'HEAD') {
-          markDirty('manual');
+        // Persist intent before handing a mutation to the worker. If the tab
+        // is killed before its reply, reopening must still protect this copy.
+        if (!isDirty) {
+          isDirty = true;
+          if (!persistMeta()) {
+            isDirty = false;
+            const message =
+              'Cannot record changes. Check browser storage and try again.';
+            updatePocketSyncState(serverSlug, {
+              status: 'error',
+              lastError: message,
+            });
+            throw new Error(message);
+          }
         }
-        return result;
+        const write = inner(url, init).then(
+          (result) => {
+            markDirty('manual');
+            return result;
+          },
+          (error) => {
+            // A timeout may arrive after SQLite committed. Recheck the hash.
+            scheduleQuickActionSync();
+            throw error;
+          },
+        );
+        writes.add(write);
+        try {
+          return await write;
+        } finally {
+          writes.delete(write);
+        }
       };
+    };
+
+    const finishSession = async (restore?: RestoreRequest) => {
+      if (finishing || isClosed || isClosing || hasConflict)
+        throw new Error('Session is no longer active.');
+      finishing = true;
+      try {
+        await Promise.all(writes);
+        if (!(await runSync({ final: true, checkHash: true })) || !leaseId) {
+          throw new Error(
+            'Save not confirmed. This device still holds your local progress.',
+          );
+        }
+        if (restore) {
+          await restoreWorldBackup(
+            serverSlug,
+            leaseId,
+            restore.id,
+            baseVersion,
+          );
+        } else {
+          await checkinServerWorld(serverSlug, leaseId);
+        }
+        checkedIn = true;
+        leaseId = null;
+        persistMeta();
+        await closeApiWorker({ skipFinalSync: true });
+      } finally {
+        finishing = false;
+      }
     };
 
     return {
       apiWorker: localHandle.apiWorker,
+      finishSession,
       closeApiWorker,
       createFetcher,
       exportLocalBackup: serializeLocalDatabase,
@@ -1491,17 +1538,17 @@ const createBorrowedWorldHandle = async (
         runSync({
           checkHash: true,
           force: syncOptions?.force,
-          heartbeatOnlyIfClean: true,
           timeoutMs: syncOptions?.timeoutMs,
         }),
       wakeWorld: async () => {
         await localHandle.wakeWorld();
         if (!hasConflict) {
-          void runSync({ heartbeatOnlyIfClean: true });
+          void runSync();
         }
       },
     };
   } catch (error) {
+    await initializingWorker?.closeApiWorker().catch(() => {});
     if (leaseId) {
       await checkinServerWorld(serverSlug, leaseId).catch(() => {});
     }
@@ -1540,6 +1587,7 @@ export const getApiWorkerHandle = async (
 
     if (mode === 'local') {
       return createBorrowedWorldHandle(serverSlug, {
+        expectedVersion: pendingAction?.expectedVersion,
         forceCheckout: pendingAction?.forceCheckout,
         latencyMs,
         resolution: pendingAction?.resolution,
@@ -1561,6 +1609,15 @@ export const getApiWorkerHandle = async (
   apiWorkerHandles.set(serverSlug, handle);
 
   return handle;
+};
+
+export const finishWorldSession = async (
+  slug: string,
+  restore?: RestoreRequest,
+) => {
+  const handle = await apiWorkerHandles.get(slug);
+  if (!handle?.finishSession) throw new Error('World session unavailable.');
+  await handle.finishSession(restore);
 };
 
 export const closeApiWorker = async (

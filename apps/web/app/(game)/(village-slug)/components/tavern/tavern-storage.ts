@@ -137,7 +137,11 @@ export const parseTavernState = (raw: string | null): TavernState => {
     const discoveredSet = new Set<number>();
     if (Array.isArray(rawMerge.discoveredTiles)) {
       for (const value of rawMerge.discoveredTiles) {
-        if (typeof value === 'number' && Number.isInteger(value) && value >= 2) {
+        if (
+          typeof value === 'number' &&
+          Number.isInteger(value) &&
+          value >= 2
+        ) {
           discoveredSet.add(value);
         }
       }
@@ -150,7 +154,9 @@ export const parseTavernState = (raw: string | null): TavernState => {
       }
     }
 
-    const highestFromBoard = savedGame ? getHighestTileValue(savedGame.board) : 0;
+    const highestFromBoard = savedGame
+      ? getHighestTileValue(savedGame.board)
+      : 0;
     const rawHighestTile =
       typeof rawMerge.highestTile === 'number' &&
       Number.isFinite(rawMerge.highestTile)
@@ -220,7 +226,14 @@ const pickNewerSavedGame = (
   remote: TavernState['villageMerge'],
 ): { boardUpdatedAt?: number; savedGame: VillageMergeSavedGame | null } => {
   if (!local.savedGame && !remote.savedGame) {
-    return { savedGame: null };
+    const timestamp = Math.max(
+      local.boardUpdatedAt ?? 0,
+      remote.boardUpdatedAt ?? 0,
+    );
+    return {
+      savedGame: null,
+      ...(timestamp ? { boardUpdatedAt: timestamp } : {}),
+    };
   }
   if (local.savedGame && !remote.savedGame) {
     return {
@@ -261,7 +274,7 @@ const pickNewerSavedGame = (
   const chooseRemote =
     remoteGame.moveCount > localGame.moveCount ||
     (remoteGame.moveCount === localGame.moveCount &&
-      remoteGame.score > localGame.score);
+      remoteGame.score >= localGame.score);
 
   const chosenTs = localTs > 0 ? localTs : undefined;
   return {
@@ -339,7 +352,7 @@ export const mergeTavernStates = (
       ),
       discoveredTiles: Array.from(discoveredSet).toSorted((a, b) => a - b),
       showNumbers:
-        remoteUpdatedAt > localUpdatedAt
+        remoteUpdatedAt >= localUpdatedAt
           ? remote.villageMerge.showNumbers
           : local.villageMerge.showNumbers,
       savedGame,
@@ -356,8 +369,8 @@ let cachedState: TavernState | null = null;
 let hasBoundStorageListener = false;
 let pendingUploadTimer: ReturnType<typeof setTimeout> | null = null;
 let hasPendingUpload = false;
-let lastUploadedJson: string | null = null;
-let inFlightPull: Promise<void> | null = null;
+let revision: string | null = null;
+let inFlightSync: Promise<void> | null = null;
 
 const writeStateLocally = (next: TavernState): void => {
   cachedState = next;
@@ -374,38 +387,64 @@ const writeStateLocally = (next: TavernState): void => {
   }
 };
 
-const pushTavernStateToServer = async (
-  state: TavernState,
-  options?: { keepalive?: boolean },
-): Promise<void> => {
-  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
-    return;
-  }
-
-  const serialized = JSON.stringify(state);
-  if (serialized === lastUploadedJson) {
-    hasPendingUpload = false;
-    return;
-  }
-
-  hasPendingUpload = false;
+const reconcileTavern = async (pull: boolean, keepalive?: boolean) => {
   try {
-    const response = await fetch('/api/tavern', {
-      body: serialized,
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      keepalive: options?.keepalive,
-      method: 'PUT',
-    });
-    if (response.ok) {
-      lastUploadedJson = serialized;
-    } else {
-      hasPendingUpload = true;
+    // A stale PUT returns the current state and ETag. Merge with the latest
+    // local moves (including any made while waiting), then retry conditionally.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const read = pull || !revision;
+      const response = await fetch('/api/tavern', {
+        cache: 'no-store',
+        keepalive,
+        signal: AbortSignal.timeout(12_000),
+        ...(read
+          ? { method: 'GET' }
+          : {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                'If-Match': revision!,
+              },
+              body: JSON.stringify(getTavernState()),
+            }),
+      });
+      if (!response.ok && response.status !== 409) break;
+      revision = response.headers.get('ETag');
+      const payload = (await response.json()) as { state?: unknown };
+      const local = getTavernState();
+      if (!payload.state) {
+        hasPendingUpload = hasMeaningfulTavernProgress(local);
+      } else {
+        const remote = parseTavernState(JSON.stringify(payload.state));
+        const merged = mergeTavernStates(local, remote);
+        const serialized = JSON.stringify(merged);
+        if (serialized !== JSON.stringify(local)) writeStateLocally(merged);
+        hasPendingUpload = serialized !== JSON.stringify(remote);
+      }
+      if (!hasPendingUpload) return;
+      if (!revision) break;
+      pull = false;
     }
   } catch {
-    hasPendingUpload = true;
+    // The local copy is persisted. Re-read before sending after a disconnect.
+  }
+  revision = null;
+  hasPendingUpload ||= hasMeaningfulTavernProgress(getTavernState());
+};
+
+const syncTavern = async (
+  pull: boolean,
+  keepalive?: boolean,
+): Promise<void> => {
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) return;
+  while (inFlightSync) await inFlightSync;
+  if (!pull && !hasPendingUpload) return;
+  const task = reconcileTavern(pull, keepalive);
+  inFlightSync = task;
+  try {
+    await task;
+  } finally {
+    if (inFlightSync === task) inFlightSync = null;
   }
 };
 
@@ -420,84 +459,22 @@ const scheduleTavernUpload = (): void => {
   }
   pendingUploadTimer = setTimeout(() => {
     pendingUploadTimer = null;
-    void pushTavernStateToServer(getTavernState());
+    void syncTavern(false);
   }, TAVERN_SYNC_DEBOUNCE_MS);
 };
 
-export const flushPendingTavernSync = (options?: {
+export const flushPendingTavernSync = async (options?: {
   keepalive?: boolean;
-}): void => {
-  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
-    return;
-  }
+}): Promise<boolean> => {
   if (pendingUploadTimer !== null) {
     clearTimeout(pendingUploadTimer);
     pendingUploadTimer = null;
   }
-  if (!hasPendingUpload) {
-    return;
-  }
-  void pushTavernStateToServer(getTavernState(), options);
+  await syncTavern(false, options?.keepalive);
+  return !hasPendingUpload;
 };
 
-export const syncTavernStateFromServer = (): Promise<void> => {
-  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
-    return Promise.resolve();
-  }
-
-  if (inFlightPull) {
-    return inFlightPull;
-  }
-
-  const task = (async () => {
-    try {
-      const response = await fetch('/api/tavern', {
-        cache: 'no-store',
-        method: 'GET',
-      });
-      if (!response.ok) {
-        return;
-      }
-
-      const payload = (await response.json()) as { state?: unknown };
-      const local = getTavernState();
-
-      if (!payload.state) {
-        if (hasMeaningfulTavernProgress(local)) {
-          await pushTavernStateToServer(local);
-        }
-        return;
-      }
-
-      const remote = parseTavernState(JSON.stringify(payload.state));
-      const remoteJson = JSON.stringify(remote);
-      const localJson = JSON.stringify(local);
-      const merged = mergeTavernStates(local, remote);
-      const mergedJson = JSON.stringify(merged);
-
-      if (mergedJson !== localJson) {
-        writeStateLocally(merged);
-      }
-
-      if (mergedJson === remoteJson) {
-        lastUploadedJson = remoteJson;
-        hasPendingUpload = false;
-      } else {
-        await pushTavernStateToServer(merged);
-      }
-    } catch {
-      // Offline or unreachable — keep local state and retry later.
-    }
-  })();
-
-  inFlightPull = task.finally(() => {
-    if (inFlightPull === task) {
-      inFlightPull = null;
-    }
-  });
-
-  return inFlightPull;
-};
+export const syncTavernStateFromServer = () => syncTavern(true);
 
 const readStateFromStorage = (): TavernState => {
   if (typeof window === 'undefined') {
@@ -569,8 +546,8 @@ export const resetTavernStoreCacheForTests = () => {
     pendingUploadTimer = null;
   }
   hasPendingUpload = false;
-  lastUploadedJson = null;
-  inFlightPull = null;
+  revision = null;
+  inFlightSync = null;
 };
 
 export const unlockTavernAchievements = (
@@ -688,8 +665,7 @@ export const saveVillageMergeProgress = (
         gamesPlayed:
           current.villageMerge.gamesPlayed +
           (options?.incrementGamesPlayed ? 1 : 0),
-        gamesWon:
-          current.villageMerge.gamesWon + (options?.justWon ? 1 : 0),
+        gamesWon: current.villageMerge.gamesWon + (options?.justWon ? 1 : 0),
         discoveredTiles: Array.from(discoveredSet).toSorted((a, b) => a - b),
         savedGame: game,
         boardUpdatedAt: Date.now(),
