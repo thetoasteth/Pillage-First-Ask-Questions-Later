@@ -77,14 +77,21 @@ type ConstructionQueueCostProps = {
   resources: number[];
   availableResources?: ResourceTotals;
   label?: string;
+  className?: string;
 };
 
 const ConstructionQueueCost = ({
   availableResources,
+  className,
   label,
   resources,
 }: ConstructionQueueCostProps) => (
-  <span className="flex max-w-full flex-wrap items-center gap-1 text-xs text-foreground [&>span]:whitespace-nowrap">
+  <span
+    className={clsx(
+      'flex max-w-full flex-wrap items-center gap-1 text-xs text-foreground [&>span]:whitespace-nowrap',
+      className,
+    )}
+  >
     {label && <span className="text-muted-foreground">{label}:</span>}
     <Resources
       availableResources={availableResources}
@@ -523,8 +530,9 @@ const ConstructionQueueContent = ({
   const visibleSlots = slots.slice(0, 1);
 
   const totalCost = orderedScheduledEvents.length > 0 && (
-    <div className="min-w-0 self-stretch rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-sm px-2.5 py-1.5 shadow-sm transition-[background-color,border-color,color]">
+    <div className="flex min-w-0 justify-center self-stretch rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-sm px-2.5 py-1.5 shadow-sm transition-[background-color,border-color,color]">
       <ConstructionQueueCost
+        className="justify-center"
         label={t('Scheduled cost')}
         resources={totalScheduledConstructionCost}
       />
