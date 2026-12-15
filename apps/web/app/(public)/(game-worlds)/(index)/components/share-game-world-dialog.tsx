@@ -98,12 +98,10 @@ export const ShareGameWorldDialog = ({
                 on another device to import it. Anyone with the link can import
                 it for 24 hours after the upload completes.
               </>
+            ) : env.SERVER_WORLD_STORAGE ? (
+              'Upload a temporary share link for this game world so someone else (or another Pocket) can import it.'
             ) : (
-              <>
-                {env.SERVER_WORLD_STORAGE
-                  ? 'Upload a temporary share link for this game world so someone else (or another Pocket) can import it.'
-                  : 'Upload game world to continue on another device. Close any open instance of this world before uploading.'}
-              </>
+              'Upload game world to continue on another device. Close any open instance of this world before uploading.'
             )}
           </DialogDescription>
         </DialogHeader>

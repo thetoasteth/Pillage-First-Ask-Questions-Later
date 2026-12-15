@@ -239,7 +239,8 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
 
   const visibleProgression = useMemo(() => {
     return VILLAGE_MERGE_PROGRESSION.filter(
-      (tile) => tile.value <= VILLAGE_MERGE_WIN_VALUE || discoveredSet.has(tile.value),
+      (tile) =>
+        tile.value <= VILLAGE_MERGE_WIN_VALUE || discoveredSet.has(tile.value),
     );
   }, [discoveredSet]);
 

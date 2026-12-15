@@ -45,11 +45,11 @@ vi.mock('react-i18next', () => ({
         return key;
       }
 
-      return Object.entries(params).reduce(
-        (result, [paramKey, paramValue]) =>
-          result.replaceAll(`{{${paramKey}}}`, String(paramValue)),
-        key,
-      );
+      let result = key;
+      for (const [paramKey, paramValue] of Object.entries(params)) {
+        result = result.replaceAll(`{{${paramKey}}}`, String(paramValue));
+      }
+      return result;
     },
   }),
 }));

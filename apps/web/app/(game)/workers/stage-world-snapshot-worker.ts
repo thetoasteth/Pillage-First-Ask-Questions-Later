@@ -1,6 +1,6 @@
-import { replaceWorldSnapshot } from './replace-world-snapshot';
 import type { SAHPoolUtil } from '@sqlite.org/sqlite-wasm';
 import type { OpfsSahPoolOptions } from '@pillage-first/utils/facades/database';
+import { replaceWorldSnapshot } from './replace-world-snapshot';
 
 export type StageWorldSnapshotPayload = {
   databaseBuffer: ArrayBuffer;

@@ -279,9 +279,7 @@ export const TrapperCages = () => {
                   size="fit"
                   type="submit"
                   disabled={
-                    maxCages === 0 ||
-                    !isAmountValid ||
-                    remainingCapacity === 0
+                    maxCages === 0 || !isAmountValid || remainingCapacity === 0
                   }
                 >
                   {buttonLabel}

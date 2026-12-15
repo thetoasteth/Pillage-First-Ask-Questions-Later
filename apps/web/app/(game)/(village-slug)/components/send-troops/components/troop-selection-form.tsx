@@ -1,10 +1,4 @@
-import {
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import { type ReactNode, Suspense, useEffect, useMemo, useRef } from 'react';
 import {
   type Path,
   type SubmitHandler,
@@ -229,7 +223,8 @@ export const TroopSelectionForm = <T extends BaseTroopFormValues>({
   const resolvedExcludedVillageIds = target?.excludedVillageIds;
   const resolvedExtraTargetContent = target?.extraContent;
   const resolvedTargetWrapperClassName =
-    target?.wrapperClassName ?? 'flex flex-col sm:flex-row sm:items-start gap-4';
+    target?.wrapperClassName ??
+    'flex flex-col sm:flex-row sm:items-start gap-4';
   const resolvedActions = footer?.content;
   const resolvedSubmitLabel = footer?.submitLabel;
   const resolvedCancelLabel = footer?.cancelLabel;

@@ -68,10 +68,9 @@ export const AuctionsTradeHistory = () => {
             )}
           </div>
           {auctionHistory.length > 0 && (
-            <div
-              role="group"
+            <fieldset
               aria-label={t('Filter trade history')}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
+              className="m-0 inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
             >
               {(
                 [
@@ -95,7 +94,7 @@ export const AuctionsTradeHistory = () => {
                   {option.label}
                 </Button>
               ))}
-            </div>
+            </fieldset>
           )}
         </div>
       </SectionContent>

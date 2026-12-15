@@ -113,13 +113,25 @@ export const HeroAttributes = () => {
 
   const [attributes, setAttributes] = useState(selectableAttributes);
 
+  const {
+    attackPower: selectableAttackPower,
+    attackBonus: selectableAttackBonus,
+    defenceBonus: selectableDefenceBonus,
+    resourceProduction: selectableResourceProduction,
+  } = selectableAttributes;
+
   useEffect(() => {
-    setAttributes(selectableAttributes);
+    setAttributes({
+      attackPower: selectableAttackPower,
+      attackBonus: selectableAttackBonus,
+      defenceBonus: selectableDefenceBonus,
+      resourceProduction: selectableResourceProduction,
+    });
   }, [
-    selectableAttributes.attackPower,
-    selectableAttributes.attackBonus,
-    selectableAttributes.defenceBonus,
-    selectableAttributes.resourceProduction,
+    selectableAttackPower,
+    selectableAttackBonus,
+    selectableDefenceBonus,
+    selectableResourceProduction,
   ]);
 
   const totalSpentPoints = useMemo(() => {
@@ -551,10 +563,9 @@ export const HeroAttributes = () => {
               <Text className="text-xs font-medium text-muted-foreground uppercase">
                 {t('Select resource to produce')}
               </Text>
-              <div
-                role="radiogroup"
+              <fieldset
                 aria-label={t('Select resource to produce')}
-                className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-5 border-0 p-0 m-0"
               >
                 {RESOURCE_OPTIONS.map((option) => {
                   const isSelected = resourceToProduce === option.value;
@@ -576,8 +587,7 @@ export const HeroAttributes = () => {
                     <button
                       key={option.value}
                       type="button"
-                      role="radio"
-                      aria-checked={isSelected}
+                      aria-pressed={isSelected}
                       disabled={isUpdatingHeroResourceToProduce}
                       onClick={() => {
                         if (!isSelected) {
@@ -614,7 +624,7 @@ export const HeroAttributes = () => {
                     </button>
                   );
                 })}
-              </div>
+              </fieldset>
               {selectableAttributes.resourceProduction === 0 && (
                 <Text className="text-xs text-muted-foreground">
                   {t(

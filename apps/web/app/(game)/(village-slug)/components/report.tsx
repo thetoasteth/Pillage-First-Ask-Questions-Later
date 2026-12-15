@@ -146,8 +146,7 @@ const ReportQuickActions = ({
   const rallyPointField = currentVillage.buildingFields.find(
     (field) => field.buildingId === 'RALLY_POINT' && field.level >= 1,
   );
-  const hasNatureTroops =
-    natureTroops !== undefined && natureTroops.some(({ amount }) => amount > 0);
+  const hasNatureTroops = natureTroops?.some(({ amount }) => amount > 0);
 
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">

@@ -200,8 +200,14 @@ const OasisAnimalFinderPage = () => {
 
     items.sort((a, b) => {
       if (sortBy === 'totalAnimals') {
-        const aTotal = a.animals.reduce((sum, { amount }) => sum + amount, 0);
-        const bTotal = b.animals.reduce((sum, { amount }) => sum + amount, 0);
+        let aTotal = 0;
+        for (const { amount } of a.animals) {
+          aTotal += amount;
+        }
+        let bTotal = 0;
+        for (const { amount } of b.animals) {
+          bTotal += amount;
+        }
         return bTotal - aTotal || a.distance - b.distance;
       }
 

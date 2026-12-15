@@ -314,8 +314,11 @@ describe('tavern-achievements and storage', () => {
     expect(parseTavernState('{not valid json')).toEqual(
       createDefaultTavernState(),
     );
-    expect(parseTavernState(JSON.stringify({ villageMerge: { savedGame: { board: [] } } }))
-      .villageMerge.savedGame).toBeNull();
+    expect(
+      parseTavernState(
+        JSON.stringify({ villageMerge: { savedGame: { board: [] } } }),
+      ).villageMerge.savedGame,
+    ).toBeNull();
   });
 
   test('merges multi-device tavern states without losing achievements, best scores, or newer boards', () => {

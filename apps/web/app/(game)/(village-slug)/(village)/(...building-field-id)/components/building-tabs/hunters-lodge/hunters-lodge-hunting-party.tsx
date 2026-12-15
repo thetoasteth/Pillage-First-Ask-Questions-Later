@@ -256,9 +256,12 @@ export const HuntersLodgeHuntingParty = () => {
     selectedPartyLevel !== null && currentResources.wheat < selectedWheatCost;
   const errorBag = hasNotEnoughWheat
     ? [
-        t('Not enough wheat to start this hunting party. Required: {{amount}}.', {
-          amount: formatNumber(selectedWheatCost),
-        }),
+        t(
+          'Not enough wheat to start this hunting party. Required: {{amount}}.',
+          {
+            amount: formatNumber(selectedWheatCost),
+          },
+        ),
       ]
     : [];
 

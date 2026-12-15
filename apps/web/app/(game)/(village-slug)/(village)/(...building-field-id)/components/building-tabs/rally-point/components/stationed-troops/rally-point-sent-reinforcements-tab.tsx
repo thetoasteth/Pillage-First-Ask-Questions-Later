@@ -139,7 +139,9 @@ export const RallyPointSentReinforcementsTab = () => {
                           }
                         >
                           <IoReturnUpForwardOutline className="size-4" />
-                          <span className="hidden sm:inline">{t('Return')}</span>
+                          <span className="hidden sm:inline">
+                            {t('Return')}
+                          </span>
                         </Button>
                         {canRelocate && (
                           <Button

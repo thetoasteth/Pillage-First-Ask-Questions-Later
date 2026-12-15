@@ -13,7 +13,10 @@ import {
   npcVillageNameNouns,
 } from '@pillage-first/game-assets/village';
 import type { Server } from '@pillage-first/types/models/server';
-import { type PlayableTribe, tribeSchema } from '@pillage-first/types/models/tribe';
+import {
+  type PlayableTribe,
+  tribeSchema,
+} from '@pillage-first/types/models/tribe';
 import { env } from '@pillage-first/utils/env';
 import { useBrowserStorageQuota } from 'app/(public)/(game-worlds)/(create)/hooks/use-browser-storage-quota';
 import type {

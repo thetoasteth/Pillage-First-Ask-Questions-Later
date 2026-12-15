@@ -31,7 +31,11 @@ type BackdropWithWallProps = {
 };
 
 export const ResourcesBackdrop = memo(
-  ({ fullBleed = false, tribe: tribeProp, wallLevel }: BackdropWithWallProps) => {
+  ({
+    fullBleed = false,
+    tribe: tribeProp,
+    wallLevel,
+  }: BackdropWithWallProps) => {
     useCachedAssetVersion();
     const activeTribe = useTribe();
     const tribe = tribeProp ?? activeTribe;
@@ -52,7 +56,11 @@ export const ResourcesBackdrop = memo(
 );
 
 export const VillageBackdrop = memo(
-  ({ fullBleed = false, tribe: tribeProp, wallLevel }: BackdropWithWallProps) => {
+  ({
+    fullBleed = false,
+    tribe: tribeProp,
+    wallLevel,
+  }: BackdropWithWallProps) => {
     useCachedAssetVersion();
     const activeTribe = useTribe();
     const tribe = tribeProp ?? activeTribe;

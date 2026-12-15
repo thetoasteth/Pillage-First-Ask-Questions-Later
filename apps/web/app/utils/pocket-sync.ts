@@ -1,9 +1,9 @@
 import { env } from '@pillage-first/utils/env';
-import StageWorldSnapshotWorker from 'app/(game)/workers/stage-world-snapshot-worker?worker&url';
 import type {
   StageWorldSnapshotPayload,
   StageWorldSnapshotResponse,
 } from 'app/(game)/workers/stage-world-snapshot-worker';
+import StageWorldSnapshotWorker from 'app/(game)/workers/stage-world-snapshot-worker?worker&url';
 import {
   getCachedServerLatencyMs,
   measureServerLatencyMs,
@@ -87,9 +87,11 @@ export class LocalDirtyConflictError extends Error {
     localMeta: LocalWorldSyncMeta,
     serverVersion: number,
     identityMismatch = false,
+    options?: { cause?: unknown },
   ) {
     super(
       'This device has unsynced local progress, while a newer version exists on the Pocket server.',
+      options,
     );
     this.name = 'LocalDirtyConflictError';
     this.slug = slug;

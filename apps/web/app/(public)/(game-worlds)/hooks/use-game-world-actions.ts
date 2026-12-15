@@ -319,7 +319,10 @@ export const useGameWorldActions = () => {
 
         pushGameWorldDeleted(server);
         if (!env.SERVER_WORLD_STORAGE) {
-          context.client.setQueryData([availableServerCacheKey], updatedServers);
+          context.client.setQueryData(
+            [availableServerCacheKey],
+            updatedServers,
+          );
         }
         await invalidateQueries(context, [[availableServerCacheKey]]);
       },

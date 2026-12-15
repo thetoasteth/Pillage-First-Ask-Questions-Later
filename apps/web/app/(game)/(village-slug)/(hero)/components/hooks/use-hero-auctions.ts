@@ -111,7 +111,12 @@ export const useHeroAuctionSellListings = () => {
         },
       });
     },
-    onSuccess: async (_, { itemId, amount, mode }, _onMutateResult, context) => {
+    onSuccess: async (
+      _,
+      { itemId, amount, mode },
+      _onMutateResult,
+      context,
+    ) => {
       await invalidateQueries(context, [
         [heroAuctionSellListingsCacheKey],
         [heroAuctionHistoryCacheKey],

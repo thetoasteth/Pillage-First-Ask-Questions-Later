@@ -14,7 +14,10 @@ export const CancelTroopMovementButton = ({
   movement,
 }: CancelTroopMovementButtonProps) => {
   const { t } = useTranslation();
-  const cancelDeadline = Math.min(movement.startsAt + 60_000, movement.resolvesAt);
+  const cancelDeadline = Math.min(
+    movement.startsAt + 60_000,
+    movement.resolvesAt,
+  );
   const canCancel = useTimeWindow(movement.startsAt, cancelDeadline);
   const currentTime = useCountdown();
   const { mutate: cancelTroopMovement, isPending: isCancelling } =

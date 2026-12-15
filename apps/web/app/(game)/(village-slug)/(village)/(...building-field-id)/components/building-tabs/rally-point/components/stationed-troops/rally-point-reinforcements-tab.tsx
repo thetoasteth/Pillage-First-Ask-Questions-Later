@@ -166,9 +166,12 @@ export const RallyPointReinforcementsTab = () => {
                           type="button"
                           variant="outline"
                           size="sm"
-                          aria-label={t('Return reinforcements from {{villageName}}', {
-                            villageName: sourceVillageName,
-                          })}
+                          aria-label={t(
+                            'Return reinforcements from {{villageName}}',
+                            {
+                              villageName: sourceVillageName,
+                            },
+                          )}
                           data-tooltip-id="general-tooltip"
                           data-tooltip-content={t('Return reinforcements')}
                           onClick={() =>
@@ -176,7 +179,9 @@ export const RallyPointReinforcementsTab = () => {
                           }
                         >
                           <IoReturnUpForwardOutline className="size-4" />
-                          <span className="hidden sm:inline">{t('Return')}</span>
+                          <span className="hidden sm:inline">
+                            {t('Return')}
+                          </span>
                         </Button>
                         {canRelocate && (
                           <Button

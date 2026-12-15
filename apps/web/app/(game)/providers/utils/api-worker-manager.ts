@@ -378,7 +378,9 @@ const createServerApiHandle = async (
     try {
       const started = Date.now();
       const hb = await heartbeatServerWorld(serverSlug, leaseId);
-      if (hasConflict || isClosed || isClosing || finishing) return false;
+      if (hasConflict || isClosed || isClosing || finishing) {
+        return false;
+      }
       const ended = Date.now();
       version = hb.version;
       if (typeof hb.serverTime === 'number') {
@@ -563,7 +565,9 @@ const createServerApiHandle = async (
   const createFetcher = (context: RequestContext): Fetcher => {
     return async (url, init) => {
       const method = (init?.method ?? 'GET').toUpperCase();
-      if (isClosed || finishing) throw new Error('World session is closing.');
+      if (isClosed || finishing) {
+        throw new Error('World session is closing.');
+      }
       if (hasConflict && isWrite(method)) {
         throw new WorldSyncConflictError(serverSlug, 'LEASE_LOST', version);
       }
@@ -575,7 +579,9 @@ const createServerApiHandle = async (
           method,
           url,
         });
-        if (isWrite(method)) writes.add(request);
+        if (isWrite(method)) {
+          writes.add(request);
+        }
         try {
           return await request;
         } finally {
@@ -603,8 +609,9 @@ const createServerApiHandle = async (
   };
 
   const finishSession = async (restore?: RestoreRequest) => {
-    if (finishing || isClosed || hasConflict || !leaseId)
+    if (finishing || isClosed || hasConflict || !leaseId) {
       throw new Error('Session is no longer active.');
+    }
     finishing = true;
     try {
       await Promise.all(writes);
@@ -835,6 +842,8 @@ const createBorrowedWorldHandle = async (
           serverSlug,
           existingMeta,
           error.version,
+          false,
+          { cause: error },
         );
       }
       if (
@@ -969,8 +978,9 @@ const createBorrowedWorldHandle = async (
     const identity = (await systemFetcher('/server', { method: 'GET' }))
       .data as Server;
     if (identity.slug !== serverSlug || (worldId && identity.id !== worldId)) {
-      if (!existingMeta)
+      if (!existingMeta) {
         throw new Error('The downloaded world identity is invalid.');
+      }
       throw new LocalDirtyConflictError(
         serverSlug,
         existingMeta,
@@ -1027,7 +1037,9 @@ const createBorrowedWorldHandle = async (
       message: string;
       serverVersion: number;
     }) => {
-      if (isClosed || hasConflict) return;
+      if (isClosed || hasConflict) {
+        return;
+      }
       conflictVersion = info.serverVersion;
       leaseGeneration += 1;
       hasConflict = true;
@@ -1049,7 +1061,9 @@ const createBorrowedWorldHandle = async (
     };
 
     const scheduleQuickActionSync = () => {
-      if (isClosed || isClosing || finishing || hasConflict) return;
+      if (isClosed || isClosing || finishing || hasConflict) {
+        return;
+      }
       clearQuickSyncTimer();
       quickSyncTimer = window.setTimeout(() => {
         quickSyncTimer = null;
@@ -1168,13 +1182,17 @@ const createBorrowedWorldHandle = async (
             leaseId = checkout.leaseId;
           }
 
-          if (stale()) return false;
+          if (stale()) {
+            return false;
+          }
           const session = leaseId;
           if (pendingUploadId && !options.force) {
             const server = await fetchServerWorld(serverSlug, {
               timeoutMs: 12_000,
             });
-            if (stale()) return false;
+            if (stale()) {
+              return false;
+            }
             if (
               server?.id === worldId &&
               server?.lastUploadId === pendingUploadId &&
@@ -1199,7 +1217,9 @@ const createBorrowedWorldHandle = async (
 
           const bytes = serialize ? await serializeLocalDatabase() : null;
           const hash = bytes ? await sha256Hex(bytes) : lastSyncedHash;
-          if (stale()) return false;
+          if (stale()) {
+            return false;
+          }
           if (bytes && (options.force || hash !== lastSyncedHash)) {
             pendingUploadId = crypto.randomUUID();
             if (!persistMeta()) {
@@ -1217,26 +1237,37 @@ const createBorrowedWorldHandle = async (
                 timeoutMs: options.timeoutMs ?? 45_000,
               },
             );
-            if (stale()) return false;
+            if (stale()) {
+              return false;
+            }
             pendingUploadId = undefined;
             baseVersion = uploaded.version;
             lastSyncedHash = hash;
             lastSyncedAt = uploaded.syncedAt;
           } else {
             await heartbeatServerWorld(serverSlug, session, { baseVersion });
-            if (stale()) return false;
-            if (bytes) lastSyncedAt = Date.now();
+            if (stale()) {
+              return false;
+            }
+            if (bytes) {
+              lastSyncedAt = Date.now();
+            }
           }
 
           // Acknowledge only actions included in this particular snapshot.
-          if (manual === manualRevision && writes.size === 0) isDirty = false;
-          if (passive === passiveRevision) hasPassiveChanges = false;
+          if (manual === manualRevision && writes.size === 0) {
+            isDirty = false;
+          }
+          if (passive === passiveRevision) {
+            hasPassiveChanges = false;
+          }
           hasConflict = false;
           startLeaseWatcher();
-          if (!persistMeta())
+          if (!persistMeta()) {
             throw new Error(
               'Cannot store sync details. Check browser storage.',
             );
+          }
           updatePocketSyncState(serverSlug, {
             conflictDeviceName: undefined,
             conflictLease: undefined,
@@ -1250,7 +1281,9 @@ const createBorrowedWorldHandle = async (
           });
           return true;
         } catch (error) {
-          if (stale()) return false;
+          if (stale()) {
+            return false;
+          }
           if (
             error instanceof WorldSyncConflictError &&
             !options.force &&
@@ -1296,7 +1329,9 @@ const createBorrowedWorldHandle = async (
     const runSync = async (options: SyncOptions = {}): Promise<boolean> => {
       // A final/manual request must still examine the current database after
       // any earlier heartbeat or upload finishes.
-      if (options.checkHash && writes.size) await Promise.allSettled(writes);
+      if (options.checkHash && writes.size) {
+        await Promise.allSettled(writes);
+      }
       while (inFlightSync) {
         const ok = await inFlightSync;
         if (
@@ -1304,23 +1339,29 @@ const createBorrowedWorldHandle = async (
           !options.force &&
           !isDirty &&
           !hasPassiveChanges
-        )
+        ) {
           return ok;
+        }
       }
-      if (options.force && !hasConflict) return false;
+      if (options.force && !hasConflict) {
+        return false;
+      }
       if (
         isClosed ||
         ((finishing || isClosing) && !options.final) ||
         (hasConflict && !options.force)
-      )
+      ) {
         return false;
+      }
       const task = syncOnce(options);
       inFlightSync = task;
       try {
         const ok = await task;
         return ok && !isDirty && !hasConflict;
       } finally {
-        if (inFlightSync === task) inFlightSync = null;
+        if (inFlightSync === task) {
+          inFlightSync = null;
+        }
       }
     };
 
@@ -1449,9 +1490,12 @@ const createBorrowedWorldHandle = async (
       const inner = localHandle.createFetcher(context);
       return async (url, init) => {
         const method = (init?.method ?? 'GET').toUpperCase();
-        if (isClosed || isClosing || finishing)
+        if (isClosed || isClosing || finishing) {
           throw new Error('World session is closing.');
-        if (!isWrite(method)) return inner(url, init);
+        }
+        if (!isWrite(method)) {
+          return inner(url, init);
+        }
         if (hasConflict) {
           throw new WorldSyncConflictError(
             serverSlug,
@@ -1495,8 +1539,9 @@ const createBorrowedWorldHandle = async (
     };
 
     const finishSession = async (restore?: RestoreRequest) => {
-      if (finishing || isClosed || isClosing || hasConflict)
+      if (finishing || isClosed || isClosing || hasConflict) {
         throw new Error('Session is no longer active.');
+      }
       finishing = true;
       try {
         await Promise.all(writes);
@@ -1616,7 +1661,9 @@ export const finishWorldSession = async (
   restore?: RestoreRequest,
 ) => {
   const handle = await apiWorkerHandles.get(slug);
-  if (!handle?.finishSession) throw new Error('World session unavailable.');
+  if (!handle?.finishSession) {
+    throw new Error('World session unavailable.');
+  }
   await handle.finishSession(restore);
 };
 

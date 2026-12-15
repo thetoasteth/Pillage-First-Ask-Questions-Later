@@ -9,9 +9,9 @@ import {
   useNavigate,
   useParams,
 } from 'react-router';
-import type { Route } from '@react-router/types/app/(game)/(not-found)/+types/page';
 import { env } from '@pillage-first/utils/env';
 import { isFileSystemLockError } from '@pillage-first/utils/opfs-lock-retry';
+import type { Route } from '@react-router/types/app/(game)/(not-found)/+types/page';
 import { gameWorldNotExistsMiddleware } from 'app/(game)/(not-found)/middleware/game-world-not-locked-middleware';
 import { GameErrorContent } from 'app/(game)/components/game-error-content';
 import {
@@ -119,7 +119,9 @@ const GameWorldNotFoundPage = () => {
                 where you left off. Your browser copy will remain intact as a
                 backup.
               </Text>
-              {migrationError && <Alert variant="error">{migrationError}</Alert>}
+              {migrationError && (
+                <Alert variant="error">{migrationError}</Alert>
+              )}
             </div>
           ) : (
             <Text>

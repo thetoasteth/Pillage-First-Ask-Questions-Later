@@ -112,6 +112,8 @@ export const AuctionsBuyItem = () => {
           return b.price - a.price;
         case 'expiring-soon':
           return a.expiresAt - b.expiresAt;
+        default:
+          return 0;
       }
     });
   }, [

@@ -11,8 +11,8 @@ import {
   type ShouldRevalidateFunction,
 } from 'react-router';
 import type { ToasterProps } from 'sonner';
-import type { Route } from '@react-router/types/app/(game)/+types/layout';
 import { env } from '@pillage-first/utils/env';
+import type { Route } from '@react-router/types/app/(game)/+types/layout';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { GameStartupSplash } from 'app/(game)/components/game-startup-splash';
 import { Notifier } from 'app/(game)/components/notifier';

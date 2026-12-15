@@ -45,7 +45,8 @@ import {
 } from 'app/(game)/providers/guards/api-notification-event-guards';
 import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
 
-const DEFAULT_BROWSER_NOTIFICATION_ICON = '/favicon/web-app-manifest-192x192.png';
+const DEFAULT_BROWSER_NOTIFICATION_ICON =
+  '/favicon/web-app-manifest-192x192.png';
 const DEFAULT_BROWSER_NOTIFICATION_BADGE = '/favicon/favicon-96x96.png';
 
 type NotificationFactoryArgs = {

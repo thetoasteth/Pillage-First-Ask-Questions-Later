@@ -59,33 +59,31 @@ export const useHero = () => {
   const { experience } = hero.stats;
   const isHeroAlive = hero.status.type !== 'dead';
 
-  const {
-    mutate: updateHeroAttributes,
-    isPending: isUpdatingHeroAttributes,
-  } = useMutation({
-    mutationFn: async (attributes: Hero['selectableAttributes']) => {
-      const { data } = await apiClient.patch('/me/hero/attributes', {
-        body: attributes,
-      });
+  const { mutate: updateHeroAttributes, isPending: isUpdatingHeroAttributes } =
+    useMutation({
+      mutationFn: async (attributes: Hero['selectableAttributes']) => {
+        const { data } = await apiClient.patch('/me/hero/attributes', {
+          body: attributes,
+        });
 
-      return data;
-    },
-    onSuccess: async (
-      { tileId, villageSlug },
-      _args,
-      _onMutateResult,
-      context,
-    ) => {
-      await invalidateQueries(context, [
-        [heroCacheKey],
-        [effectsCacheKey, tileId],
-        [currentVillageCacheKey, villageSlug],
-      ]);
-      gameToast('hero-attributes-saved', t('Hero attributes updated'), {
-        variant: 'success',
-      });
-    },
-  });
+        return data;
+      },
+      onSuccess: async (
+        { tileId, villageSlug },
+        _args,
+        _onMutateResult,
+        context,
+      ) => {
+        await invalidateQueries(context, [
+          [heroCacheKey],
+          [effectsCacheKey, tileId],
+          [currentVillageCacheKey, villageSlug],
+        ]);
+        gameToast('hero-attributes-saved', t('Hero attributes updated'), {
+          variant: 'success',
+        });
+      },
+    });
 
   const {
     mutate: updateHeroResourceToProduce,

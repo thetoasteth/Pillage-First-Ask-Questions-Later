@@ -546,7 +546,7 @@ export const MarketplaceTradeRoutes = () => {
   const { apiClient } = use(ApiContext);
   const { currentVillage } = useCurrentVillage();
   const { playerVillages } = usePlayerVillageListing();
-  const [routeToDelete, setRouteToDelete] = useState<TradeRoute | null>(null);
+  const [_routeToDelete, _setRouteToDelete] = useState<TradeRoute | null>(null);
   const { merchant, marketplaceLevel } = useMarketplaceMerchants();
   const createFormSectionRef = useRef<HTMLDivElement>(null);
   const { data: tradeRoutes } = useSuspenseQuery({

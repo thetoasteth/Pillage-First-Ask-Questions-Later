@@ -99,7 +99,9 @@ export const detectBrowserGameWorlds = async (
   }
 
   return candidates.toSorted(
-    (a, b) => (b.lastOpenedAt ?? b.createdAt ?? 0) - (a.lastOpenedAt ?? a.createdAt ?? 0),
+    (a, b) =>
+      (b.lastOpenedAt ?? b.createdAt ?? 0) -
+      (a.lastOpenedAt ?? a.createdAt ?? 0),
   );
 };
 

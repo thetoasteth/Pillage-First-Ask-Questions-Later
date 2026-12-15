@@ -1,13 +1,7 @@
 import { clsx } from 'clsx';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  LuCheck,
-  LuDices,
-  LuLock,
-  LuSparkles,
-  LuTrophy,
-} from 'react-icons/lu';
+import { LuCheck, LuDices, LuLock, LuSparkles, LuTrophy } from 'react-icons/lu';
 import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
 import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
@@ -167,9 +161,7 @@ export const TavernAchievementsList = ({
           </span>
         </div>
         <Progress
-          value={Math.round(
-            (unlockedCount / TAVERN_ACHIEVEMENTS.length) * 100,
-          )}
+          value={Math.round((unlockedCount / TAVERN_ACHIEVEMENTS.length) * 100)}
           className="h-2"
         />
       </div>

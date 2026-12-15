@@ -75,7 +75,8 @@ export const PopulationRankings = () => {
       (prev) => {
         const next = new URLSearchParams(prev);
         const current = Number.parseInt(prev.get('page') ?? '', 10);
-        const basePage = Number.isFinite(current) && current >= 1 ? current : myPage;
+        const basePage =
+          Number.isFinite(current) && current >= 1 ? current : myPage;
         const resolved =
           typeof newPage === 'function' ? newPage(basePage) : newPage;
         next.set('page', String(Math.max(1, resolved)));

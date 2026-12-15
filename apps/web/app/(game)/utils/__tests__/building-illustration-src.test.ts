@@ -99,7 +99,10 @@ describe('building-illustration-src', () => {
 
     // Romans, Gauls, Huns, and Spartans resolve their dedicated tribe buildings
     expect(
-      getBuildingIllustrationSrc('MAIN_BUILDING', { level: 1, tribe: 'romans' }),
+      getBuildingIllustrationSrc('MAIN_BUILDING', {
+        level: 1,
+        tribe: 'romans',
+      }),
     ).toBe('/illustrations/tribes/romans/building-main.webp');
     expect(
       getBuildingIllustrationSrc('BARRACKS', { level: 1, tribe: 'gauls' }),
@@ -153,16 +156,28 @@ describe('building-illustration-src', () => {
 
   test('resolves walled and unwalled backdrops per tribe with fallback', () => {
     expect(
-      getBackdropIllustrationSrc('valley', { wallLevel: 0, tribe: 'egyptians' }),
+      getBackdropIllustrationSrc('valley', {
+        wallLevel: 0,
+        tribe: 'egyptians',
+      }),
     ).toBe('/illustrations/tribes/egyptians/valley-backdrop-unwalled.jpg');
     expect(
-      getBackdropIllustrationSrc('valley', { wallLevel: 3, tribe: 'egyptians' }),
+      getBackdropIllustrationSrc('valley', {
+        wallLevel: 3,
+        tribe: 'egyptians',
+      }),
     ).toBe('/illustrations/tribes/egyptians/valley-backdrop.jpg');
     expect(
-      getBackdropIllustrationSrc('village', { wallLevel: 0, tribe: 'egyptians' }),
+      getBackdropIllustrationSrc('village', {
+        wallLevel: 0,
+        tribe: 'egyptians',
+      }),
     ).toBe('/illustrations/tribes/egyptians/village-backdrop-unwalled.jpg');
     expect(
-      getBackdropIllustrationSrc('village', { wallLevel: 1, tribe: 'egyptians' }),
+      getBackdropIllustrationSrc('village', {
+        wallLevel: 1,
+        tribe: 'egyptians',
+      }),
     ).toBe('/illustrations/tribes/egyptians/village-backdrop.jpg');
 
     expect(

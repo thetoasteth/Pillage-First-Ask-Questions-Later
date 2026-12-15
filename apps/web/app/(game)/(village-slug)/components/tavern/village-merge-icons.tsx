@@ -27,7 +27,10 @@ export const VillageMergeEmblem = ({
     // 2: Bold stylized wheat stem
     case 2:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Leaf blades */}
           <path
             d="M27 46C17 44 12 38 10 30C18 31 24 36 28 42Z"
@@ -112,7 +115,10 @@ export const VillageMergeEmblem = ({
     // 4: Bold stylized forest pines (Wood)
     case 4:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Companion pine behind right */}
           <path
             d="M44 19L55 34H49L57 46H32L40 34H34L44 19Z"
@@ -156,7 +162,10 @@ export const VillageMergeEmblem = ({
     // 8: Bold stacked clay bricks
     case 8:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           <rect
             x="7"
             y="38"
@@ -194,7 +203,10 @@ export const VillageMergeEmblem = ({
     // 16: Bold forged iron ingots
     case 16:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Top ingot */}
           <path
             d="M20 20H44L49 32H15L20 20Z"
@@ -228,7 +240,10 @@ export const VillageMergeEmblem = ({
     // 32: Granary — plump tied grain sack
     case 32:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           <path
             d="M23 12L28 19H36L41 12L36 10L32 13L28 10L23 12Z"
             fill="#FFFDF7"
@@ -261,7 +276,10 @@ export const VillageMergeEmblem = ({
     // 64: Warehouse — banded supply chest
     case 64:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Lid */}
           <path
             d="M11 24C11 17 16 14 23 14H41C48 14 53 17 53 24V27H11V24Z"
@@ -312,7 +330,10 @@ export const VillageMergeEmblem = ({
     // 128: Marketplace — awning stall & coins
     case 128:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Awning */}
           <path
             d="M8 26L14 13H50L56 26C56 29 53 31 50 31C47 31 45 29 44 27C43 29 41 31 38 31C35 31 33 29 32 27C31 29 29 31 26 31C23 31 21 29 20 27C19 29 17 31 14 31C11 31 8 29 8 26Z"
@@ -372,7 +393,10 @@ export const VillageMergeEmblem = ({
     // 256: Barracks — crossed swords & heater shield
     case 256:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Crossed swords */}
           <path
             d="M12 12L52 52M52 12L12 52"
@@ -401,7 +425,10 @@ export const VillageMergeEmblem = ({
     // 512: Smithy — anvil & hammer
     case 512:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Hammer */}
           <path
             d="M35 15L47 27"
@@ -444,7 +471,10 @@ export const VillageMergeEmblem = ({
     // 1024: Town Hall — royal heraldic banner
     case 1024:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           <path
             d="M12 13H52"
             stroke="#FFFDF7"
@@ -466,7 +496,10 @@ export const VillageMergeEmblem = ({
     // 2048: Main Building — castle keep
     case 2048:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Flag */}
           <path
             d="M32 7V17"
@@ -505,7 +538,10 @@ export const VillageMergeEmblem = ({
     // 4096: Hero's Mansion — plumed knight helm
     case 4096:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           {/* Plume */}
           <path
             d="M30 15C35 7 47 8 53 17C46 17 41 19 38 24Z"
@@ -529,7 +565,10 @@ export const VillageMergeEmblem = ({
     // 8192+: Treasury — royal crown
     default:
       return (
-        <svg {...commonProps}>
+        <svg
+          aria-hidden="true"
+          {...commonProps}
+        >
           <path
             d="M10 43L14 19L25 31L32 14L39 31L50 19L54 43H10Z"
             fill="#FFFDF7"

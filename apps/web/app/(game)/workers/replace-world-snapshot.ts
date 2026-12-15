@@ -58,7 +58,9 @@ export const replaceWorldSnapshot = async (
     await pool.importDb(path, bytes);
     validate(path);
   } catch (error) {
-    if (previous) await pool.importDb(path, previous);
+    if (previous) {
+      await pool.importDb(path, previous);
+    }
     throw error;
   }
 };

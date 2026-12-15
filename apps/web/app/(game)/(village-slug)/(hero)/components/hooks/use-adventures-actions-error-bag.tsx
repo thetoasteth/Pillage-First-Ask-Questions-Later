@@ -24,7 +24,9 @@ export const useAdventuresActionsErrorBag = () => {
   const { playerVillages } = usePlayerVillageListing();
   const { getNewVillageUrl } = useGameNavigation();
 
-  const heroHomeVillage = playerVillages.find(({ id }) => id === hero.villageId);
+  const heroHomeVillage = playerVillages.find(
+    ({ id }) => id === hero.villageId,
+  );
 
   const blockers: AdventureBlocker[] = [];
   const movement =
@@ -81,9 +83,7 @@ export const useAdventuresActionsErrorBag = () => {
       severity: 'error',
       message: (
         <span>
-          {t(
-            'Hero must be positioned in its home village to start adventures',
-          )}
+          {t('Hero must be positioned in its home village to start adventures')}
           {heroHomeVillage && hero.villageId !== currentVillage.id && (
             <>
               {' · '}

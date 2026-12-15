@@ -99,11 +99,15 @@ export const CombatSimulatorLoadTroopsButton = () => {
       predicate: (
         field: (typeof currentVillage.buildingFields)[number],
       ) => boolean,
-    ) =>
-      currentVillage.buildingFields.reduce(
-        (max, field) => (predicate(field) ? Math.max(max, field.level) : max),
-        0,
-      );
+    ) => {
+      let max = 0;
+      for (const field of currentVillage.buildingFields) {
+        if (predicate(field)) {
+          max = Math.max(max, field.level);
+        }
+      }
+      return max;
+    };
 
     if (state.playerRole === 'attacker') {
       if (state.attacker.tribe !== tribe) {

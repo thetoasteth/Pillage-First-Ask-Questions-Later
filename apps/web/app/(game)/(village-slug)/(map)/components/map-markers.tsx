@@ -163,7 +163,8 @@ export const MapMarkers = () => {
                           type={marker.icon}
                           style={{
                             color: marker.color,
-                            filter: 'drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55))',
+                            filter:
+                              'drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55))',
                           }}
                           className="size-4"
                           shouldShowTooltip={false}

@@ -76,9 +76,12 @@ const FixedWidthLayout = () => {
     y: number;
   }>({ active: false, x: 0, y: 0 });
 
-  const isBackdropTarget = (target: EventTarget | null): boolean =>
-    target !== null &&
-    (target === backdropRef.current || target === mainRef.current);
+  const isBackdropTarget = useCallback(
+    (target: EventTarget | null): boolean =>
+      target !== null &&
+      (target === backdropRef.current || target === mainRef.current),
+    [],
+  );
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -97,7 +100,7 @@ const FixedWidthLayout = () => {
         y: event.clientY,
       };
     },
-    [],
+    [isBackdropTarget],
   );
 
   const handleBackdropClick = useCallback(
@@ -139,10 +142,12 @@ const FixedWidthLayout = () => {
         void navigate(`../${target}`);
       }
     },
-    [navigate, pathname, serverSlug, villageSlug],
+    [isBackdropTarget, navigate, pathname, serverSlug, villageSlug],
   );
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click returns to Village/Resources without stealing focus from card content
+    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard users navigate back via browser/header shortcuts
     <div
       ref={backdropRef}
       onPointerDown={handlePointerDown}

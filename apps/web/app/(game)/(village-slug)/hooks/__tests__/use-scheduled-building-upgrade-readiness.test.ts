@@ -99,7 +99,12 @@ describe(projectScheduledBuildingUpgradesReadiness, () => {
             previousLevel: 1,
           }),
         ],
-        baseResources: { wood: 0, clay: clayCost, iron: ironCost, wheat: wheatCost },
+        baseResources: {
+          wood: 0,
+          clay: clayCost,
+          iron: ironCost,
+          wheat: wheatCost,
+        },
         hourlyProduction: {
           wood: 20, // produces 10 wood in 30 min
           clay: 0,

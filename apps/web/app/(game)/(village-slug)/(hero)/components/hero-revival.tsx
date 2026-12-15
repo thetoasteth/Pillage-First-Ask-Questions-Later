@@ -47,7 +47,9 @@ export const HeroRevival = () => {
   const { experience } = hero.stats;
   const { level } = calculateHeroLevel(experience);
 
-  const heroHomeVillage = playerVillages.find(({ id }) => id === hero.villageId);
+  const heroHomeVillage = playerVillages.find(
+    ({ id }) => id === hero.villageId,
+  );
   const isInHomeVillage = currentVillage.id === hero.villageId;
 
   const revivalCost = isFreeHeroReviveEnabled

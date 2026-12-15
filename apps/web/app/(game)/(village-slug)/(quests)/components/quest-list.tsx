@@ -592,10 +592,9 @@ export const QuestList = ({ quests }: QuestListProps) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <div
-        role="group"
+      <fieldset
         aria-label={t('Filter quests')}
-        className="flex flex-wrap items-center gap-1.5"
+        className="m-0 flex flex-wrap items-center gap-1.5 border-0 p-0"
       >
         {filterOptions.map((option) => (
           <Button
@@ -616,7 +615,7 @@ export const QuestList = ({ quests }: QuestListProps) => {
             </span>
           </Button>
         ))}
-      </div>
+      </fieldset>
 
       {pagination.currentPageItems.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-muted/20 py-8 text-center text-sm text-muted-foreground">

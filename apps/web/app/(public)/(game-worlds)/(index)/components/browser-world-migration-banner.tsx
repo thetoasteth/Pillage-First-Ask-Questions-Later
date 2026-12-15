@@ -133,7 +133,8 @@ export const BrowserWorldMigrationBanner = ({
 
       <div className="flex flex-col gap-2">
         {candidates.map((candidate) => {
-          const isThisMigrating = isPending && migratingSlugs.has(candidate.slug);
+          const isThisMigrating =
+            isPending && migratingSlugs.has(candidate.slug);
 
           return (
             <div

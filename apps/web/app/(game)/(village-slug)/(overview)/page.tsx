@@ -572,10 +572,9 @@ const OverviewPage = () => {
       </InformationPopover>
       <div className="flex flex-wrap items-center justify-between gap-2 pr-12">
         <Text as="h1">{t('Village overview')}</Text>
-        <div
-          role="group"
+        <fieldset
           aria-label={t('Filter overview sections')}
-          className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
+          className="m-0 inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
         >
           <Button
             type="button"
@@ -597,7 +596,7 @@ const OverviewPage = () => {
           >
             {t('Show all')}
           </Button>
-        </div>
+        </fieldset>
       </div>
 
       <Section>

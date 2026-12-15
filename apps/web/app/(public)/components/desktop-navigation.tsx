@@ -52,9 +52,7 @@ type NavMenuProps = {
 const NavMenu = ({ label, children }: PropsWithChildren<NavMenuProps>) => {
   return (
     <Popover>
-      <PopoverTrigger
-        className="group inline-flex items-center gap-1 rounded-sm text-sm font-medium text-foreground/80 hover:text-foreground py-4 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
+      <PopoverTrigger className="group inline-flex items-center gap-1 rounded-sm text-sm font-medium text-foreground/80 hover:text-foreground py-4 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {label}
         <FaChevronDown
           aria-hidden="true"

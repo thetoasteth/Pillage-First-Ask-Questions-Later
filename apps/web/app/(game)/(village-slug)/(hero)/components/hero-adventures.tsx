@@ -175,8 +175,7 @@ const HeroAdventureLog = () => {
                 const formattedHealthDifference = `${healthDifference > 0 ? '+' : ''}${healthDifference}%`;
                 const hasHeroDied = healthAfter === 0;
                 const experienceGained = hasHeroDied ? 0 : adventureId * 10;
-                const item =
-                  itemId !== null ? getItemDefinition(itemId) : null;
+                const item = itemId !== null ? getItemDefinition(itemId) : null;
                 const compactTimestamp = formatCompactTimestamp(
                   timestamp,
                   locale,

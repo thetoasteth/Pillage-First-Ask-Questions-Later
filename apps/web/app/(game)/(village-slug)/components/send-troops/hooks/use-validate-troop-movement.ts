@@ -29,20 +29,20 @@ export const useValidateTroopMovement = () => {
       Error,
       ValidateTroopMovementArgs
     >({
-    mutationFn: async (args) => {
-      const { data } = await apiClient.post('/troop-movements/validate', {
-        body: {
-          ...args,
-          troops: args.troops.map(({ unitId, amount }) => ({
-            unitId,
-            amount,
-          })),
-        },
-      });
+      mutationFn: async (args) => {
+        const { data } = await apiClient.post('/troop-movements/validate', {
+          body: {
+            ...args,
+            troops: args.troops.map(({ unitId, amount }) => ({
+              unitId,
+              amount,
+            })),
+          },
+        });
 
-      return data;
-    },
-  });
+        return data;
+      },
+    });
 
   return {
     validateTroopMovement,

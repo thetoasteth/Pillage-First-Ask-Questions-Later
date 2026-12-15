@@ -296,10 +296,7 @@ const OpenSourceSection = () => {
               rel="noopener noreferrer"
               target="_blank"
               href={UPSTREAM_REPO_URL}
-              className={clsx(
-                buttonVariants({ variant: 'outline' }),
-                'w-fit',
-              )}
+              className={clsx(buttonVariants({ variant: 'outline' }), 'w-fit')}
             >
               <FaGithub className="size-4" />
               Original project on GitHub

@@ -612,10 +612,10 @@ const downloadManifestEntries = async (
       getAssetPreloadPriority(b.entry.path),
   );
 
-  const rawTotalBytes = missingEntries.reduce(
-    (sum, item) => sum + item.entry.size,
-    0,
-  );
+  let rawTotalBytes = 0;
+  for (const item of missingEntries) {
+    rawTotalBytes += item.entry.size;
+  }
   const totalBytes = Math.max(1, rawTotalBytes);
   let completedFiles = 0;
   let completedBytes = 0;
@@ -799,7 +799,7 @@ export const preloadPocketAssetsIfNeeded = async (options?: {
   }
 
   const startPreload = () => {
-    if (inFlightPreload) {
+    if (inFlightPreload !== null) {
       return inFlightPreload;
     }
 
@@ -942,7 +942,7 @@ export const preloadTribeIllustrationsIfNeeded = async (
   }
 
   const existing = inFlightTribePreloads.get(tribe);
-  if (existing) {
+  if (existing !== undefined) {
     return existing;
   }
 

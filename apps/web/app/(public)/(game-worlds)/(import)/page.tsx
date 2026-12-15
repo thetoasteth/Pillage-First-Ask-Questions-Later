@@ -445,7 +445,11 @@ const ImportGameWorld = () => {
                 }
               }}
               onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                if (
+                  !event.currentTarget.contains(
+                    event.relatedTarget as Node | null,
+                  )
+                ) {
                   setIsDraggingOver(false);
                 }
               }}
@@ -471,7 +475,9 @@ const ImportGameWorld = () => {
               />
               <div className="flex flex-col gap-1">
                 <Text className="text-sm font-medium">
-                  {t('Drop a .sqlite3 backup file here, or browse from your device')}
+                  {t(
+                    'Drop a .sqlite3 backup file here, or browse from your device',
+                  )}
                 </Text>
                 <Text className="text-xs text-muted-foreground">
                   {t('Only .sqlite3 game world exports are supported.')}

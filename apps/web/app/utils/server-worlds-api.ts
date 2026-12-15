@@ -28,9 +28,9 @@ export type LeaseChangeEvent = {
 export class PocketNetworkError extends Error {
   public constructor(
     message = 'Unable to reach Pocket server.',
-    cause?: unknown,
+    options?: { cause?: unknown },
   ) {
-    super(message, cause !== undefined ? { cause } : undefined);
+    super(message, options);
     this.name = 'PocketNetworkError';
   }
 }
@@ -92,13 +92,14 @@ const fetchWithTimeout = async (
       throw error;
     }
     if (timedOut) {
-      throw new PocketNetworkError(
-        'Timed out contacting Pocket server.',
-        error,
-      );
+      throw new PocketNetworkError('Timed out contacting Pocket server.', {
+        cause: error,
+      });
     }
     if (error instanceof TypeError) {
-      throw new PocketNetworkError('Unable to reach Pocket server.', error);
+      throw new PocketNetworkError('Unable to reach Pocket server.', {
+        cause: error,
+      });
     }
     throw error;
   } finally {
@@ -471,7 +472,9 @@ export const checkinServerWorld = async (
     await throwResponseError(response);
   }
   const result = (await response.json()) as { ok?: boolean };
-  if (!result.ok) throw new Error('Another device took over before handoff.');
+  if (!result.ok) {
+    throw new Error('Another device took over before handoff.');
+  }
 };
 
 export type WorldBackup = { id: string; createdAt: number };
@@ -489,7 +492,9 @@ export const listWorldBackups = async (
     cache: 'no-store',
     timeoutMs: 12_000,
   });
-  if (!response.ok) await throwResponseError(response);
+  if (!response.ok) {
+    await throwResponseError(response);
+  }
   return response.json();
 };
 
@@ -508,10 +513,13 @@ export const restoreWorldBackup = async (
       timeoutMs: 45_000,
     },
   );
-  if (!response.ok) await throwResponseError(response);
+  if (!response.ok) {
+    await throwResponseError(response);
+  }
   const result = (await response.json()) as { version?: number };
-  if (result.version !== baseVersion + 1)
+  if (result.version !== baseVersion + 1) {
     throw new Error('Restore was not confirmed.');
+  }
 };
 
 export const downloadServerWorldSnapshot = async (

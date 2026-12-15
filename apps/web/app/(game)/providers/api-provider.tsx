@@ -210,7 +210,14 @@ export const ApiProvider = ({
       serverSlug,
       syncNow,
     };
-  }, [apiWorker, createFetcher, exportLocalBackup, playMode, serverSlug, syncNow]);
+  }, [
+    apiWorker,
+    createFetcher,
+    exportLocalBackup,
+    playMode,
+    serverSlug,
+    syncNow,
+  ]);
 
   return <ApiContext value={value}>{children}</ApiContext>;
 };

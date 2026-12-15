@@ -374,28 +374,26 @@ const OasisBonusFinderPage = () => {
 
     items.sort((a, b) => {
       if (sortBy === 'totalBonus') {
-        const aTotal = a.nearbyOases.reduce(
-          (sum, oasis) => sum + getOasisTotalBonus(oasis.bonusType),
-          0,
-        );
-        const bTotal = b.nearbyOases.reduce(
-          (sum, oasis) => sum + getOasisTotalBonus(oasis.bonusType),
-          0,
-        );
+        let aTotal = 0;
+        for (const oasis of a.nearbyOases) {
+          aTotal += getOasisTotalBonus(oasis.bonusType);
+        }
+        let bTotal = 0;
+        for (const oasis of b.nearbyOases) {
+          bTotal += getOasisTotalBonus(oasis.bonusType);
+        }
         return bTotal - aTotal || a.distance - b.distance;
       }
 
       if (sortBy === 'cropBonus') {
-        const aCrop = a.nearbyOases.reduce(
-          (sum, oasis) =>
-            sum + getOasisCropBonus(oasis.resource, oasis.bonusType),
-          0,
-        );
-        const bCrop = b.nearbyOases.reduce(
-          (sum, oasis) =>
-            sum + getOasisCropBonus(oasis.resource, oasis.bonusType),
-          0,
-        );
+        let aCrop = 0;
+        for (const oasis of a.nearbyOases) {
+          aCrop += getOasisCropBonus(oasis.resource, oasis.bonusType);
+        }
+        let bCrop = 0;
+        for (const oasis of b.nearbyOases) {
+          bCrop += getOasisCropBonus(oasis.resource, oasis.bonusType);
+        }
         return bCrop - aCrop || a.distance - b.distance;
       }
 

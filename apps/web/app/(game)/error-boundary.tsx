@@ -17,10 +17,10 @@ import {
   serializeError,
 } from '@pillage-first/utils/errors';
 import { GameErrorContent } from 'app/(game)/components/game-error-content';
+import { PocketSaveTimes } from 'app/(game)/components/pocket-save-times';
 import { exportBrowserGameWorldDatabase } from 'app/(public)/(game-worlds)/hooks/use-game-world-actions';
 import { HeadLinks } from 'app/components/head-links';
 import { ThemedDocument } from 'app/components/themed-document';
-import { PocketSaveTimes } from 'app/(game)/components/pocket-save-times';
 import { Button } from 'app/components/ui/button';
 import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
@@ -195,8 +195,9 @@ export const ErrorBoundary = () => {
                       !window.confirm(
                         'Replace this device’s local save with the Pocket server copy? Unsynced edits will be lost.',
                       )
-                    )
+                    ) {
                       return;
+                    }
                     setPendingWorldOpenAction(error.slug, {
                       forceCheckout: true,
                       expectedVersion: error.serverVersion,
@@ -236,8 +237,9 @@ export const ErrorBoundary = () => {
                           !window.confirm(
                             'Overwrite the Pocket server save and take over this world?',
                           )
-                        )
+                        ) {
                           return;
+                        }
                         setPendingWorldOpenAction(error.slug, {
                           forceCheckout: true,
                           expectedVersion: error.serverVersion,

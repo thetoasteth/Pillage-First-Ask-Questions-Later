@@ -495,10 +495,7 @@ type BuildingBenefitItemProps = PropsWithChildren<{
   label: string;
 }>;
 
-const BuildingBenefitItem = ({
-  label,
-  children,
-}: BuildingBenefitItemProps) => {
+const BuildingBenefitItem = ({ label, children }: BuildingBenefitItemProps) => {
   return (
     <span className="flex flex-col gap-0.5 rounded-md border border-border px-2 py-1">
       <span className="text-xs text-muted-foreground whitespace-nowrap">

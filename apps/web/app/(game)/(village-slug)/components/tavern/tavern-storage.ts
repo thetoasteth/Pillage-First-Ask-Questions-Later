@@ -297,7 +297,7 @@ export const mergeTavernStates = (
     const a = local.unlockedAchievements[achievement.id];
     const b = remote.unlockedAchievements[achievement.id];
     if (a && b) {
-      unlockedAchievements[achievement.id] = a <= b ? a : b;
+      unlockedAchievements[achievement.id] = a.localeCompare(b) <= 0 ? a : b;
     } else if (a || b) {
       unlockedAchievements[achievement.id] = a ?? b;
     }
@@ -389,10 +389,11 @@ const writeStateLocally = (next: TavernState): void => {
 
 const reconcileTavern = async (pull: boolean, keepalive?: boolean) => {
   try {
+    let shouldPull = pull;
     // A stale PUT returns the current state and ETag. Merge with the latest
     // local moves (including any made while waiting), then retry conditionally.
     for (let attempt = 0; attempt < 4; attempt++) {
-      const read = pull || !revision;
+      const read = shouldPull || !revision;
       const response = await fetch('/api/tavern', {
         cache: 'no-store',
         keepalive,
@@ -408,7 +409,9 @@ const reconcileTavern = async (pull: boolean, keepalive?: boolean) => {
               body: JSON.stringify(getTavernState()),
             }),
       });
-      if (!response.ok && response.status !== 409) break;
+      if (!response.ok && response.status !== 409) {
+        break;
+      }
       revision = response.headers.get('ETag');
       const payload = (await response.json()) as { state?: unknown };
       const local = getTavernState();
@@ -418,12 +421,18 @@ const reconcileTavern = async (pull: boolean, keepalive?: boolean) => {
         const remote = parseTavernState(JSON.stringify(payload.state));
         const merged = mergeTavernStates(local, remote);
         const serialized = JSON.stringify(merged);
-        if (serialized !== JSON.stringify(local)) writeStateLocally(merged);
+        if (serialized !== JSON.stringify(local)) {
+          writeStateLocally(merged);
+        }
         hasPendingUpload = serialized !== JSON.stringify(remote);
       }
-      if (!hasPendingUpload) return;
-      if (!revision) break;
-      pull = false;
+      if (!hasPendingUpload) {
+        return;
+      }
+      if (!revision) {
+        break;
+      }
+      shouldPull = false;
     }
   } catch {
     // The local copy is persisted. Re-read before sending after a disconnect.
@@ -436,15 +445,23 @@ const syncTavern = async (
   pull: boolean,
   keepalive?: boolean,
 ): Promise<void> => {
-  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) return;
-  while (inFlightSync) await inFlightSync;
-  if (!pull && !hasPendingUpload) return;
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
+    return;
+  }
+  while (inFlightSync) {
+    await inFlightSync;
+  }
+  if (!pull && !hasPendingUpload) {
+    return;
+  }
   const task = reconcileTavern(pull, keepalive);
   inFlightSync = task;
   try {
     await task;
   } finally {
-    if (inFlightSync === task) inFlightSync = null;
+    if (inFlightSync === task) {
+      inFlightSync = null;
+    }
   }
 };
 

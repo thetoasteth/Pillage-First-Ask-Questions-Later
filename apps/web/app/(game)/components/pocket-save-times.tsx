@@ -17,11 +17,14 @@ export const PocketSaveTimes = ({
   const local = getLocalWorldSyncMeta(slug);
   const [serverTime, setServerTime] = useState(savedAt);
   useEffect(() => {
+    void version;
     let active = true;
     setServerTime(savedAt);
     void fetchServerWorld(slug, { timeoutMs: 8_000 })
       .then((world) => {
-        if (active && world?.savedAt) setServerTime(world.savedAt);
+        if (active && world?.savedAt) {
+          setServerTime(world.savedAt);
+        }
       })
       .catch(() => {});
     return () => {

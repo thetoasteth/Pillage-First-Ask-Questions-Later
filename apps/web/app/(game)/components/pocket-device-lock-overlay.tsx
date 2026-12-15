@@ -1,10 +1,10 @@
-import { PocketSaveTimes } from 'app/(game)/components/pocket-save-times';
 import { use, useState, useSyncExternalStore } from 'react';
 import { LuDownload, LuLaptop, LuLock, LuRefreshCw } from 'react-icons/lu';
 import { RxExit } from 'react-icons/rx';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { env } from '@pillage-first/utils/env';
+import { PocketSaveTimes } from 'app/(game)/components/pocket-save-times';
 import { ApiContext } from 'app/(game)/providers/api-context';
 import { closeApiWorker } from 'app/(game)/providers/utils/api-worker-manager';
 import { Button } from 'app/components/ui/button';
@@ -77,8 +77,9 @@ const PocketDeviceLockOverlayInner = () => {
       !window.confirm(
         'Replace this device’s local save? Unsynced edits will be lost.',
       )
-    )
+    ) {
       return;
+    }
     setBusyAction('takeover');
     try {
       setPendingWorldOpenAction(serverSlug, {
@@ -108,8 +109,9 @@ const PocketDeviceLockOverlayInner = () => {
       !window.confirm(
         'Overwrite the Pocket server save and take over this world?',
       )
-    )
+    ) {
       return;
+    }
     setBusyAction('overwrite');
     try {
       const ok = await syncNow({ force: true });

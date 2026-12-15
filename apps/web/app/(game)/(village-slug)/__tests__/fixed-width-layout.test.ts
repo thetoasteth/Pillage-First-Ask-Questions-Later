@@ -37,10 +37,7 @@ describe('resolveFixedWidthReturnTarget', () => {
       resolveFixedWidthReturnTarget('/game/world-1/capital/hero', 'resources'),
     ).toBe('resources');
     expect(
-      resolveFixedWidthReturnTarget(
-        '/game/world-1/capital/quests',
-        'village',
-      ),
+      resolveFixedWidthReturnTarget('/game/world-1/capital/quests', 'village'),
     ).toBe('village');
     expect(
       resolveFixedWidthReturnTarget(

@@ -575,11 +575,12 @@ export const UnitImprovement = () => {
   const { errorBag: hasEnoughGranaryCapacityErrorBag } =
     useHasEnoughStorageCapacity('granaryCapacity', upgradeCost);
 
-  const smithyLevel = currentVillage.buildingFields.reduce(
-    (maxLevel, { buildingId, level }) =>
-      buildingId === 'SMITHY' ? Math.max(maxLevel, level) : maxLevel,
-    0,
-  );
+  let smithyLevel = 0;
+  for (const { buildingId, level } of currentVillage.buildingFields) {
+    if (buildingId === 'SMITHY') {
+      smithyLevel = Math.max(smithyLevel, level);
+    }
+  }
 
   const isSmithyLevelHigherThanNextUpgradeLevel =
     smithyLevel >= unitVirtualLevel + 1;

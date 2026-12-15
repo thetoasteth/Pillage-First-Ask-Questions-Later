@@ -172,7 +172,11 @@ export const spawnRandomTile = (
   board: VillageMergeBoard,
   nextTileId: number,
   random: () => number = Math.random,
-): { board: VillageMergeBoard; nextTileId: number; spawnedValue: number | null } => {
+): {
+  board: VillageMergeBoard;
+  nextTileId: number;
+  spawnedValue: number | null;
+} => {
   const empty = getEmptyCells(board);
   if (empty.length === 0) {
     return { board, nextTileId, spawnedValue: null };
@@ -326,7 +330,9 @@ const slideLineLeft = (
     const after = result[i];
     if (
       (before === null) !== (after === null) ||
-      (before && after && (before.id !== after.id || before.value !== after.value))
+      (before &&
+        after &&
+        (before.id !== after.id || before.value !== after.value))
     ) {
       moved = true;
       break;
