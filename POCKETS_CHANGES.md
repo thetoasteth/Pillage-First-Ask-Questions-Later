@@ -123,6 +123,7 @@
 - Make desktop Population and Culture Points readouts borderless and remove inner nested borders inside the Hero pill
 - Give desktop Hero HUD pill roomier spacing and separate the status icon from the avatar badge
 - Clarify startup splash download messages to state assets and worlds are downloaded from your Pocket server
+- Include Jure Rotar in the in-game Forked from Pillage First! attribution link
 - Add bold high-readability cartoon building packs for Romans, Gauls, Huns, and Spartans plus Spartan Cyclopean wall backdrops
 - Content-hash illustrations in the Pocket asset manifest and bust stale illustration caches automatically after rebuilds
 - Center level badges on village buildings while keeping resource field badges bottom-right anchored
@@ -144,3 +145,15 @@
 - Show the hero status badge on the mobile hero chip
 - Drop borders from mobile hero badges to match desktop
 - Add vertical breathing room to the desktop header second row
+
+- Unify inner tile height, corner radius, and shell padding across Construction Queue, Training Queue, and Stationed Troops HUD docks
+- Balance village building sizes by architectural tier, anchor building bases and badges cleanly, and pull courtyard slots clear of foreground walls and gatehouses across all tribes
+- Add on-map Village Arrange mode to freely drag buildings and empty plots inside the courtyard without stacking, flip buildings horizontally, and sync layouts across devices in /data/village-layouts.json
+- Replace Roman Main Building, Embassy, and Barracks with base-free 2:1 isometric sprites and add a matching Roman Smithy illustration
+- Show tooltip on active building tab bookmarks explaining how default tab bookmarking works
+
+- Fix returning troop movements (including Hero adventure returns to a 0|0 village) showing as outgoing instead of incoming
+- Add three Roman building sprites for a 2:1 isometric grid
+- Persist Show/Hide level badges independently per screen (Resources vs Village)
+- Align remaining Roman and Spartan buildings to the base-free 2:1 isometric grid and clean trapped white background cutouts across all six tribes
+- Update READMEs with populated six-tribe village previews and Roman/Spartan building galleries for v0.7.3

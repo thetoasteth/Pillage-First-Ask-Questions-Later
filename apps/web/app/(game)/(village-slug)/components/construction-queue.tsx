@@ -46,8 +46,8 @@ import {
 import { Icon } from 'app/components/icon';
 import { formatTime } from 'app/utils/time';
 
-const iconClassName =
-  'text-2xl lg:text-3xl bg-card px-2 py-2.5 box-content border rounded-sm transition-colors';
+const emptySlotClassName =
+  'flex size-12 items-center justify-center rounded-sm border bg-card transition-colors';
 
 type DropTargetStatus = 'valid' | 'invalid';
 
@@ -282,7 +282,7 @@ const CompactConstructionQueueBuilding = ({
       aria-label={t(`BUILDINGS.${buildingEvent.buildingId}.NAME`)}
       aria-pressed={isSelected}
       className={clsx(
-        'relative flex flex-col overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color,opacity] non-selectable',
+        'relative flex h-12 min-w-12 flex-col overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color,opacity] non-selectable',
         isSelected
           ? 'border-primary/70'
           : isMissingResources
@@ -296,7 +296,7 @@ const CompactConstructionQueueBuilding = ({
         dropTargetStatus === 'invalid' &&
           "before:pointer-events-none before:absolute before:inset-0 before:bg-red-500/15 before:content-['']",
         isScheduledEvent
-          ? 'touch-none cursor-grab active:cursor-grabbing'
+          ? 'items-center justify-center touch-none cursor-grab active:cursor-grabbing'
           : 'cursor-pointer',
       )}
       data-tooltip-content={isAtRisk ? readinessTooltip : undefined}
@@ -314,7 +314,7 @@ const CompactConstructionQueueBuilding = ({
     >
       {isScheduledEvent ? (
         <>
-          <LuConstruction className="box-content px-2.5 py-2.5 text-2xl text-muted-foreground" />
+          <LuConstruction className="text-2xl text-muted-foreground" />
           {isAtRisk && (
             <LuCircleAlert
               aria-hidden="true"
@@ -328,9 +328,11 @@ const CompactConstructionQueueBuilding = ({
         </>
       ) : (
         <>
-          <LuConstruction className="box-content px-2.5 pb-4 pt-1 text-2xl text-muted-foreground" />
+          <span className="flex flex-1 items-center justify-center px-1.5">
+            <LuConstruction className="text-[22px] text-muted-foreground" />
+          </span>
           <Countdown
-            className="absolute bottom-0 left-0 w-full border-t border-border bg-background text-center text-2xs leading-none transition-colors"
+            className="w-full border-t border-border bg-background px-1 py-0.5 text-center text-2xs leading-none transition-colors"
             endsAt={buildingEvent.startsAt + buildingEvent.duration}
           />
         </>
@@ -377,7 +379,10 @@ const ConstructionQueueEventSlot = ({
       : undefined;
 
   return (
-    <li data-scheduled-upgrade-id={isScheduledEvent ? event.id : undefined}>
+    <li
+      className={clsx(!showDetails && 'flex shrink-0')}
+      data-scheduled-upgrade-id={isScheduledEvent ? event.id : undefined}
+    >
       {showDetails ? (
         <ConstructionQueueBuilding
           buildingEvent={event}
@@ -543,15 +548,20 @@ const ConstructionQueueContent = ({
     if (slot.type !== 'building') {
       const isActiveDockSlot = !showDetails && isExtended;
       return (
-        <li key={slot.id}>
-          <ImHammer
+        <li
+          className={clsx(!showDetails && 'flex shrink-0')}
+          key={slot.id}
+        >
+          <span
             className={clsx(
-              iconClassName,
+              emptySlotClassName,
               isActiveDockSlot
                 ? 'border-primary/70 text-foreground'
                 : 'border-border text-muted-foreground',
             )}
-          />
+          >
+            <ImHammer className="text-2xl" />
+          </span>
         </li>
       );
     }
@@ -645,10 +655,10 @@ const ConstructionQueueContent = ({
           </span>
         </button>
       ) : (
-        <ul className="flex max-w-full items-center gap-1 overflow-x-auto rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
+        <ul className="flex max-w-full items-stretch gap-1 overflow-x-auto rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
           {visibleSlots.map((slot) => renderSlot(slot, false))}
 
-          <li className="shrink-0">
+          <li className="flex shrink-0">
             <button
               aria-expanded={isExtended}
               aria-label={
@@ -657,7 +667,7 @@ const ConstructionQueueContent = ({
                   : t('Expand construction queue')
               }
               className={clsx(
-                'inline-flex flex-col items-center gap-0.5 rounded-sm border bg-muted px-0.5 py-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
+                'flex h-12 min-w-10 flex-col items-center justify-center gap-0.5 rounded-sm border bg-muted px-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
                 atRiskCount > 0 ? 'border-destructive/60' : 'border-border',
               )}
               data-tooltip-content={atRiskTooltip}
@@ -666,13 +676,13 @@ const ConstructionQueueContent = ({
               type="button"
             >
               {isExtended ? (
-                <LuChevronDown className="text-2xl" />
+                <LuChevronDown className="size-5" />
               ) : (
-                <LuChevronUp className="text-2xl" />
+                <LuChevronUp className="size-5" />
               )}
               <span
                 className={clsx(
-                  'inline-flex min-w-7 items-center justify-center gap-0.5 text-center text-xs font-semibold tabular-nums leading-none',
+                  'inline-flex items-center justify-center gap-0.5 text-center text-xs font-semibold tabular-nums leading-none',
                   atRiskCount > 0 && 'text-destructive',
                 )}
               >

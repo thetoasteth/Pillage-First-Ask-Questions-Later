@@ -6,11 +6,12 @@ import {
   createStaticHandler,
 } from './static.ts';
 import { createTavernHandler } from './tavern.ts';
+import { createVillageLayoutHandler } from './village-layout.ts';
 
 const mutatingMethods = new Set(['DELETE', 'PATCH', 'POST', 'PUT']);
 const maxJsonRequestBytes = 64 * 1024;
 const maxRpcRequestBytes = 1024 * 1024;
-const hostHeaderPattern = /^[A-Za-z0-9.\-:\[\]]+$/u;
+const hostHeaderPattern = /^[A-Za-z0-9.\-:[\]]+$/u;
 const chunkUploadPathPattern = /^\/api\/uploads\/[^/]+\/chunks\/\d+$/u;
 const worldImportPath = '/api/worlds/import';
 const worldSnapshotPathPattern = /^\/api\/worlds\/[^/]+\/snapshot$/u;
@@ -156,6 +157,9 @@ export const createPocketHandler = ({
   const allowedOriginSet = new Set(allowedOrigins);
   const handleStatic = createStaticHandler(clientDir, { compression });
   const handleTavern = dataDir ? createTavernHandler(dataDir) : null;
+  const handleVillageLayout = dataDir
+    ? createVillageLayoutHandler(dataDir)
+    : null;
   let cachedAssetManifestPromise: Promise<AssetManifest> | null = null;
 
   const handleRequest = async (request: Request): Promise<Response> => {
@@ -250,6 +254,10 @@ export const createPocketHandler = ({
 
       if (handleTavern && pathname === '/api/tavern') {
         return handleTavern(apiRequest);
+      }
+
+      if (handleVillageLayout && pathname === '/api/village-layout') {
+        return handleVillageLayout(apiRequest);
       }
 
       if (

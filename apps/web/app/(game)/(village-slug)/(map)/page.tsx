@@ -452,7 +452,10 @@ const MapPageContents = () => {
         continue;
       }
 
-      const isOutgoing = movement.originatingTileId === currentVillage.tileId;
+      const isOutgoing =
+        movement.type === 'troopMovementReturn'
+          ? movement.targetTileId !== currentVillage.tileId
+          : movement.originatingTileId === currentVillage.tileId;
       const remoteTileId = isOutgoing
         ? movement.targetTileId
         : movement.originatingTileId;
@@ -580,7 +583,10 @@ const MapPageContents = () => {
         const nextX = String(clampedX);
         const nextY = String(clampedY);
 
-        if (url.searchParams.get('x') === nextX && url.searchParams.get('y') === nextY) {
+        if (
+          url.searchParams.get('x') === nextX &&
+          url.searchParams.get('y') === nextY
+        ) {
           return;
         }
 

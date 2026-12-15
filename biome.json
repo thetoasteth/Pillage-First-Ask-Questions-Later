@@ -98,7 +98,7 @@
   },
   "overrides": [
     {
-      "includes": ["apps/remote-api/src/**/*.ts"],
+      "includes": ["apps/remote-api/src/**/*.ts", "pocket/**/*.ts"],
       "linter": {
         "rules": {
           "style": {

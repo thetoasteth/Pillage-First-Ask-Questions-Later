@@ -57,7 +57,6 @@ const TroopMovement = ({ type, events, href }: TroopMovementProps) => {
 
   const content = (
     <div
-      aria-label={href ? undefined : tooltipContent}
       data-tooltip-id="general-tooltip"
       data-tooltip-content={tooltipContent}
       className={clsx(
@@ -67,6 +66,7 @@ const TroopMovement = ({ type, events, href }: TroopMovementProps) => {
           : 'bg-card/95 border-border hover:bg-accent',
       )}
     >
+      {!href && <span className="sr-only">{tooltipContent}</span>}
       <span className="inline-flex gap-2 min-w-16">
         <Icon
           type={type}
@@ -161,9 +161,10 @@ const GatherersHutGatheringTripMovement = () => {
   );
 };
 
-const partitionTroopMovementEvents = (
+export const partitionTroopMovementEvents = (
   events: ReturnType<typeof useVillageTroopMovements>['troopMovements'],
   currentVillageId: number,
+  currentTileId: number,
 ) => {
   // Raid, attack, oasis-occupation
   const outgoingOffensiveMovementEvents: typeof events = [];
@@ -185,10 +186,18 @@ const partitionTroopMovementEvents = (
       adventureMovementEvents.push(event);
       continue;
     }
+    if (event.type === 'troopMovementReturn') {
+      const isIncoming = event.targetTileId === currentTileId;
+
+      const target = isIncoming
+        ? incomingDeploymentMovementEvents
+        : outgoingDeploymentMovementEvents;
+      target.push(event);
+      continue;
+    }
     if (
       event.type === 'troopMovementReinforcements' ||
-      event.type === 'troopMovementRelocation' ||
-      event.type === 'troopMovementReturn'
+      event.type === 'troopMovementRelocation'
     ) {
       const isIncoming = event.originatingVillageId !== currentVillageId;
 
@@ -237,7 +246,11 @@ const TroopMovementsContent = () => {
     outgoingDeploymentMovementEvents,
     incomingDeploymentMovementEvents,
     adventureMovementEvents,
-  } = partitionTroopMovementEvents(troopMovements, currentVillage.id);
+  } = partitionTroopMovementEvents(
+    troopMovements,
+    currentVillage.id,
+    currentVillage.tileId,
+  );
 
   const rallyPoint = useMemo(() => {
     return currentVillage.buildingFields.find((field) => field.id === 39);

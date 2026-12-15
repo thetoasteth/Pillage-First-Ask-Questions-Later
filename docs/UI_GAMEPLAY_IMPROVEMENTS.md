@@ -9,6 +9,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 ## Map & Combat Simulator
 
 ### Open in Simulator from Unoccupied Oases
+
 - **What changed:** Added an **Actions → Open in simulator** link to unoccupied oasis popups on the Map.
 - **Why it helps:** Eliminates manually transcribing animal icons and counts from the Map into the Rally Point Simulator.
 - **How it works:**
@@ -25,6 +26,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 ## HUD, Queues & Resource Planning
 
 ### Tidier Desktop Header (Settings Menu + Status Card)
+
 - **What changed:** The desktop top-right row now shows only **Tavern**, **Statistics** and a **⚙ menu**; Keyboard shortcuts, theme toggle, Preferences and Logout moved into that menu. Population, Culture points and the Hero chip are grouped into a single status card on the second row.
 - **Why it helps:** Gameplay actions (Tavern notifications, Statistics) stand out from app chrome, Logout is no longer a one-click mis-tap next to Settings, and the right-hand stats line up with the village selector instead of floating as unlabeled numbers.
 - **How it works:**
@@ -36,8 +38,8 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/layout.tsx`
   - `apps/web/app/components/ui/dropdown-menu.tsx`
 
-
 ### Expandable Troop Training Queue HUD Card
+
 - **What changed:** Added a top-right edge-docked expandable HUD card mirroring the Construction Queue, including active **Smithy** unit improvements.
 - **Why it helps:** Makes active and queued unit training/healing and ongoing Smithy unit upgrades visible from any screen without opening each military building individually.
 - **How it works:**
@@ -50,6 +52,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/layout.tsx`
 
 ### Projected Resource Readiness Warnings on Scheduled Upgrades
+
 - **What changed:** Added projected resource readiness warnings to scheduled building upgrades in both the Construction Queue HUD card and the Village Overview construction table.
 - **Why it helps:** Prevents surprise auto-cancellations by alerting you upfront when a scheduled upgrade won't have enough resources—or will be cancelled alongside an earlier failing upgrade on the same field—by the time its slot starts, without flagging builds that production will cover in time.
 - **How it works:**
@@ -63,6 +66,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/components/village-construction-table.tsx`
 
 ### Resource Bar Storage Countdown Tooltips
+
 - **What changed:** Added hover tooltips to the progress bar and countdown timer on each top-bar resource counter.
 - **Why it helps:** Makes it immediately clear what each resource countdown represents (time until Warehouse/Granary fills or runs empty) along with the exact projected clock time.
 - **How it works:**
@@ -72,11 +76,13 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/components/__tests__/resource-counter.test.ts`
 
 ### Getting Started Guide
+
 - **What changed:** Added an in-game **Getting Started** guide page under Resources navigation to help new players learn early-game progression.
 - **Key files:**
   - `apps/web/app/(public)/(getting-started)/`
 
 ### Cleaner Notifications with Building & Resource Artwork
+
 - **What changed:** Simplified browser notification titles and bodies so they no longer clip or repeat details, attached matching building/resource illustrations as browser notification icons (with app-icon fallback and click-to-focus), and added matching illustrated thumbnails to in-app toast popups.
 - **Key files:**
   - `apps/web/app/(game)/components/notifier.tsx`
@@ -86,7 +92,23 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ## Resources & Village Views
 
+### On-Map Village Arrange Mode (Free Drag, Horizontal Flip & Cross-Device Sync)
+
+- **What changed:** Added an **Arrange village** toggle next to the top-right level-badge eye button on the Village screen so you can freely drag buildings and empty `+` plots inside the courtyard, flip any building horizontally (`↔`), or reset back to defaults.
+- **Why it helps:** Lets you customize how your village looks and orient entrances toward the central plaza or roads without leaving the illustrated map or breaking upstream slot mechanics.
+- **How it works:**
+  - Dragging clamps automatically inside a wall-safe courtyard ellipse clear of the perimeter walls, all four gatehouses, and the central Main Building (`#38`), updating 2.5D depth sorting (`z-index`) live as you drag.
+  - Changes persist immediately to `localStorage` and sync across devices via `GET/PUT /api/village-layout` (`DATA_DIR/village-layouts.json`) with ETag/If-Match per-village timestamp merging, flushing automatically on tab hide and device handoff.
+- **Key files:**
+  - `pocket/village-layout.ts`
+  - `pocket/handler.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/utils/village-courtyard-geometry.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/utils/village-layout-storage.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/building-field.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/page.tsx`
+
 ### Compact Corner-Anchored Level Badges & Clean-View Toggle
+
 - **What changed:** Moved field and building level badges from dead-center to a compact bottom-right base anchor and added a persistent **Hide / Show level badges** eye toggle in the top-right corner of the map frame.
 - **Why it helps:** Keeps building roofs, facades, and low-profile structures like the Cranny unobstructed while preserving one-click upgrading and letting you admire your village cleanly at any time (actively upgrading/queued badges always remain visible, and hovering any building reveals its badge).
 - **Key files:**
@@ -97,11 +119,13 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/(village)/page.tsx`
 
 ### Center Village Hover Summary Tooltip
+
 - **What changed:** Hovering the miniature center village on the Resources view now displays a summary tooltip with village name, coordinates, population, built slots, wall level, Warehouse/Granary capacity, and active construction queue count.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/(village)/page.tsx`
 
 ### Main Building Locked to Center Slot
+
 - **What changed:** Enforced that the Main Building can only be built in or kept on center slot `38` on both frontend and backend, keeping village layouts anchored around the center castle.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/main-building/components/utils/building-field-rearrangement.ts`
@@ -109,6 +133,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `packages/api/src/utils/buildings.ts`
 
 ### Complete Building Artwork, All 6 Tribe Packs & On-Demand Tribe Asset Loading
+
 - **What changed:** Added unique illustrated artwork for all 13 previously reused building types, dedicated walled & unwalled valley/courtyard backdrops for all 6 tribes (**Egyptians**, **Romans**, **Teutons**, **Gauls**, **Huns**, and **Spartans**) matching each tribe's in-game wall type (Stone Wall, City Wall, Earth Wall, Palisade, Makeshift Wall, Cyclopean Defensive Wall), bold high-readability building packs for all 6 tribes (**Teutons/default** 21 refreshed, **Egyptians** 33, **Romans** 21, **Gauls** 19, **Huns** 19, and **Spartans** 8 Greek landmarks + Roman classical utility fallback), bold cartoon Wheat Field, warm-ochre Clay Pit, and grass-free Iron Mine resource sprites, and tribe-scoped lazy preloading with content-hashed illustration cache invalidation.
 - **Why it helps:** Gives every building type and every playable tribe its own distinct visual identity without bloating downloads for players of other tribes or duplicating shared files on disk.
 - **How it works:**
@@ -127,6 +152,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 ## Hero, Auctions & Unified Tables
 
 ### Unified Container-Fitting Tables & Polished Hero / Auctions Screens
+
 - **What changed:** Upgraded the shared `Table`, `UnitTable`, `OverflowContainer`, `TabPanel`, and `FixedWidthLayout` card styling across the entire game to a single cohesive rounded-card visual language, and tightened column layouts across **Hero → Adventures**, **Hero → Auctions** (Buy, Sell, Pending sales, Trade history), **Reports**, **Statistics**, **Village Construction**, **Troop Training**, and **Player Profiles**.
 - **Why it helps:** Eliminates horizontal clipping and inconsistent spreadsheet borders across the fixed-width game cards (`max-w-xl`) on both desktop and narrow mobile screens, while making Hero Adventures and Auctions much faster to scan.
 - **How it works:**
@@ -159,6 +185,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 ## Navigation, Planning & Workflow Polish (Frontend UX Audit)
 
 ### Desktop Hero HUD, Multi-Village Controls, Keyboard Shortcuts, Click-Outside Return & Collision-Free HUD
+
 - **What changed:** Restored the Hero indicator (avatar, HP/XP bars, dead/away badge, level-up star, rich tooltip) to the desktop top bar, added `<` / `>` Previous/Next village switcher buttons (with population counts in the village dropdown), turned Culture Points into a clickable Overview link with expansion progress tooltips, added a 1-click light/dark theme toggle, wired global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`[`/`]`/`?`), added click/tap outside the main detail card (`FixedWidthLayout`) to return straight to the **Resources** or **Village** view (matching the active building/resource route or last visited main screen while ignoring drags, text selections, HUD panels, and open modals/menus), made `TroopList` collapsible/accessible, and hid `TrainingQueue` on `/map` so map controls never collide.
 - **Why it helps:** Gives desktop players immediate visibility into Hero status and village expansion while making multi-village navigation instantaneous and eliminating overlapping floating HUD panels across desktop, tablet, and mobile viewports.
 - **Key files:**
@@ -169,6 +196,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/components/troop-movements.tsx`
 
 ### World Map Navigation, Movement Badges & Oasis Finder Upgrades
+
 - **What changed:** Added a floating coordinate jump `(x|y)` & recenter bar, Arrow/WASD panning and `+`/`-` zoom (persisted in `localStorage`), URL coordinate sync & target tile highlighting, distinct blue borders for player-owned oases, translucent theme-aware coordinate rulers, active troop-movement map tile badges (`shouldShowTroopMovements`), direct **Simulate** actions in Oasis Animal Finder, and client-side sorting + village origin presets across both Oasis Finders.
 - **Why it helps:** Removes tedious manual map scrolling, makes your own oases and incoming/outgoing map targets immediately scannable, and lets players jump straight from Oasis Animal Finder into the Combat Simulator.
 - **Key files:**
@@ -179,6 +207,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/(oasis-bonus-finder)/page.tsx`
 
 ### Live Send-Troops, Marketplace & Building Affordability Planning Aids
+
 - **What changed:** Added a live target/distance/travel-time/arrival/carry-capacity preview bar to Send Troops, live selected-resource/merchant/travel-time summary plus **Split evenly** & **Clear** buttons in Marketplace, time-to-afford countdowns on building costs and field tooltips, search + **Buildable now** filtering and thumbnails on Construction Tabs, illustrated Rearrange Buildings preview with lock badges, and Hero/village-defense prefill + stale-result notice in the Combat Simulator.
 - **Why it helps:** Eliminates clicking through confirmation modals just to check travel durations, merchant usage, or when a building becomes affordable.
 - **Key files:**
@@ -190,6 +219,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/rally-point/components/simulator/components/combat-simulator-load-troops-button.tsx`
 
 ### Quest Overflow Warnings, Reports Triage, Hero Attributes & Per-Event Notifications
+
 - **What changed:** Added live Warehouse/Granary overflow warnings + confirmation before claiming resource quest rewards (plus Village/Global collectable badges and status filtering), top + keyboard (`←`/`→`/`Esc`) Report Detail navigation with Unread-tab position preservation and Select-All/Clear filter controls, live Hero attribute `+delta` previews + 1-click resource production selector + touch/keyboard-accessible `ItemTooltip`, client-side search/filters/jump-to-rank on Statistics & Player Profiles, a per-event Toast/Browser notification preferences matrix, and destructive confirmation dialogs across World Deletion, Reports, Trade Routes, Farm Lists, Abandon Oasis, and active build cancellation.
 - **Why it helps:** Prevents accidental resource waste and irreversible deletions while speeding up daily triage across Quests, Reports, Auctions, Hero, and Rankings.
 - **Key files:**
@@ -202,6 +232,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(public)/(game-worlds)/(index)/components/server-card.tsx`
 
 ### Clearer Numbers, Wider Desktop Pages & Focused Training Tabs
+
 - **What changed:** Building benefits now show labelled metrics (Population, Culture points, Capacity, Production /h, Training/Construction time) without false up-arrows on unchanged values, plus one merged "Enough resources in … (at …)" line. Additional multi-instance building cards (Granary, Warehouse, Cranny, Great Granary, Great Warehouse) now show a `2nd copy` / `3rd copy` badge, an inline note explaining whether an existing copy must reach max level to unlock or that it stacks with existing copies, and an `Existing <Building> level X (max)` requirement link instead of `2. Granary`. Quest cards label the chain bar as "Step X of Y" separately from current-step progress. The village selector is capped in width and its 4-4-4-6 row is labelled **Fields** (same on map tile modals). Barracks/Stable/Workshop only list researched units, with an Academy hint. Desktop pages widen to 768px at ≥1280px so Statistics and the Combat Simulator fit. Long timers read `Xd HH:MM:SS`. The population badge links to Statistics. Unbuilt structures on Overview collapse into a compact list.
 - **Why it helps:** Removes misleading or ambiguous numbers and labels (field layout mistaken for stock, two conflicting quest fractions, unlabelled stat pairs, and `2. Granary` looking like a separate building tier) and stops tables and simulators clipping on desktop.
 - **Key files:**
@@ -243,6 +274,7 @@ The header sync icon opens **Preferences → Pocket sync & local play**. On desk
   - `apps/web/app/(public)/(game-worlds)/(index)/components/server-card.tsx`
 
 ### Zoomed, Pan-able Mobile Village & Resources View + Cleaner Mobile HUD
+
 - **What changed:** Upgraded the mobile (`< lg`) Resources and Village view from a squeezed letterboxed 16:10 strip to a full-height zoomed-in canvas (`~2.2×`) centered on the village with native finger drag-to-pan, edge directional pan arrows that auto-hide at boundaries, container-proportional (`@container` / `cqw`) building & resource sprites, and a quick **Zoom / Fit** toggle; decluttered the mobile top bar, collapsed the mobile resource bar to a sleek 2-row default (tap to expand capacity & timers), hid empty mobile Training/Troop corner cards, and slimmed the idle Construction Queue to a single compact pill.
 - **Why it helps:** Removes the large dead space above/below the map on phones, makes every building and resource field generous and easy to tap without badge collisions, and eliminates overlapping header pills and overflowing countdown timers.
 - **Key files:**
@@ -262,6 +294,7 @@ The header sync icon opens **Preferences → Pocket sync & local play**. On desk
 ## Village Tavern & Optional Mini-Games
 
 ### Achievement-Unlocked Tavern & Pillage 2048
+
 - **What changed:** Added an optional **Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) featuring an extensible browser-wide **Achievements** & **Games** hub with **Pillage 2048** as its first playable mini-game.
 - **Why it helps:** Gives players a completely optional, zero-balance-impact distraction while waiting on building timers—and surfaces unlockable mini-games and milestones right alongside Village and Global quests—without cluttering the illustrated Resources or Village views or touching core game mechanics / `.sqlite` saves.
 - **How it works:**

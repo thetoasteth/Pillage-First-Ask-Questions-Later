@@ -91,7 +91,10 @@ export const TroopMovementTable = ({ movement }: TroopMovementTableProps) => {
     currentVillage.tileId,
   );
 
-  const outgoing = movement.originatingTileId === currentVillage.tileId;
+  const outgoing =
+    movement.type === 'troopMovementReturn'
+      ? movement.targetTileId !== currentVillage.tileId
+      : movement.originatingTileId === currentVillage.tileId;
   const showOrigin = !outgoing;
 
   const otherVillage = (() => {

@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaBookmark, FaRegBookmark } from 'react-icons/fa6';
@@ -18,19 +19,29 @@ export const Bookmark = ({ tab }: BookmarkProps) => {
 
   const isSelected = bookmarks[buildingId] === tab;
   const label = isSelected
-    ? t('Bookmarked as the default tab for this building')
-    : t('Bookmark this tab as the default when opening this building');
+    ? t(
+        'Default tab when opening this building. Bookmark another tab to change.',
+      )
+    : t('Set as the default tab when opening this building');
 
   return (
     <Button
       type="button"
       variant="outline"
       aria-label={label}
+      aria-pressed={isSelected}
       data-tooltip-id="general-tooltip"
       data-tooltip-content={label}
-      className="absolute top-0 right-12 z-10"
-      disabled={isSelected}
-      onClick={() => updateBookmark({ buildingId, tab })}
+      className={clsx(
+        'absolute top-0 right-12 z-10',
+        isSelected &&
+          'cursor-default hover:bg-card active:translate-y-0 dark:hover:bg-card/70',
+      )}
+      onClick={() => {
+        if (!isSelected) {
+          updateBookmark({ buildingId, tab });
+        }
+      }}
     >
       {!isSelected && <FaRegBookmark className="size-4" />}
       {isSelected && (

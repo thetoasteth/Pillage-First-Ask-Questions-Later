@@ -1,6 +1,3 @@
-import { Link } from 'react-router';
-import { backupUrl, listWorldBackups } from 'app/utils/server-worlds-api';
-import { flushPendingTavernSync } from './tavern/tavern-storage';
 import { clsx } from 'clsx';
 import { use, useEffect, useState, useSyncExternalStore } from 'react';
 import {
@@ -11,8 +8,10 @@ import {
   LuRefreshCw,
   LuTriangleAlert,
 } from 'react-icons/lu';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { env } from '@pillage-first/utils/env';
+import { flushPendingVillageLayoutSync } from 'app/(game)/(village-slug)/(village)/utils/village-layout-storage';
 import { SectionContent } from 'app/(game)/(village-slug)/components/building-layout';
 import { ApiContext } from 'app/(game)/providers/api-context';
 import {
@@ -35,6 +34,8 @@ import {
   subscribePocketPlayModePreference,
   subscribePocketSyncState,
 } from 'app/utils/pocket-sync';
+import { backupUrl, listWorldBackups } from 'app/utils/server-worlds-api';
+import { flushPendingTavernSync } from './tavern/tavern-storage';
 
 const formatRelativeSyncTime = (
   timestamp: number | null,
@@ -144,6 +145,7 @@ const PocketSyncStatusDotInner = () => {
   if (syncState.status === 'conflict' || syncState.status === 'error') {
     return (
       <span
+        role="img"
         aria-label={labels[syncState.status]}
         className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-destructive ring-2 ring-card"
       />
@@ -153,6 +155,7 @@ const PocketSyncStatusDotInner = () => {
   if (syncState.status === 'offline') {
     return (
       <span
+        role="img"
         aria-label="Sync offline"
         className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-amber-500 ring-2 ring-card"
       />
@@ -249,8 +252,9 @@ const PocketSyncSettingsSectionInner = () => {
       !window.confirm(
         'Replace this device’s local save with the Pocket server copy? Unsynced edits will be lost.',
       )
-    )
+    ) {
       return;
+    }
     setIsBusy(true);
     await closeApiWorker(serverSlug, { skipFinalSync: true });
     setPendingWorldOpenAction(serverSlug, {
@@ -268,7 +272,9 @@ const PocketSyncSettingsSectionInner = () => {
     preference?: PocketPlayModePreference,
     backupId?: string,
   ) => {
-    if (isBusy) return;
+    if (isBusy) {
+      return;
+    }
     if (preference && preference === syncState.mode) {
       setPocketPlayModePreference(preference);
       return;
@@ -280,13 +286,19 @@ const PocketSyncSettingsSectionInner = () => {
         !window.confirm(
           'Restore this backup? Your current world will be saved as a rolling backup first.',
         ))
-    )
+    ) {
       return;
+    }
     setIsBusy(true);
     try {
       if (!(await flushPendingTavernSync())) {
         throw new Error(
           'Tavern changes are still pending. Reconnect and try again.',
+        );
+      }
+      if (!(await flushPendingVillageLayoutSync())) {
+        throw new Error(
+          'Village layout changes are still pending. Reconnect and try again.',
         );
       }
       await finishWorldSession(
@@ -295,7 +307,9 @@ const PocketSyncSettingsSectionInner = () => {
           ? { id: backupId, version: history.version }
           : undefined,
       );
-      if (preference) setPocketPlayModePreference(preference);
+      if (preference) {
+        setPocketPlayModePreference(preference);
+      }
       if (action === 'handoff') {
         window.location.assign('/game-worlds');
       } else {

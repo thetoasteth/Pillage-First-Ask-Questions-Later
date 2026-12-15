@@ -65,10 +65,7 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'building-embassy.webp',
     'building-town-hall.webp',
   ]),
-  teutons: new Set([
-    'valley-backdrop.jpg',
-    'village-backdrop.jpg',
-  ]),
+  teutons: new Set(['valley-backdrop.jpg', 'village-backdrop.jpg']),
   romans: new Set([
     'valley-backdrop.jpg',
     'valley-backdrop-unwalled.jpg',
@@ -89,6 +86,7 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'building-tournament-square.webp',
     'building-workshop.webp',
     'building-academy.webp',
+    'building-smithy.webp',
     'building-residence.webp',
     'building-heros-mansion.webp',
     'building-hospital.webp',

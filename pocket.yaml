@@ -3,7 +3,7 @@ kind: Pocket
 metadata:
   id: pillage-first-ask-questions-later
   name: "Pillage First Ask Questions Later"
-  version: "0.1.0"
+  version: "0.7.3"
   description: Single-player Travian-inspired strategy game with server-side /data world persistence and world sharing.
 runtime:
   image: localhost/pockets-pillage-first-ask-questions-later:local

@@ -395,7 +395,9 @@ test('HTTP server binds to ephemeral port and serves /health and static routes',
     const url = `http://127.0.0.1:${address.port}${req.url ?? '/'}`;
     const response = await handler(new Request(url, { method: req.method }));
     res.statusCode = response.status;
-    response.headers.forEach((value, key) => res.setHeader(key, value));
+    for (const [key, value] of response.headers.entries()) {
+      res.setHeader(key, value);
+    }
     const body = Buffer.from(await response.arrayBuffer());
     res.end(body);
   });
@@ -1696,6 +1698,150 @@ test('GET/PUT /api/tavern persists tavern state in DATA_DIR/tavern.json with val
     );
     assert.equal(reloadedRes.status, 200);
     assert.deepEqual(await reloadedRes.json(), { state: savedPayload });
+  } finally {
+    await cleanup();
+  }
+});
+
+test('GET/PUT /api/village-layout persists custom layouts in DATA_DIR/village-layouts.json with ETag merge, validation, and CSRF protection', async () => {
+  const { cleanup, clientDir, dataDir } = await createTempFixture();
+
+  try {
+    const handler = createPocketHandler({
+      clientDir,
+      dataDir,
+      remoteApiFetch: () => new Response('ok'),
+      rewriteSameOriginUrls: false,
+    });
+
+    // Initially empty -> returns { state: null } with ETag.
+    const initialRes = await handler(
+      new Request('http://127.0.0.1:8080/api/village-layout'),
+    );
+    assert.equal(initialRes.status, 200);
+    const initialEtag = initialRes.headers.get('ETag');
+    assert.ok(initialEtag);
+    assert.deepEqual(await initialRes.json(), { state: null });
+
+    // Cross-origin PUT blocked by CSRF guard.
+    const crossOriginPut = await handler(
+      new Request('http://127.0.0.1:8080/api/village-layout', {
+        body: JSON.stringify({ version: 1, updatedAt: 1, villages: {} }),
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://evil.example',
+        },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(crossOriginPut.status, 403);
+
+    // Invalid slot (locked Main Building #38) rejected with 400.
+    const invalidPut = await handler(
+      new Request('http://127.0.0.1:8080/api/village-layout', {
+        body: JSON.stringify({
+          version: 1,
+          updatedAt: 10,
+          villages: {
+            'w1:1': { updatedAt: 10, slots: { '38': { flipped: true } } },
+          },
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(invalidPut.status, 400);
+
+    // Device A saves village 1 layout.
+    const deviceAPayload = {
+      version: 1,
+      updatedAt: 1700000010000,
+      villages: {
+        'w1:1': {
+          updatedAt: 1700000010000,
+          slots: {
+            '26': { top: 61.5, left: 63.2, flipped: true },
+          },
+        },
+      },
+    };
+    const putA = await handler(
+      new Request('http://127.0.0.1:8080/api/village-layout', {
+        body: JSON.stringify(deviceAPayload),
+        headers: {
+          'Content-Type': 'application/json',
+          'If-Match': initialEtag,
+        },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(putA.status, 200);
+    const etagAfterA = putA.headers.get('ETag');
+    assert.ok(etagAfterA && etagAfterA !== initialEtag);
+
+    // Device B with stale ETag gets 409 conflict + latest state.
+    const stalePut = await handler(
+      new Request('http://127.0.0.1:8080/api/village-layout', {
+        body: JSON.stringify({
+          version: 1,
+          updatedAt: 1700000020000,
+          villages: {
+            'w1:2': {
+              updatedAt: 1700000020000,
+              slots: { '19': { flipped: true } },
+            },
+          },
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+          'If-Match': initialEtag,
+        },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(stalePut.status, 409);
+
+    // Device B retries with latest ETag; server merges village 1 + village 2.
+    const putB = await handler(
+      new Request('http://127.0.0.1:8080/api/village-layout', {
+        body: JSON.stringify({
+          version: 1,
+          updatedAt: 1700000020000,
+          villages: {
+            'w1:2': {
+              updatedAt: 1700000020000,
+              slots: { '19': { flipped: true } },
+            },
+          },
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+          'If-Match': etagAfterA,
+        },
+        method: 'PUT',
+      }),
+    );
+    assert.equal(putB.status, 200);
+    const putBBody = (await putB.json()) as {
+      ok: boolean;
+      state: { villages: Record<string, unknown> };
+    };
+    assert.equal(putBBody.ok, true);
+    assert.ok(putBBody.state.villages['w1:1']);
+    assert.ok(putBBody.state.villages['w1:2']);
+
+    // Recreate handler to verify persistence on disk in DATA_DIR/village-layouts.json.
+    const freshHandler = createPocketHandler({
+      clientDir,
+      dataDir,
+      remoteApiFetch: () => new Response('ok'),
+      rewriteSameOriginUrls: false,
+    });
+    const reloadedRes = await freshHandler(
+      new Request('http://127.0.0.1:8080/api/village-layout'),
+    );
+    assert.equal(reloadedRes.status, 200);
+    assert.deepEqual(await reloadedRes.json(), { state: putBBody.state });
   } finally {
     await cleanup();
   }

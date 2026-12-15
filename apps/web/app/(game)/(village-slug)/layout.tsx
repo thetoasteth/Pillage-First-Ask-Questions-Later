@@ -61,7 +61,10 @@ import { parseResourcesFromRFC } from '@pillage-first/utils/map';
 import type { Route } from '@react-router/types/app/(game)/(village-slug)/+types/layout';
 import { ConstructionQueue } from 'app/(game)/(village-slug)/components/construction-queue';
 import { DeveloperToolsButton } from 'app/(game)/(village-slug)/components/developer-tools-button';
-import { PocketSyncHud, PocketSyncStatusDot } from 'app/(game)/(village-slug)/components/pocket-sync-indicator';
+import {
+  PocketSyncHud,
+  PocketSyncStatusDot,
+} from 'app/(game)/(village-slug)/components/pocket-sync-indicator';
 import { PreferencesUpdater } from 'app/(game)/(village-slug)/components/preferences-updater';
 import { ResourceCounter } from 'app/(game)/(village-slug)/components/resource-counter';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
@@ -97,7 +100,6 @@ import { GameLayoutContext } from 'app/(game)/(village-slug)/providers/game-layo
 import { GameLayoutProvider } from 'app/(game)/(village-slug)/providers/game-layout-provider';
 import { VillageSlugProvider } from 'app/(game)/(village-slug)/providers/village-slug-provider';
 import { GameStartupContentReady } from 'app/(game)/components/game-startup-splash';
-import { preloadTribeIllustrationsIfNeeded } from 'app/utils/pocket-asset-preloader';
 import { Icon } from 'app/components/icon';
 import {
   POCKETS_EDITION_REPO_URL,
@@ -138,6 +140,7 @@ import { useIntl } from 'app/hooks/use-intl';
 import { CookieContext } from 'app/providers/cookie-context';
 import { setCookie, UI_COLOR_SCHEME_COOKIE_NAME } from 'app/utils/device';
 import { lazyWithRetry } from 'app/utils/imports';
+import { preloadTribeIllustrationsIfNeeded } from 'app/utils/pocket-asset-preloader';
 import { formatDuration } from 'app/utils/time';
 
 const DeveloperToolsConsole = lazyWithRetry(async () => ({
@@ -1319,9 +1322,7 @@ const MobileMoreNavigation = ({
                   <LuMoon className="size-5" />
                 )}
                 <span>
-                  {uiColorScheme === 'dark'
-                    ? t('Light mode')
-                    : t('Dark mode')}
+                  {uiColorScheme === 'dark' ? t('Light mode') : t('Dark mode')}
                 </span>
               </button>
             }
@@ -1377,7 +1378,7 @@ const MobileMoreNavigation = ({
                 )}
               >
                 <FaGithub className="size-4 shrink-0" />
-                <span>{t('Forked from Pillage First!')}</span>
+                <span>{t('Forked from Pillage First! by Jure Rotar')}</span>
               </a>
             }
           />

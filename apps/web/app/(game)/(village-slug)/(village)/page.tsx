@@ -11,12 +11,15 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  LuCheck,
   LuChevronDown,
   LuChevronLeft,
   LuChevronRight,
   LuChevronUp,
   LuEye,
   LuEyeOff,
+  LuMove,
+  LuRotateCcw,
   LuZoomIn,
   LuZoomOut,
 } from 'react-icons/lu';
@@ -32,12 +35,21 @@ import {
   VillageBackdrop,
 } from 'app/(game)/(village-slug)/(village)/components/village-backdrop';
 import { VillageMapContext } from 'app/(game)/(village-slug)/(village)/providers/village-map-context';
+import {
+  flushPendingVillageLayoutSync,
+  hasCustomVillageLayout,
+  resetVillageLayout,
+  setVillageSlotPosition,
+  toggleVillageSlotFlip,
+  useVillageLayout,
+} from 'app/(game)/(village-slug)/(village)/utils/village-layout-storage';
 import { BuildingFieldTooltip } from 'app/(game)/(village-slug)/components/building-field-tooltip';
 import { recordLastMainScreen } from 'app/(game)/(village-slug)/fixed-width-layout';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useBookmarks } from 'app/(game)/(village-slug)/hooks/use-bookmarks';
 import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
+import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import layoutStyles from 'app/(game)/(village-slug)/layout.module.scss';
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { CurrentVillageComputedEffectsContext } from 'app/(game)/(village-slug)/providers/current-village-computed-effects-context';
@@ -47,6 +59,10 @@ import { Tooltip } from 'app/components/tooltip';
 
 const TOTAL_VILLAGE_BUILDING_SLOTS = 22;
 const SHOW_LEVEL_BADGES_STORAGE_KEY = 'pillage-first:show-level-badges';
+const SHOW_LEVEL_BADGES_STORAGE_KEYS = {
+  resources: 'pillage-first:show-level-badges:resources',
+  village: 'pillage-first:show-level-badges:village',
+} as const;
 const MOBILE_MAP_ZOOM_STORAGE_KEY = 'pillage-first:mobile-map-zoomed';
 const PAN_EDGE_THRESHOLD_PX = 8;
 
@@ -154,14 +170,21 @@ const VillagePage = (props: Route.ComponentProps) => {
   const pageTitleSuffix = useGamePageTitleSuffix();
   const { matches } = props;
 
-
   const { t } = useTranslation();
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
+  const { serverSlug } = useServer();
   const { currentVillage } = useCurrentVillage();
   const { bookmarks } = useBookmarks();
-  const [showLevelBadges, setShowLevelBadges] = useState(true);
+  const [showLevelBadgesByScreen, setShowLevelBadgesByScreen] = useState({
+    resources: true,
+    village: true,
+  });
+  const [isArranging, setIsArranging] = useState(false);
   const [isMobileZoomed, setIsMobileZoomed] = useState(true);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const sceneContainerRef = useRef<HTMLDivElement>(null);
+  const villageLayoutKey = `${serverSlug}:${currentVillage.id}`;
+  const villageLayout = useVillageLayout(villageLayoutKey);
   const mouseDragRef = useRef<{
     active: boolean;
     didDrag: boolean;
@@ -184,12 +207,30 @@ const VillagePage = (props: Route.ComponentProps) => {
     up: false,
   });
 
+  const isResourcesPageOpen = matches.some(
+    (match) => match?.id === 'resources-page',
+  );
+  const isVillagePageOpen = matches.some(
+    (match) => match?.id === 'village-page',
+  );
+  const badgeScreenKey = isResourcesPageOpen ? 'resources' : 'village';
+  const showLevelBadges = showLevelBadgesByScreen[badgeScreenKey];
+
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(SHOW_LEVEL_BADGES_STORAGE_KEY);
-      if (saved === 'false') {
-        setShowLevelBadges(false);
-      }
+      const legacySaved = window.localStorage.getItem(
+        SHOW_LEVEL_BADGES_STORAGE_KEY,
+      );
+      const savedResources = window.localStorage.getItem(
+        SHOW_LEVEL_BADGES_STORAGE_KEYS.resources,
+      );
+      const savedVillage = window.localStorage.getItem(
+        SHOW_LEVEL_BADGES_STORAGE_KEYS.village,
+      );
+      setShowLevelBadgesByScreen({
+        resources: (savedResources ?? legacySaved) !== 'false',
+        village: (savedVillage ?? legacySaved) !== 'false',
+      });
       const savedZoom = window.localStorage.getItem(
         MOBILE_MAP_ZOOM_STORAGE_KEY,
       );
@@ -214,16 +255,22 @@ const VillagePage = (props: Route.ComponentProps) => {
   }, []);
 
   const toggleLevelBadges = useCallback(() => {
-    setShowLevelBadges((prev) => {
-      const next = !prev;
+    setShowLevelBadgesByScreen((prev) => {
+      const next = !prev[badgeScreenKey];
       try {
-        window.localStorage.setItem(SHOW_LEVEL_BADGES_STORAGE_KEY, String(next));
+        window.localStorage.setItem(
+          SHOW_LEVEL_BADGES_STORAGE_KEYS[badgeScreenKey],
+          String(next),
+        );
       } catch {
         // Ignore storage access errors in restricted environments
       }
-      return next;
+      return {
+        ...prev,
+        [badgeScreenKey]: next,
+      };
     });
-  }, []);
+  }, [badgeScreenKey]);
   const buildingFieldById = useMemo(
     () =>
       new Map<BuildingFieldType['id'], BuildingFieldType>(
@@ -233,13 +280,6 @@ const VillagePage = (props: Route.ComponentProps) => {
         ]),
       ),
     [currentVillage.buildingFields],
-  );
-
-  const isResourcesPageOpen = matches.some(
-    (match) => match?.id === 'resources-page',
-  );
-  const isVillagePageOpen = matches.some(
-    (match) => match?.id === 'village-page',
   );
 
   const renderTooltip = useCallback(
@@ -301,14 +341,79 @@ const VillagePage = (props: Route.ComponentProps) => {
     return wallField?.level ?? 0;
   }, [currentVillage.buildingFields]);
 
+  const isArrangingVillage = isArranging && isVillagePageOpen;
+  const hasCustomLayout = hasCustomVillageLayout(villageLayout);
+
+  useEffect(() => {
+    if (!isVillagePageOpen && isArranging) {
+      setIsArranging(false);
+    }
+  }, [isArranging, isVillagePageOpen]);
+
+  useEffect(() => {
+    if (!isArrangingVillage) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsArranging(false);
+        void flushPendingVillageLayoutSync();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isArrangingVillage]);
+
+  const toggleArrangingVillage = useCallback(() => {
+    setIsArranging((prev) => {
+      const next = !prev;
+      if (!next) {
+        void flushPendingVillageLayoutSync();
+      }
+      return next;
+    });
+  }, []);
+
+  const handleMoveBuildingField = useCallback(
+    (fieldId: number, top: number, left: number) => {
+      setVillageSlotPosition(villageLayoutKey, fieldId, top, left);
+    },
+    [villageLayoutKey],
+  );
+
+  const handleToggleFlipBuildingField = useCallback(
+    (fieldId: number) => {
+      toggleVillageSlotFlip(villageLayoutKey, fieldId);
+    },
+    [villageLayoutKey],
+  );
+
+  const handleResetVillageLayout = useCallback(() => {
+    resetVillageLayout(villageLayoutKey);
+  }, [villageLayoutKey]);
+
   const villageMapContextValue = useMemo(
     () => ({
       bookmarks,
       currentVillage,
+      isArrangingVillage,
+      isWiderThanLg,
+      onMoveBuildingField: handleMoveBuildingField,
+      onToggleFlipBuildingField: handleToggleFlipBuildingField,
+      sceneContainerRef,
+      showLevelBadges,
+      villageLayout,
+    }),
+    [
+      bookmarks,
+      currentVillage,
+      handleMoveBuildingField,
+      handleToggleFlipBuildingField,
+      isArrangingVillage,
       isWiderThanLg,
       showLevelBadges,
-    }),
-    [bookmarks, currentVillage, isWiderThanLg, showLevelBadges],
+      villageLayout,
+    ],
   );
 
   const isZoomedMobileView = !isWiderThanLg && isMobileZoomed;
@@ -342,6 +447,7 @@ const VillagePage = (props: Route.ComponentProps) => {
   // Center the zoomed mobile scene on the Main Building / center village when
   // opening or switching between Resources and Village.
   useLayoutEffect(() => {
+    void isResourcesPageOpen;
     const container = scrollContainerRef.current;
     if (!container || !isZoomedMobileView) {
       updatePanState();
@@ -388,22 +494,19 @@ const VillagePage = (props: Route.ComponentProps) => {
     };
   }, [isZoomedMobileView, updatePanState]);
 
-  const panByDirection = useCallback(
-    (dx: -1 | 0 | 1, dy: -1 | 0 | 1) => {
-      const container = scrollContainerRef.current;
-      if (!container) {
-        return;
-      }
-      const stepX = Math.max(160, Math.round(container.clientWidth * 0.6));
-      const stepY = Math.max(140, Math.round(container.clientHeight * 0.5));
-      container.scrollBy({
-        behavior: 'smooth',
-        left: dx * stepX,
-        top: dy * stepY,
-      });
-    },
-    [],
-  );
+  const panByDirection = useCallback((dx: -1 | 0 | 1, dy: -1 | 0 | 1) => {
+    const container = scrollContainerRef.current;
+    if (!container) {
+      return;
+    }
+    const stepX = Math.max(160, Math.round(container.clientWidth * 0.6));
+    const stepY = Math.max(140, Math.round(container.clientHeight * 0.5));
+    container.scrollBy({
+      behavior: 'smooth',
+      left: dx * stepX,
+      top: dy * stepY,
+    });
+  }, []);
 
   // Allow click-and-drag panning with a mouse in narrow desktop windows
   // (touch devices already use native inertial touch-pan-x / touch-pan-y).
@@ -478,7 +581,7 @@ const VillagePage = (props: Route.ComponentProps) => {
         closeEvents={{
           mouseleave: true,
         }}
-        hidden={!isWiderThanLg}
+        hidden={!isWiderThanLg || isArrangingVillage}
         render={renderTooltip}
       />
       <main
@@ -504,6 +607,7 @@ const VillagePage = (props: Route.ComponentProps) => {
             )}
           >
             <div
+              ref={sceneContainerRef}
               className={clsx(
                 '@container relative isolate z-0 aspect-16/10 shrink-0',
                 isZoomedMobileView
@@ -522,6 +626,26 @@ const VillagePage = (props: Route.ComponentProps) => {
                   fullBleed={isZoomedMobileView}
                 />
               )}
+              {isArrangingVillage && (
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-1 size-full"
+                >
+                  <ellipse
+                    cx="49.5"
+                    cy="45"
+                    rx="30.2"
+                    ry="23.2"
+                    fill="none"
+                    stroke="#fef3c7"
+                    strokeWidth="0.35"
+                    strokeDasharray="1.4 1.1"
+                    opacity="0.5"
+                  />
+                </svg>
+              )}
               {buildingFieldIds.map((buildingFieldId) => (
                 <BuildingField
                   buildingField={buildingFieldById.get(buildingFieldId) ?? null}
@@ -537,49 +661,154 @@ const VillagePage = (props: Route.ComponentProps) => {
                   aria-label={t('Enter village')}
                 />
               )}
+              {isWiderThanLg && isArrangingVillage && (
+                <div className="pointer-events-auto absolute top-3 left-1/2 z-49 -translate-x-1/2 flex items-center gap-2 rounded-full border border-amber-200/35 bg-stone-950/75 px-3 py-1.5 text-xs text-amber-50 shadow-lg backdrop-blur-sm">
+                  <span className="whitespace-nowrap text-amber-100/90">
+                    {t('Drag buildings or plots · Click ↔ to flip')}
+                  </span>
+                  {hasCustomLayout && (
+                    <button
+                      type="button"
+                      onClick={handleResetVillageLayout}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-amber-50 transition-colors hover:bg-white/20 cursor-pointer"
+                    >
+                      <LuRotateCcw className="size-3" />
+                      <span>{t('Reset')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleArrangingVillage}
+                    className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-semibold text-stone-950 transition-colors hover:bg-amber-300 cursor-pointer"
+                  >
+                    <LuCheck className="size-3" />
+                    <span>{t('Done')}</span>
+                  </button>
+                </div>
+              )}
               {isWiderThanLg && (
-                <button
-                  type="button"
-                  onClick={toggleLevelBadges}
-                  aria-label={
-                    showLevelBadges
-                      ? t('Hide level badges')
-                      : t('Show level badges')
-                  }
-                  aria-pressed={!showLevelBadges}
-                  data-tooltip-id="general-tooltip"
-                  data-tooltip-content={
-                    showLevelBadges
-                      ? t('Hide level badges')
-                      : t('Show level badges')
-                  }
-                  className={clsx(
-                    'absolute top-3 right-3 z-49',
-                    floatingOverlayControlClassName,
-                    showLevelBadges ? 'opacity-55' : 'opacity-80',
+                <div className="absolute top-3 right-3 z-49 flex items-center gap-1.5">
+                  {isVillagePageOpen && (
+                    <button
+                      type="button"
+                      onClick={toggleArrangingVillage}
+                      aria-label={
+                        isArrangingVillage
+                          ? t('Done arranging village')
+                          : t('Arrange village')
+                      }
+                      aria-pressed={isArrangingVillage}
+                      data-tooltip-id="general-tooltip"
+                      data-tooltip-content={
+                        isArrangingVillage
+                          ? t('Done arranging village')
+                          : t('Arrange village')
+                      }
+                      className={clsx(
+                        floatingOverlayControlClassName,
+                        isArrangingVillage
+                          ? 'border-amber-300/80! bg-amber-500/85! text-stone-950! opacity-100 hover:bg-amber-400!'
+                          : 'opacity-55',
+                      )}
+                    >
+                      {isArrangingVillage ? (
+                        <LuCheck className="size-3.5" />
+                      ) : (
+                        <LuMove className="size-3.5" />
+                      )}
+                    </button>
                   )}
-                >
-                  {showLevelBadges ? (
-                    <LuEye className="size-3.5" />
-                  ) : (
-                    <LuEyeOff className="size-3.5" />
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={toggleLevelBadges}
+                    aria-label={
+                      showLevelBadges
+                        ? t('Hide level badges')
+                        : t('Show level badges')
+                    }
+                    aria-pressed={!showLevelBadges}
+                    data-tooltip-id="general-tooltip"
+                    data-tooltip-content={
+                      showLevelBadges
+                        ? t('Hide level badges')
+                        : t('Show level badges')
+                    }
+                    className={clsx(
+                      floatingOverlayControlClassName,
+                      showLevelBadges ? 'opacity-55' : 'opacity-80',
+                    )}
+                  >
+                    {showLevelBadges ? (
+                      <LuEye className="size-3.5" />
+                    ) : (
+                      <LuEyeOff className="size-3.5" />
+                    )}
+                  </button>
+                </div>
               )}
             </div>
           </div>
 
           {!isWiderThanLg && (
             <>
-              {/* Pinned top-right mobile view controls (zoom toggle + level badges) */}
+              {isArrangingVillage && (
+                <div className="pointer-events-auto absolute top-2.5 left-2.5 z-49 flex items-center gap-1.5 rounded-full border border-amber-200/35 bg-stone-950/80 px-2.5 py-1 text-[11px] text-amber-50 shadow-lg backdrop-blur-sm">
+                  <span className="whitespace-nowrap text-amber-100/90">
+                    {t('Drag · Flip ↔')}
+                  </span>
+                  {hasCustomLayout && (
+                    <button
+                      type="button"
+                      onClick={handleResetVillageLayout}
+                      aria-label={t('Reset layout')}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-50 active:scale-95 cursor-pointer"
+                    >
+                      <LuRotateCcw className="size-3" />
+                      <span>{t('Reset')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleArrangingVillage}
+                    className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-stone-950 active:scale-95 cursor-pointer"
+                  >
+                    <LuCheck className="size-3" />
+                    <span>{t('Done')}</span>
+                  </button>
+                </div>
+              )}
+              {/* Pinned top-right mobile view controls (arrange + zoom toggle + level badges) */}
               <div className="pointer-events-none absolute top-2.5 right-2.5 z-49 flex items-center gap-1.5">
+                {isVillagePageOpen && (
+                  <button
+                    type="button"
+                    onClick={toggleArrangingVillage}
+                    aria-label={
+                      isArrangingVillage
+                        ? t('Done arranging village')
+                        : t('Arrange village')
+                    }
+                    aria-pressed={isArrangingVillage}
+                    className={clsx(
+                      'pointer-events-auto',
+                      floatingOverlayControlClassName,
+                      isArrangingVillage
+                        ? 'border-amber-300/80! bg-amber-500/90! text-stone-950! opacity-100'
+                        : 'opacity-85',
+                    )}
+                  >
+                    {isArrangingVillage ? (
+                      <LuCheck className="size-3.5" />
+                    ) : (
+                      <LuMove className="size-3.5" />
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={toggleMobileZoom}
                   aria-label={
-                    isMobileZoomed
-                      ? t('Fit whole scene')
-                      : t('Zoom into scene')
+                    isMobileZoomed ? t('Fit whole scene') : t('Zoom into scene')
                   }
                   aria-pressed={isMobileZoomed}
                   className={clsx(

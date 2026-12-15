@@ -108,7 +108,7 @@ const TroopListContent = () => {
       {isOpen && (
         <div
           id={panelId}
-          className="flex flex-col gap-2 max-h-[min(24rem,50dvh)] overflow-y-auto scrollbar-hidden rounded-l-md border border-r-0 border-border bg-card/95 backdrop-blur-md px-3 py-2 text-foreground shadow-md transition-[background-color,border-color,color]"
+          className="flex flex-col gap-2 max-h-[min(24rem,50dvh)] overflow-y-auto scrollbar-hidden rounded-l-lg border border-r-0 border-border bg-card/95 backdrop-blur-md px-3 py-2 text-foreground shadow-md transition-[background-color,border-color,color]"
         >
           <div className="flex flex-col gap-1">
             <Text as="h3">{t('Own troops')}</Text>
@@ -168,7 +168,7 @@ const TroopListContent = () => {
         </div>
       )}
 
-      <div className="flex lg:flex-col gap-1 bg-card/95 backdrop-blur-md p-1.5 shadow-md border border-r-0 border-border rounded-l-md transition-[background-color,border-color,color]">
+      <div className="flex lg:flex-col gap-1 bg-card/95 backdrop-blur-md p-1 shadow-md border border-r-0 border-border rounded-l-lg transition-[background-color,border-color,color]">
         <button
           type="button"
           aria-label={t('Stationed troops')}
@@ -178,13 +178,13 @@ const TroopListContent = () => {
           data-tooltip-content={`${t('Stationed troops')} (${formatNumber(totalStationedTroops)})`}
           onClick={handleToggle}
           className={clsx(
-            'flex items-center justify-center relative cursor-pointer bg-card px-2 py-2.5 border rounded-sm transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'relative flex size-12 cursor-pointer items-center justify-center rounded-sm border bg-card transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             isOpen
               ? 'border-primary/70 text-foreground'
               : 'border-border text-muted-foreground',
           )}
         >
-          <GiRallyTheTroops className="text-2xl lg:text-3xl" />
+          <GiRallyTheTroops className="text-[26px]" />
         </button>
       </div>
     </aside>

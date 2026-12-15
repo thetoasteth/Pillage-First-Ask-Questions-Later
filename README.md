@@ -1,13 +1,17 @@
 > [!NOTE]
-> **Pockets Edition (`pockets-integration`)** — This fork packages **Pillage First!** for [Pockets](https://github.com/runpockets/pockets) with server-side `/data` persistence, illustrated valley & village artwork (all 25 buildings + 4 resource biomes), and UX/HUD improvements while staying compatible with upstream saves.
+> **Pockets Edition (`pockets-integration`)** — This fork packages **Pillage First!** for [Pockets](https://github.com/runpockets/pockets) with server-side `/data` persistence, illustrated valley & village artwork (all 37 buildings across 6 tribe packs + 4 resource biomes on a unified 2:1 isometric grid), on-map **Arrange village** layout customization, and UX/HUD improvements while staying compatible with upstream saves.
 >
 > **Run in Pockets:** Use **New pocket → GitHub** (`thetoasteth/Pillage-First-Ask-Questions-Later`), run `pockets add thetoasteth/Pillage-First-Ask-Questions-Later`, or clone and run `pockets link .`.
 >
 > **Full details:** See [POCKETS_README.md](./POCKETS_README.md) (artwork gallery & runtime config) and [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md).
 
-| Illustrated Resources Valley | Illustrated Village Courtyard |
-| :---: | :---: |
-| ![Resources Valley](./apps/web/public/illustrations/valley-backdrop.jpg) | ![Village Courtyard](./apps/web/public/illustrations/village-backdrop.jpg) |
+|                       Illustrated Resources Valley                       |                 Illustrated Village (Romans)                  |
+| :----------------------------------------------------------------------: | :-----------------------------------------------------------: |
+| ![Resources Valley](./apps/web/public/illustrations/valley-backdrop.jpg) | ![Roman Village](./docs/artwork/previews/village-romans.webp) |
+
+|                             Spartans                              |                              Egyptians                              |                             Gauls                              |                             Huns                             |
+| :---------------------------------------------------------------: | :-----------------------------------------------------------------: | :------------------------------------------------------------: | :----------------------------------------------------------: |
+| ![Spartan Village](./docs/artwork/previews/village-spartans.webp) | ![Egyptian Village](./docs/artwork/previews/village-egyptians.webp) | ![Gaulish Village](./docs/artwork/previews/village-gauls.webp) | ![Hunnic Village](./docs/artwork/previews/village-huns.webp) |
 
 ---
 

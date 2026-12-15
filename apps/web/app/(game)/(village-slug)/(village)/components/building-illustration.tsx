@@ -9,6 +9,7 @@ type BuildingIllustrationProps = {
   buildingId: BuildingId;
   level: number;
   fieldId?: number;
+  flipped?: boolean;
   highRes?: boolean;
   tribe?: Tribe;
   className?: string;
@@ -81,6 +82,7 @@ export const BuildingIllustration = memo(
     buildingId,
     level,
     fieldId,
+    flipped = false,
     highRes = false,
     tribe: tribeProp,
     className,
@@ -89,7 +91,8 @@ export const BuildingIllustration = memo(
     const activeTribe = useTribe();
     const tribe = tribeProp ?? activeTribe;
     const shouldMirror =
-      fieldId !== undefined && MIRRORED_RESOURCE_FIELD_IDS.has(fieldId);
+      flipped ||
+      (fieldId !== undefined && MIRRORED_RESOURCE_FIELD_IDS.has(fieldId));
 
     return (
       <svg

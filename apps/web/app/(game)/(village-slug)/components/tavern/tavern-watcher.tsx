@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  flushPendingVillageLayoutSync,
+  syncVillageLayoutsFromServer,
+} from 'app/(game)/(village-slug)/(village)/utils/village-layout-storage';
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { useGameToast } from 'app/(game)/hooks/use-game-toast';
 import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
@@ -25,12 +29,14 @@ export const TavernAchievementWatcher = () => {
 
   useEffect(() => {
     void syncTavernStateFromServer();
+    void syncVillageLayoutsFromServer();
 
     let hiddenAt: number | null = null;
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         hiddenAt = Date.now();
         void flushPendingTavernSync({ keepalive: true });
+        void flushPendingVillageLayoutSync({ keepalive: true });
         return;
       }
 
@@ -39,16 +45,19 @@ export const TavernAchievementWatcher = () => {
         hiddenAt = null;
         if (awayMs >= 5_000) {
           void syncTavernStateFromServer();
+          void syncVillageLayoutsFromServer();
         }
       }
     };
 
     const handlePageHide = () => {
       void flushPendingTavernSync({ keepalive: true });
+      void flushPendingVillageLayoutSync({ keepalive: true });
     };
 
     const handleOnline = () => {
       void syncTavernStateFromServer();
+      void syncVillageLayoutsFromServer();
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -60,6 +69,7 @@ export const TavernAchievementWatcher = () => {
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('online', handleOnline);
       void flushPendingTavernSync({ keepalive: true });
+      void flushPendingVillageLayoutSync({ keepalive: true });
     };
   }, []);
 

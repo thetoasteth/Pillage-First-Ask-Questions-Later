@@ -19,8 +19,8 @@ import { GameLayoutContext } from 'app/(game)/(village-slug)/providers/game-layo
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
 
-const idleIconClassName =
-  'text-2xl lg:text-3xl bg-card px-2 py-2.5 box-content border rounded-sm transition-colors hover:bg-accent hover:text-foreground';
+const idleButtonClassName =
+  'flex size-12 cursor-pointer items-center justify-center rounded-sm border bg-card transition-colors hover:bg-accent hover:text-foreground';
 
 const TRAINING_BUILDING_ORDER: readonly Building['id'][] = [
   'BARRACKS',
@@ -222,12 +222,14 @@ const getBuiltTrainingBuildings = (
 type TrainingQueueBatchCardProps = {
   batch: TroopTrainingBatch;
   href?: string;
+  isNested?: boolean;
   onNavigate?: () => void;
 };
 
 const TrainingQueueBatchCard = ({
   batch,
   href,
+  isNested = false,
   onNavigate,
 }: TrainingQueueBatchCardProps) => {
   const { t } = useTranslation();
@@ -235,7 +237,8 @@ const TrainingQueueBatchCard = ({
   const content = (
     <div
       className={clsx(
-        'relative flex items-center gap-2 overflow-hidden rounded-l-md border border-r-0 border-border bg-card/95 backdrop-blur-md px-2.5 py-1.5 shadow-md transition-[background-color,border-color,color] non-selectable',
+        'relative flex items-center gap-2 overflow-hidden border border-border bg-card/95 backdrop-blur-md px-2.5 py-1.5 shadow-md transition-[background-color,border-color,color] non-selectable',
+        isNested ? 'rounded-sm' : 'rounded-l-lg border-r-0',
         href && 'hover:bg-accent',
       )}
     >
@@ -309,12 +312,14 @@ const TrainingQueueBatchCard = ({
 type SmithyImprovementCardProps = {
   improvement: SmithyUnitImprovementItem;
   href?: string;
+  isNested?: boolean;
   onNavigate?: () => void;
 };
 
 const SmithyImprovementCard = ({
   improvement,
   href,
+  isNested = false,
   onNavigate,
 }: SmithyImprovementCardProps) => {
   const { t } = useTranslation();
@@ -323,7 +328,8 @@ const SmithyImprovementCard = ({
   const content = (
     <div
       className={clsx(
-        'relative flex items-center gap-2 overflow-hidden rounded-l-md border border-r-0 border-border bg-card/95 backdrop-blur-md px-2.5 py-1.5 shadow-md transition-[background-color,border-color,color] non-selectable',
+        'relative flex items-center gap-2 overflow-hidden border border-border bg-card/95 backdrop-blur-md px-2.5 py-1.5 shadow-md transition-[background-color,border-color,color] non-selectable',
+        isNested ? 'rounded-sm' : 'rounded-l-lg border-r-0',
         href && 'hover:bg-accent',
       )}
     >
@@ -392,19 +398,21 @@ const CompactTrainingSlot = ({
       aria-label={t(`UNITS.${batch.unitId}.NAME`, { count: batch.count })}
       aria-pressed={isSelected}
       className={clsx(
-        'relative flex cursor-pointer flex-col items-center overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color] non-selectable hover:bg-accent',
+        'relative flex h-12 min-w-12 cursor-pointer flex-col overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color] non-selectable hover:bg-accent',
         isSelected ? 'border-primary/70' : 'border-border',
       )}
       onClick={onClick}
       type="button"
     >
-      <Icon
-        className="mx-2.5 mt-1 mb-4 size-6"
-        shouldShowTooltip={false}
-        type={unitIdToUnitIconMapper(batch.unitId)}
-      />
+      <span className="flex flex-1 items-center justify-center px-1.5">
+        <Icon
+          className="size-5"
+          shouldShowTooltip={false}
+          type={unitIdToUnitIconMapper(batch.unitId)}
+        />
+      </span>
       <Countdown
-        className="absolute bottom-0 left-0 w-full border-t border-border bg-background text-center text-2xs leading-none transition-colors"
+        className="w-full border-t border-border bg-background px-1 py-0.5 text-center text-2xs leading-none transition-colors"
         endsAt={batch.nextUnitEndsAt}
       />
     </button>
@@ -434,22 +442,22 @@ const CompactSmithySlot = ({
       })}
       aria-pressed={isSelected}
       className={clsx(
-        'relative flex cursor-pointer flex-col items-center overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color] non-selectable hover:bg-accent',
+        'relative flex h-12 min-w-12 cursor-pointer flex-col overflow-hidden rounded-sm border bg-card transition-[background-color,border-color,color] non-selectable hover:bg-accent',
         isSelected ? 'border-primary/70' : 'border-border',
       )}
       onClick={onClick}
       type="button"
     >
-      <span className="mx-2.5 mt-1 mb-4 inline-flex">
+      <span className="flex flex-1 items-center justify-center px-1.5">
         <Icon
-          className="size-6"
+          className="size-5"
           shouldShowTooltip={false}
           subIcon="positiveChange"
           type={unitIdToUnitIconMapper(improvement.unitId)}
         />
       </span>
       <Countdown
-        className="absolute bottom-0 left-0 w-full border-t border-border bg-background text-center text-2xs leading-none transition-colors"
+        className="w-full border-t border-border bg-background px-1 py-0.5 text-center text-2xs leading-none transition-colors"
         endsAt={improvement.endsAt}
       />
     </button>
@@ -488,10 +496,7 @@ const TrainingQueueContent = ({
 
   const smithyImprovements = useMemo(
     () =>
-      normalizeSmithyUnitImprovements(
-        unitImprovementEvents,
-        currentVillage.id,
-      ),
+      normalizeSmithyUnitImprovements(unitImprovementEvents, currentVillage.id),
     [unitImprovementEvents, currentVillage.id],
   );
 
@@ -569,8 +574,8 @@ const TrainingQueueContent = ({
       )}
       ref={containerRef}
     >
-      <ul className="flex max-w-full items-center gap-1 rounded-l-md border border-r-0 border-border bg-card/95 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
-        <li className="shrink-0">
+      <ul className="flex max-w-full items-stretch gap-1 rounded-l-lg border border-r-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
+        <li className="flex shrink-0">
           <button
             aria-expanded={isExtended}
             aria-label={
@@ -578,7 +583,7 @@ const TrainingQueueContent = ({
                 ? t('Close training queue')
                 : t('Expand training queue')
             }
-            className="inline-flex flex-col items-center gap-0.5 rounded-xs border border-border bg-muted px-1 py-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex h-12 min-w-10 flex-col items-center justify-center gap-0.5 rounded-sm border border-border bg-muted px-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             onClick={() => {
               setSelectedDockItem(null);
               onToggle();
@@ -586,11 +591,11 @@ const TrainingQueueContent = ({
             type="button"
           >
             {isExtended ? (
-              <LuChevronUp className="text-2xl" />
+              <LuChevronUp className="size-5" />
             ) : (
-              <LuChevronDown className="text-2xl" />
+              <LuChevronDown className="size-5" />
             )}
-            <span className="min-w-7 text-center text-xs font-semibold tabular-nums leading-none">
+            <span className="text-center text-xs font-semibold tabular-nums leading-none">
               {formatNumber(dockBadgeCount)}
             </span>
           </button>
@@ -599,7 +604,7 @@ const TrainingQueueContent = ({
         {soonestBatch || soonestSmithyImprovement ? (
           <>
             {soonestBatch && (
-              <li>
+              <li className="flex shrink-0">
                 <CompactTrainingSlot
                   batch={soonestBatch}
                   isSelected={
@@ -623,7 +628,7 @@ const TrainingQueueContent = ({
               </li>
             )}
             {soonestSmithyImprovement && (
-              <li>
+              <li className="flex shrink-0">
                 <CompactSmithySlot
                   improvement={soonestSmithyImprovement}
                   isSelected={
@@ -652,21 +657,19 @@ const TrainingQueueContent = ({
             )}
           </>
         ) : (
-          <li>
+          <li className="flex shrink-0">
             <button
               aria-label={t('Troop training')}
-              className="flex cursor-pointer"
+              className={clsx(
+                idleButtonClassName,
+                isExtended
+                  ? 'border-primary/70 text-foreground'
+                  : 'border-border text-muted-foreground',
+              )}
               onClick={onToggle}
               type="button"
             >
-              <GiCrossedSwords
-                className={clsx(
-                  idleIconClassName,
-                  isExtended
-                    ? 'border-primary/70 text-foreground'
-                    : 'border-border text-muted-foreground',
-                )}
-              />
+              <GiCrossedSwords className="text-[26px]" />
             </button>
           </li>
         )}
@@ -691,7 +694,7 @@ const TrainingQueueContent = ({
       )}
 
       {isExtended && (
-        <div className="flex max-h-[min(24rem,50dvh)] max-w-full flex-col items-stretch gap-1 overflow-y-auto rounded-l-md border border-r-0 border-border bg-card/95 backdrop-blur-md p-1.5 shadow-md transition-[background-color,border-color,color]">
+        <div className="flex max-h-[min(24rem,50dvh)] max-w-full flex-col items-stretch gap-1 overflow-y-auto rounded-l-lg border border-r-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
           {hasActiveActivity ? (
             <>
               <ul className="flex flex-col items-stretch gap-1">
@@ -702,6 +705,7 @@ const TrainingQueueContent = ({
                       href={getTrainingBuildingLink(
                         buildingFieldByBuildingId.get(batch.buildingId),
                       )}
+                      isNested
                       onNavigate={handleNavigate}
                     />
                   </li>
@@ -711,6 +715,7 @@ const TrainingQueueContent = ({
                     <SmithyImprovementCard
                       href={smithyHref}
                       improvement={improvement}
+                      isNested
                       onNavigate={handleNavigate}
                     />
                   </li>
@@ -727,7 +732,7 @@ const TrainingQueueContent = ({
 
                     return (
                       <Link
-                        className="rounded-xs border border-border bg-muted px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                        className="rounded-sm border border-border bg-muted px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                         key={field.id}
                         onClick={handleNavigate}
                         to={href}
@@ -740,7 +745,7 @@ const TrainingQueueContent = ({
               )}
             </>
           ) : (
-            <div className="flex flex-col gap-1.5 px-1.5 py-0.5 text-xs text-muted-foreground">
+            <div className="flex flex-col gap-1.5 px-1.5 py-1 text-xs text-muted-foreground">
               <span>{t('No units are currently being trained')}</span>
               {builtTrainingBuildings.length > 0 && (
                 <div className="flex flex-wrap gap-1">
@@ -752,7 +757,7 @@ const TrainingQueueContent = ({
 
                     return (
                       <Link
-                        className="rounded-xs border border-border bg-muted px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                        className="rounded-sm border border-border bg-muted px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                         key={field.id}
                         onClick={handleNavigate}
                         to={href}

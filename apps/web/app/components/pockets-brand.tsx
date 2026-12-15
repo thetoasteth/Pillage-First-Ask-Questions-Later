@@ -131,7 +131,7 @@ export const UpstreamAttributionLink = ({
       )}
     >
       {showIcon && <FaGithub className="size-3.5 shrink-0" />}
-      <span>{label ?? t('Forked from Pillage First!')}</span>
+      <span>{label ?? t('Forked from Pillage First! by Jure Rotar')}</span>
     </a>
   );
 };
