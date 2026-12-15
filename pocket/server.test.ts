@@ -37,7 +37,11 @@ const createTempFixture = async () => {
     '<h1>Worlds</h1>',
     'utf8',
   );
-  await writeFile(join(clientDir, 'bugs', 'index.html'), '<h1>Bugs</h1>', 'utf8');
+  await writeFile(
+    join(clientDir, 'bugs', 'index.html'),
+    '<h1>Bugs</h1>',
+    'utf8',
+  );
   await writeFile(
     join(clientDir, 'not-found', 'index.html'),
     '<h1>Not Found</h1>',
@@ -158,7 +162,10 @@ test('loadPocketConfig rejects short secrets and honors explicit PUBLIC_BASE_URL
     assert.equal(configured.port, 9090);
     assert.equal(configured.rewriteSameOriginUrls, false);
     assert.equal(configured.usedGeneratedApiToken, false);
-    assert.equal(configured.apiConfig.publicBaseUrl, 'https://pillage.example/');
+    assert.equal(
+      configured.apiConfig.publicBaseUrl,
+      'https://pillage.example/',
+    );
     assert.deepEqual(configured.apiConfig.allowedOrigins, [
       'https://a.example',
       'https://b.example',
@@ -231,13 +238,6 @@ test('static handler serves assets, MIME types, _headers cache rules, _redirects
     );
     assert.equal(gameFallback.status, 200);
     assert.equal(await gameFallback.text(), '<h1>SPA Fallback</h1>');
-
-    // /bugs/* route uses __spa-fallback.html
-    const bugsDetail = await handler(
-      new Request('http://127.0.0.1:8080/bugs/reports/123'),
-    );
-    assert.equal(bugsDetail.status, 200);
-    assert.equal(await bugsDetail.text(), '<h1>SPA Fallback</h1>');
 
     // /not-found returns 404!
     const notFound = await handler(
@@ -656,15 +656,22 @@ test('WorldManager persists worlds under DATA_DIR/worlds across restarts, suppor
     const lines = (await createRes.text())
       .trim()
       .split('\n')
-      .map((line) => JSON.parse(line) as { type: string; server?: { slug: string } });
+      .map(
+        (line) =>
+          JSON.parse(line) as { type: string; server?: { slug: string } },
+      );
     assert.equal(lines.filter((l) => l.type === 'progress').length, 2);
     assert.equal(lines.at(-1)?.type, 'result');
     assert.equal(lines.at(-1)?.server?.slug, 's-1111');
 
     // 3. List worlds returns created world from /data/worlds
-    const listRes = await handler(new Request('http://localhost:8080/api/worlds'));
+    const listRes = await handler(
+      new Request('http://localhost:8080/api/worlds'),
+    );
     assert.equal(listRes.status, 200);
-    const listed = (await listRes.json()) as { worlds: { slug: string; name: string }[] };
+    const listed = (await listRes.json()) as {
+      worlds: { slug: string; name: string }[];
+    };
     assert.equal(listed.worlds.length, 1);
     assert.equal(listed.worlds[0].slug, 's-1111');
     assert.equal(listed.worlds[0].name, 'Ironhold');
@@ -861,14 +868,11 @@ test('WorldManager persists worlds under DATA_DIR/worlds across restarts, suppor
 
     // 11. Importing exported backup with preserveSlug=1 restores original slug s-1111
     const restored = await restartedManager.handleRequest(
-      new Request(
-        'http://localhost:8080/api/worlds/import?preserveSlug=1',
-        {
-          body: exportedBytes,
-          headers: { 'Content-Type': 'application/vnd.sqlite3' },
-          method: 'POST',
-        },
-      ),
+      new Request('http://localhost:8080/api/worlds/import?preserveSlug=1', {
+        body: exportedBytes,
+        headers: { 'Content-Type': 'application/vnd.sqlite3' },
+        method: 'POST',
+      }),
       new URL('http://localhost:8080/api/worlds/import?preserveSlug=1'),
     );
     assert.equal(restored.status, 201);
@@ -898,7 +902,10 @@ test('compression negotiates Accept-Encoding and skips SSE, downloads and tiny b
   assert.equal(negotiateEncoding('identity'), null);
   assert.equal(negotiateEncoding('*'), 'br');
 
-  assert.equal(isCompressibleContentType('text/javascript; charset=utf-8'), true);
+  assert.equal(
+    isCompressibleContentType('text/javascript; charset=utf-8'),
+    true,
+  );
   assert.equal(isCompressibleContentType('application/json'), true);
   assert.equal(isCompressibleContentType('application/wasm'), true);
   assert.equal(isCompressibleContentType('image/svg+xml'), true);
@@ -912,13 +919,13 @@ test('pocket handler compresses static assets (cached) and API JSON with br/gzip
   const { brotliDecompressSync, gunzipSync } = await import('node:zlib');
   const { cleanup, clientDir, dataDir } = await createTempFixture();
   const bigScript = `export const data = ${JSON.stringify(
-    Array.from({ length: 2000 }, (_, index) => ({ id: index, name: 'village' })),
+    Array.from({ length: 2000 }, (_, index) => ({
+      id: index,
+      name: 'village',
+    })),
   )};\n`;
   await writeFile(join(clientDir, 'assets', 'big.js'), bigScript, 'utf8');
-  await writeFile(
-    join(clientDir, 'assets', 'big.png'),
-    Buffer.alloc(4096, 1),
-  );
+  await writeFile(join(clientDir, 'assets', 'big.png'), Buffer.alloc(4096, 1));
   const bigJson = JSON.stringify({
     items: Array.from({ length: 1000 }, (_, index) => ({ id: index })),
   });
@@ -1270,7 +1277,9 @@ parentPort.on('message', (msg) => {
       );
       assert.equal(res.status, 200);
     }
-    const backupFiles = await readdir(join(dataDir, 'worlds', '.backups', 's-sync'));
+    const backupFiles = await readdir(
+      join(dataDir, 'worlds', '.backups', 's-sync'),
+    );
     assert.equal(backupFiles.length, 2);
 
     // Heartbeat succeeds for Device A.
@@ -1296,7 +1305,10 @@ parentPort.on('message', (msg) => {
       }),
     );
     assert.equal(takeoverB.status, 200);
-    const bodyB = (await takeoverB.json()) as { leaseId: string; version: number };
+    const bodyB = (await takeoverB.json()) as {
+      leaseId: string;
+      version: number;
+    };
     assert.equal(bodyB.version, 4);
 
     const hbLost = await handler(
@@ -1698,8 +1710,17 @@ test('server-mode open and local checkout race for an unleased running worker', 
   const slug = 's-race';
   try {
     await manager.createWorld({
-      slug, id: 'race', version: '1', name: 'Race', seed: 'seed', createdAt: Date.now(),
-      configuration: { mapSize: 100, speed: 1, culturePointsRequirementSpeed: 1 },
+      slug,
+      id: 'race',
+      version: '1',
+      name: 'Race',
+      seed: 'seed',
+      createdAt: Date.now(),
+      configuration: {
+        mapSize: 100,
+        speed: 1,
+        culturePointsRequirementSpeed: 1,
+      },
       playerConfiguration: { name: 'Tester', tribe: 'romans' },
     });
     await manager.openWorld(slug);
@@ -1718,7 +1739,9 @@ test('server-mode open and local checkout race for an unleased running worker', 
     ]);
     assert.equal(first.conflict, false);
     assert.equal(second.conflict, true);
-    await assert.rejects(manager.openWorld(slug, laptop), { code: 'WORLD_CHECKED_OUT' });
+    await assert.rejects(manager.openWorld(slug, laptop), {
+      code: 'WORLD_CHECKED_OUT',
+    });
     assert.equal((await manager.getWorld(slug))?.lease?.deviceName, 'Phone');
   } finally {
     await manager.closeAll();

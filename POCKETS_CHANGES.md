@@ -131,3 +131,4 @@
 - Unify startup device-lock and unsynced-local conflict screens with the centered lock card design and remove remaining vN labels
 - Protect cross-device saves and add verified handoff, sync status, backup recovery and two-device tests
 - Fix cached SQLite saves on device handoff and test sync across two Chrome sessions
+- Sync upstream 0.4.90 combat prep refactor, React insertBefore fixes, Academy research links, Older/Newer report navigation, and bug-report removal

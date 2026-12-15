@@ -491,7 +491,7 @@ const OasisAnimalFinderPage = () => {
                                     type={unitIdToUnitIconMapper(unit.id)}
                                     shouldShowTooltip={false}
                                   />
-                                  {t(`UNITS.${unit.id}.NAME`)}
+                                  <span>{t(`UNITS.${unit.id}.NAME`)}</span>
                                 </SelectItem>
                               ))}
                             </SelectContent>

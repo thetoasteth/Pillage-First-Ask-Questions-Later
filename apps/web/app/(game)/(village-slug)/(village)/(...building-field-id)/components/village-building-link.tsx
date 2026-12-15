@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -29,10 +30,7 @@ export const VillageBuildingLink = ({
         continue;
       }
 
-      if (
-        !highestLevelField ||
-        buildingField.level > highestLevelField.level
-      ) {
+      if (!highestLevelField || buildingField.level > highestLevelField.level) {
         highestLevelField = buildingField;
       }
     }
@@ -48,11 +46,12 @@ export const VillageBuildingLink = ({
       >
         <Link
           relative="path"
-          to={
-            tab
-              ? `../${matchingBuildingField.id}?tab=${tab}`
-              : `../${matchingBuildingField.id}`
-          }
+          to={{
+            pathname: `../${matchingBuildingField.id}`,
+            search: clsx(
+              tab && matchingBuildingField.level > 0 && `?tab=${tab}`,
+            ),
+          }}
         >
           {buildingName}
         </Link>

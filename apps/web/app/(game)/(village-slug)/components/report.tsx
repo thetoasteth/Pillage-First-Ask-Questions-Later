@@ -147,8 +147,7 @@ const ReportQuickActions = ({
     (field) => field.buildingId === 'RALLY_POINT' && field.level >= 1,
   );
   const hasNatureTroops =
-    natureTroops !== undefined &&
-    natureTroops.some(({ amount }) => amount > 0);
+    natureTroops !== undefined && natureTroops.some(({ amount }) => amount > 0);
 
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -409,7 +408,7 @@ export const BattleParticipantTable = ({
             <Text>
               {t('Health')}: {troops.hero.healthBefore}% →{' '}
               {troops.hero.healthAfter}%{' '}
-              {troops.hero.healthAfter === 0 && t('(Died)')}
+              {troops.hero.healthAfter === 0 && <span>{t('(Died)')}</span>}
             </Text>
             <Text>
               {t('Experience gained')}:{' '}
@@ -477,12 +476,7 @@ const BattleInformationRow = ({
           : t('Village conquest')}
         : {outcome.conquest.succeeded ? t('Successful') : t('Unsuccessful')}
         {outcome.conquest.failureReason !== null && (
-          <>
-            .{' '}
-            {t(
-              `REPORTS.CONQUEST_FAILURE_REASONS.${outcome.conquest.failureReason}`,
-            )}
-          </>
+          <span>{`. ${t(`REPORTS.CONQUEST_FAILURE_REASONS.${outcome.conquest.failureReason}`)}`}</span>
         )}
       </>,
     );
@@ -585,10 +579,11 @@ export const BattleReportTables = () => {
 
   const remainingNatureTroops =
     !isSimulatorReport && report.battle.defender.troops.tribe === 'nature'
-      ? report.battle.defender.troops.units.flatMap(({ unitId, amountAfter }) =>
-          amountAfter !== null && amountAfter > 0
-            ? [{ unitId, amount: amountAfter }]
-            : [],
+      ? report.battle.defender.troops.units.flatMap(
+          ({ unitId, amountAfter }) =>
+            amountAfter !== null && amountAfter > 0
+              ? [{ unitId, amount: amountAfter }]
+              : [],
         )
       : undefined;
 
@@ -769,15 +764,15 @@ export const MovementReportTable = () => {
             </Link>{' '}
             {t('to')}{' '}
             {targetPlayerName && targetPlayerSlug && (
-              <>
+              <span>
                 <Link
                   to={`../players/${targetPlayerSlug}`}
                   className="text-link"
                 >
                   {targetPlayerName}
                 </Link>{' '}
-                {t('in')}{' '}
-              </>
+                <span>{`${t('in')} `}</span>
+              </span>
             )}
             <Link
               to={`../map?x=${targetCoordinates.x}&y=${targetCoordinates.y}`}

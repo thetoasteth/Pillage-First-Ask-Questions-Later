@@ -142,9 +142,11 @@ export const ServerCard = ({ server }: ServerCardProps) => {
               ) : (
                 <FaDownload className="text-muted-foreground size-3.5" />
               )}
-              {isExportGameWorldPending
-                ? 'Exporting game world...'
-                : 'Export game world'}
+              <span>
+                {isExportGameWorldPending
+                  ? 'Exporting game world...'
+                  : 'Export game world'}
+              </span>
             </Button>
             <Button
               className="h-8 justify-start gap-2 px-2 text-xs"
@@ -160,9 +162,11 @@ export const ServerCard = ({ server }: ServerCardProps) => {
               ) : (
                 <IoCopyOutline className="text-muted-foreground size-3.5" />
               )}
-              {isDuplicateGameWorldPending
-                ? 'Duplicating game world...'
-                : 'Duplicate game world'}
+              <span>
+                {isDuplicateGameWorldPending
+                  ? 'Duplicating game world...'
+                  : 'Duplicate game world'}
+              </span>
             </Button>
             <Button
               className="h-8 justify-start gap-2 px-2 text-xs text-destructive hover:text-destructive"
@@ -178,9 +182,11 @@ export const ServerCard = ({ server }: ServerCardProps) => {
               ) : (
                 <FaTrash className="size-3.5" />
               )}
-              {isDeleteGameWorldPending
-                ? 'Deleting game world...'
-                : 'Delete game world'}
+              <span>
+                {isDeleteGameWorldPending
+                  ? 'Deleting game world...'
+                  : 'Delete game world'}
+              </span>
             </Button>
           </div>
         </PopoverContent>

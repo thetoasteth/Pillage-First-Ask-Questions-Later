@@ -230,23 +230,28 @@ export const HeroAttributes = () => {
         <div className="inline-flex gap-2 items-center font-medium">
           <FaHome className="size-5 min-w-5 shrink-0 text-muted-foreground" />
           <span>
-            {isHeroHomeVillageCurrent &&
-              t(
-                "Your hero's home village is set to the current village. Should your hero die, it can only be revived from here.",
-              )}
+            {isHeroHomeVillageCurrent && (
+              <span>
+                {t(
+                  "Your hero's home village is set to the current village. Should your hero die, it can only be revived from here.",
+                )}
+              </span>
+            )}
             {!isHeroHomeVillageCurrent && (
-              <Trans
-                i18nKey="Your hero's home village is set to <villageLink>{{name}}</villageLink>. Should your hero die, it can only be revived from its home village."
-                values={{ name: heroHomeVillage.name }}
-                components={{
-                  villageLink: (
-                    <Link
-                      className="text-link font-medium"
-                      to={getNewVillageUrl(heroHomeVillage.slug)}
-                    />
-                  ),
-                }}
-              />
+              <span>
+                <Trans
+                  i18nKey="Your hero's home village is set to <villageLink>{{name}}</villageLink>. Should your hero die, it can only be revived from its home village."
+                  values={{ name: heroHomeVillage.name }}
+                  components={{
+                    villageLink: (
+                      <Link
+                        className="text-link font-medium"
+                        to={getNewVillageUrl(heroHomeVillage.slug)}
+                      />
+                    ),
+                  }}
+                />
+              </span>
             )}
           </span>
         </div>

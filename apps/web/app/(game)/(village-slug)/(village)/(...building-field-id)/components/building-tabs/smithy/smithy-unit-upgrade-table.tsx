@@ -104,7 +104,7 @@ export const SmithyUnitUpgradeTable = () => {
                     type={unitIdToUnitIconMapper(id)}
                     className="size-5"
                   />
-                  {t(`UNITS.${id}.NAME`)}
+                  <span>{t(`UNITS.${id}.NAME`)}</span>
                 </span>
               </SelectItem>
             ))}

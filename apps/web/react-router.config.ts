@@ -16,7 +16,6 @@ const publicPagesToPrerender = [
   '/getting-started',
   '/latest-updates',
   '/not-found',
-  '/bugs',
 ];
 
 const pwaPreset = ReactRouterPWAPreset();

@@ -26,7 +26,6 @@ import type { AvailableLocale } from 'app/localization/i18n';
 import { loadAppTranslations } from 'app/localization/loaders/app';
 import { CookieContext } from 'app/providers/cookie-context';
 import {
-  DARK_MODE_LIGHT_LEVEL_BADGES_COOKIE_NAME,
   LOCALE_COOKIE_NAME,
   setCookie,
   UI_COLOR_SCHEME_COOKIE_NAME,
@@ -37,12 +36,10 @@ import { ReportGenerationSettings } from './report-generation-settings';
 export const GeneralPreferences = () => {
   const { t, i18n } = useTranslation();
   const { updatePreference, preferences } = usePreferences();
-  const { locale, uiColorScheme, shouldUseLightLevelBadgesInDarkMode } =
-    use(CookieContext);
+  const { locale, uiColorScheme } = use(CookieContext);
   const idPrefix = useId();
 
   const colorSchemeId = `${idPrefix}-color-scheme`;
-  const lightLevelBadgesId = `${idPrefix}-light-level-badges`;
   const localeId = `${idPrefix}-locale`;
   const villageSortId = `${idPrefix}-village-sort`;
   const developerConsoleId = `${idPrefix}-developer-console`;
@@ -86,38 +83,6 @@ export const GeneralPreferences = () => {
             </Select>
           </div>
         </div>
-        {uiColorScheme === 'dark' && (
-          <>
-            <Separator orientation="horizontal" />
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex flex-1 flex-col gap-1">
-                <Label
-                  htmlFor={lightLevelBadgesId}
-                  className="text-sm font-semibold"
-                >
-                  {t('White map level badges')}
-                </Label>
-                <span className="text-sm text-muted-foreground">
-                  {t(
-                    'Use white level badge circles on the Resources and Village views while in dark mode.',
-                  )}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center">
-                <Switch
-                  id={lightLevelBadgesId}
-                  checked={shouldUseLightLevelBadgesInDarkMode}
-                  onCheckedChange={async (checked) => {
-                    await setCookie(
-                      DARK_MODE_LIGHT_LEVEL_BADGES_COOKIE_NAME,
-                      checked ? 'true' : 'false',
-                    );
-                  }}
-                />
-              </div>
-            </div>
-          </>
-        )}
       </SectionContent>
       <Separator orientation="horizontal" />
       <SectionContent>
@@ -280,6 +245,7 @@ export const GeneralPreferences = () => {
           <div className="flex shrink-0 items-center">
             <Switch
               id={developerConsoleId}
+              aria-label={t('Developer console')}
               onCheckedChange={() =>
                 updatePreference({
                   preferenceName: 'isDeveloperToolsConsoleEnabled',

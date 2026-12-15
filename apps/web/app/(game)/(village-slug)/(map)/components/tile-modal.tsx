@@ -632,36 +632,36 @@ const OasisTileModal = ({
   return (
     <div className="flex flex-col gap-3">
       <DialogDescription>
-        {!isOccupiable && t('This is an un-occupiable wilderness tile.')}
-        {isOccupiable && (
-          <>
-            {isOccupied && (
-              <>
-                {tile.owner.id === PLAYER_ID &&
-                  t(
-                    'This oasis is occupied by you and is producing resources for village {{villageName}}.',
-                    {
-                      villageName: tile.ownerVillage.name,
-                    },
-                  )}
-                {tile.owner.id !== PLAYER_ID &&
-                  t(
-                    'This oasis is occupied by {{playerName}} ({{villageName}}).',
-                    {
-                      playerName: tile.owner.name,
-                      villageName: tile.ownerVillage.name,
-                    },
-                  )}
-              </>
+        {!isOccupiable && (
+          <span>{t('This is an un-occupiable wilderness tile.')}</span>
+        )}
+        {isOccupiable && isOccupied && (
+          <span>
+            {tile.owner.id === PLAYER_ID
+              ? t(
+                  'This oasis is occupied by you and is producing resources for village {{villageName}}.',
+                  {
+                    villageName: tile.ownerVillage.name,
+                  },
+                )
+              : t(
+                  'This oasis is occupied by {{playerName}} ({{villageName}}).',
+                  {
+                    playerName: tile.owner.name,
+                    villageName: tile.ownerVillage.name,
+                  },
+                )}
+          </span>
+        )}
+        {isOccupiable && !isOccupied && (
+          <span>
+            {t(
+              'This is an occupiable oasis. You can occupy this oasis by upgrading {{herosMansion}} to levels 10, 15 or 20.',
+              {
+                herosMansion: t('BUILDINGS.HEROS_MANSION.NAME'),
+              },
             )}
-            {!isOccupied &&
-              t(
-                'This is an occupiable oasis. You can occupy this oasis by upgrading {{herosMansion}} to levels 10, 15 or 20.',
-                {
-                  herosMansion: t('BUILDINGS.HEROS_MANSION.NAME'),
-                },
-              )}
-          </>
+          </span>
         )}
       </DialogDescription>
       {isOccupiable && (

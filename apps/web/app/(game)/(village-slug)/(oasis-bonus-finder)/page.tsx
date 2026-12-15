@@ -39,8 +39,8 @@ import {
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
-import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import { Checkbox } from 'app/components/ui/checkbox';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import {
   Form,
   FormControl,
@@ -207,7 +207,7 @@ const useOasisBonusItems = () => {
         value: oasisBonus,
         label: (
           <span className="inline-flex items-center gap-2">
-            {firstBonusValue}%
+            <span>{`${firstBonusValue}%`}</span>
             <Icon
               className="size-4"
               type={firstBonusResource}
@@ -215,7 +215,7 @@ const useOasisBonusItems = () => {
             />
             {secondBonusValue && secondBonusResource && (
               <>
-                {secondBonusValue}%
+                <span>{`${secondBonusValue}%`}</span>
                 <Icon
                   className="size-4"
                   type={secondBonusResource}
@@ -449,9 +449,10 @@ const OasisBonusFinderPage = () => {
       village.coordinates.x === originX && village.coordinates.y === originY,
   );
 
-  const mapBackUrl = Number.isFinite(originX) && Number.isFinite(originY)
-    ? `../map?x=${originX}&y=${originY}`
-    : '../map';
+  const mapBackUrl =
+    Number.isFinite(originX) && Number.isFinite(originY)
+      ? `../map?x=${originX}&y=${originY}`
+      : '../map';
 
   return (
     <PageContents>
@@ -686,7 +687,7 @@ const OasisBonusFinderPage = () => {
                                     type="wheat"
                                     shouldShowTooltip={false}
                                   />
-                                  {t('Any cropper')}
+                                  <span>{t('Any cropper')}</span>
                                 </SelectItem>
                               );
                             }

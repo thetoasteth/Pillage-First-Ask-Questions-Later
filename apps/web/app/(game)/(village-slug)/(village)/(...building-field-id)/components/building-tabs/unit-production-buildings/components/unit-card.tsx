@@ -686,6 +686,10 @@ export const UnitRequirements = () => {
               <Text>
                 <VillageBuildingLink
                   buildingId={assessedRequirement.buildingId}
+                  tab={clsx(
+                    assessedRequirement.buildingId === 'ACADEMY' &&
+                      'unit-research',
+                  )}
                 />{' '}
                 <span
                   className={clsx(
@@ -737,10 +741,12 @@ export const UnitCost = () => {
             className="size-5"
             type={durationEffect}
           />
-          {formatTime(
-            baseRecruitmentDuration *
-              (troopTrainingConfig ? trainingDurationModifier : 1),
-          )}
+          <span>
+            {formatTime(
+              baseRecruitmentDuration *
+                (troopTrainingConfig ? trainingDurationModifier : 1),
+            )}
+          </span>
         </div>
       </div>
     </section>
@@ -920,7 +926,7 @@ export const UnitRecruitment = () => {
             className="size-5"
             type={durationEffect}
           />
-          {formattedDuration}
+          <span>{formattedDuration}</span>
         </div>
         <div className="flex gap-1 items-center">
           <Icon
@@ -958,7 +964,10 @@ export const UnitRecruitment = () => {
                 disabled={isInputDisabled}
                 onChange={(e) => {
                   const parsed = Number.parseInt(e.target.value, 10);
-                  setValue('amount', Number.isNaN(parsed) ? 0 : Math.max(0, parsed));
+                  setValue(
+                    'amount',
+                    Number.isNaN(parsed) ? 0 : Math.max(0, parsed),
+                  );
                 }}
               />
             </div>
@@ -1148,7 +1157,10 @@ export const UnitHealing = ({ woundedAmount }: UnitHealingProps) => {
               disabled={maxHealable === 0}
               onChange={(e) => {
                 const parsed = Number.parseInt(e.target.value, 10);
-                setValue('amount', Number.isNaN(parsed) ? 0 : Math.max(0, parsed));
+                setValue(
+                  'amount',
+                  Number.isNaN(parsed) ? 0 : Math.max(0, parsed),
+                );
               }}
             />
           </div>

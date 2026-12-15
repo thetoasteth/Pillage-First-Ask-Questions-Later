@@ -85,25 +85,28 @@ const ReportPage = ({ params }: Route.ComponentProps) => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
+        event.isComposing ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
         isInteractiveElement(event.target) ||
-        document.querySelector('[role="dialog"]') !== null
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="popover-content"]',
+        ) !== null
       ) {
         return;
       }
 
-      if (event.key === 'ArrowLeft' && previousReportId !== null) {
-        event.preventDefault();
-        navigate({
-          pathname: `../reports/${previousReportId}`,
-          search: location.search,
-        });
-      } else if (event.key === 'ArrowRight' && nextReportId !== null) {
+      if (event.key === 'ArrowLeft' && nextReportId !== null) {
         event.preventDefault();
         navigate({
           pathname: `../reports/${nextReportId}`,
+          search: location.search,
+        });
+      } else if (event.key === 'ArrowRight' && previousReportId !== null) {
+        event.preventDefault();
+        navigate({
+          pathname: `../reports/${previousReportId}`,
           search: location.search,
         });
       } else if (event.key === 'Escape') {
