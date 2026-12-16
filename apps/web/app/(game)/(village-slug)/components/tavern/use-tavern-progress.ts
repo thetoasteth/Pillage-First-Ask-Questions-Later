@@ -59,12 +59,18 @@ export const useTavernProgressSnapshot = (): TavernProgressSnapshot => {
       tavernDiceBestTurn: tavernState.tavernDice.bestTurn,
       tavernDiceGamesWon: tavernState.tavernDice.gamesWon,
       tavernDiceHotDice: tavernState.tavernDice.hotDiceTriggered,
+      crackVaultGamesWon: tavernState.crackVault.gamesWon,
+      crackVaultBestStreak: tavernState.crackVault.bestStreak,
+      crackVaultFewestGuesses: tavernState.crackVault.fewestGuessesWin,
     };
   }, [
     computedEffects?.computedWheatProductionEffect?.population,
     currentVillage.buildingFields,
     hero.stats.experience,
     playerVillages,
+    tavernState.crackVault.bestStreak,
+    tavernState.crackVault.fewestGuessesWin,
+    tavernState.crackVault.gamesWon,
     tavernState.tavernDice.bestTurn,
     tavernState.tavernDice.gamesWon,
     tavernState.tavernDice.hotDiceTriggered,

@@ -165,3 +165,7 @@
 - Add Tavern Dice (push-your-luck Farkle vs. Innkeeper) mini-game unlocked via Open for Business with achievements and Pocket server sync
 - Make Combat Simulator troop controls responsive (compact fixed table on sm+, 5x2 wrapping grid with Hero toggle on mobile) and tighten UnitTable with overflow edge fades
 - Stretch overflowing tab bars to full container width and evenly space tabs with the More button so they align with panels below
+- Add Crack the Vault (medieval Mastermind) mini-game unlocked via Bustling Hamlet with achievements and Pocket server sync
+- Top-anchor the Tavern modal with a subtle background blur so header, tabs, and game switcher stay locked in place while height adapts to each game
+- Switch dark mode palette to Pockets neutral charcoal surfaces (#161616/#1e1e1e/#262626) with mint-emerald accent (#6bcb8a)
+- Replace Pockets Edition pill badge with a dark-backed Pockets icon tile and inline text beside it

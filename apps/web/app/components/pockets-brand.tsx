@@ -84,25 +84,38 @@ export const PocketsEditionBadge = ({
       data-tooltip-id={showTooltip ? 'general-tooltip' : undefined}
       data-tooltip-content={showTooltip ? tooltip : undefined}
       className={clsx(
-        'inline-flex items-center border border-[#ECECEC]/15 bg-[#181816] text-[#ECECEC] shadow-xs transition-colors hover:border-[#6BCB8B]/55 hover:bg-[#222220] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BCB8B]/60',
+        'inline-flex items-center rounded-sm transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BCB8B]/60',
         size === 'xs'
-          ? 'gap-1 rounded-sm px-1.5 py-0.5 text-[11px] leading-tight'
+          ? 'gap-1.5 text-xs leading-none'
           : size === 'sm'
-            ? 'gap-1.5 rounded-md px-2 py-1 text-xs'
-            : 'gap-1.5 rounded-md px-2.5 py-1.5 text-xs',
+            ? 'gap-1.5 text-xs leading-none'
+            : 'gap-2 text-xs leading-none',
         className,
       )}
     >
-      <PocketsIcon
-        tone="dark"
-        className={
-          size === 'xs' ? 'size-3' : size === 'sm' ? 'size-3.5' : 'size-4'
-        }
-      />
-      <span className="font-mono font-semibold tracking-[-0.02em]">
-        Pockets
+      <span
+        className={clsx(
+          'inline-flex shrink-0 items-center justify-center rounded-[5px] bg-[#111111] ring-1 ring-black/15 dark:ring-white/12',
+          size === 'xs'
+            ? 'size-5 p-1'
+            : size === 'sm'
+              ? 'size-5.5 p-1'
+              : 'size-6 p-1',
+        )}
+      >
+        <PocketsIcon
+          tone="dark"
+          className="size-full"
+        />
       </span>
-      <span className="font-medium text-[#6BCB8B]">{t('Edition')}</span>
+      <span className="inline-flex items-baseline gap-1">
+        <span className="font-mono font-semibold tracking-[-0.02em] text-foreground">
+          Pockets
+        </span>
+        <span className="font-medium text-[#2A7D47] dark:text-[#6BCB8B]">
+          {t('Edition')}
+        </span>
+      </span>
     </a>
   );
 };

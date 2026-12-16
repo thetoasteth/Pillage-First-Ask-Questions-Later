@@ -29,6 +29,15 @@ export const TAVERN_GAMES: readonly TavernGameDefinition[] = [
     unlockAchievementId: 'merchant-guild',
     illustrationBuildingId: 'BREWERY',
   },
+  {
+    id: 'crack-vault',
+    name: 'Crack the Vault',
+    subtitle: 'Medieval Mastermind code breaker',
+    description:
+      'Deduce the hidden 4-emblem vault sequence in 8 tries using exact-match and misplaced-symbol clues.',
+    unlockAchievementId: 'bustling-hamlet',
+    illustrationBuildingId: 'TREASURY',
+  },
 ] as const;
 
 export const TAVERN_GAME_BY_ID = new Map<TavernGameId, TavernGameDefinition>(
@@ -98,6 +107,7 @@ export const TAVERN_ACHIEVEMENTS: readonly TavernAchievementDefinition[] = [
     title: 'Bustling Hamlet',
     description: 'Reach 100 total population across your villages.',
     illustrationBuildingId: 'TOWN_HALL',
+    unlocksGameId: 'crack-vault',
     evaluate: (snapshot) => {
       const current = Math.min(snapshot.totalPopulation, 100);
       const met = snapshot.totalPopulation >= 100;
@@ -278,6 +288,62 @@ export const TAVERN_ACHIEVEMENTS: readonly TavernAchievementDefinition[] = [
           ? `${wins} ${wins === 1 ? 'win' : 'wins'}`
           : '0 / 1 match won',
         progressPercent: met ? 100 : 0,
+      };
+    },
+  },
+  {
+    id: 'vault-cracked',
+    category: 'tavern',
+    title: 'Vault Breaker',
+    description: 'Crack a secret vault code in Crack the Vault.',
+    illustrationBuildingId: 'TREASURY',
+    evaluate: (snapshot) => {
+      const wins = snapshot.crackVaultGamesWon;
+      const met = wins >= 1;
+      return {
+        met,
+        progressLabel: met
+          ? `${wins} ${wins === 1 ? 'vault' : 'vaults'} cracked`
+          : '0 / 1 vault cracked',
+        progressPercent: met ? 100 : 0,
+      };
+    },
+  },
+  {
+    id: 'vault-mastermind',
+    category: 'tavern',
+    title: 'Master Cryptographer',
+    description: 'Crack the vault in 4 guesses or fewer.',
+    illustrationBuildingId: 'ACADEMY',
+    evaluate: (snapshot) => {
+      const fewest = snapshot.crackVaultFewestGuesses;
+      const met = fewest !== null && fewest <= 4;
+      return {
+        met,
+        progressLabel: met
+          ? `Best: ${fewest} ${fewest === 1 ? 'guess' : 'guesses'}`
+          : fewest !== null
+            ? `Best: ${fewest} guesses (need ≤ 4)`
+            : 'No wins yet (need ≤ 4)',
+        progressPercent: met ? 100 : fewest !== null ? 50 : 0,
+      };
+    },
+  },
+  {
+    id: 'vault-streak',
+    category: 'tavern',
+    title: 'Safe-Cracker Streak',
+    description: 'Crack 3 vaults in a row without failing.',
+    illustrationBuildingId: 'CRANNY',
+    evaluate: (snapshot) => {
+      const best = Math.min(snapshot.crackVaultBestStreak, 3);
+      const met = snapshot.crackVaultBestStreak >= 3;
+      return {
+        met,
+        progressLabel: met
+          ? `Best streak: ${snapshot.crackVaultBestStreak}`
+          : `Best streak: ${best} / 3`,
+        progressPercent: clampPercent((best / 3) * 100),
       };
     },
   },

@@ -1,6 +1,6 @@
 import type { BuildingId } from '@pillage-first/types/models/building';
 
-export type TavernGameId = 'village-merge' | 'tavern-dice';
+export type TavernGameId = 'village-merge' | 'tavern-dice' | 'crack-vault';
 
 export type TavernAchievementId =
   | 'first-foundations'
@@ -15,7 +15,10 @@ export type TavernAchievementId =
   | 'merge-endless'
   | 'dice-high-roller'
   | 'dice-tavern-victor'
-  | 'dice-clean-sweep';
+  | 'dice-clean-sweep'
+  | 'vault-cracked'
+  | 'vault-mastermind'
+  | 'vault-streak';
 
 export type TavernAchievementCategory = 'village' | 'tavern';
 
@@ -88,12 +91,40 @@ export type TavernDiceStats = {
   gameUpdatedAt?: number;
 };
 
+export type CrackVaultSymbol = 0 | 1 | 2 | 3 | 4 | 5;
+
+export type CrackVaultGuess = {
+  code: CrackVaultSymbol[];
+  exact: number;
+  misplaced: number;
+};
+
+export type CrackVaultStatus = 'playing' | 'won' | 'lost';
+
+export type CrackVaultSavedGame = {
+  secret: CrackVaultSymbol[];
+  guesses: CrackVaultGuess[];
+  draft: CrackVaultSymbol[];
+  status: CrackVaultStatus;
+};
+
+export type CrackVaultStats = {
+  gamesPlayed: number;
+  gamesWon: number;
+  currentStreak: number;
+  bestStreak: number;
+  fewestGuessesWin: number | null;
+  savedGame: CrackVaultSavedGame | null;
+  gameUpdatedAt?: number;
+};
+
 export type TavernState = {
   version: 1;
   unlockedAchievements: Partial<Record<TavernAchievementId, string>>;
   seenAchievements: TavernAchievementId[];
   villageMerge: VillageMergeStats;
   tavernDice: TavernDiceStats;
+  crackVault: CrackVaultStats;
   updatedAt?: number;
 };
 
@@ -108,6 +139,9 @@ export type TavernProgressSnapshot = {
   tavernDiceBestTurn: number;
   tavernDiceGamesWon: number;
   tavernDiceHotDice: number;
+  crackVaultGamesWon: number;
+  crackVaultBestStreak: number;
+  crackVaultFewestGuesses: number | null;
 };
 
 export type TavernAchievementEvaluation = {

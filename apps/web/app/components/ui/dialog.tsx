@@ -68,6 +68,7 @@ export const DialogOverlay = ({
 type DialogContentProps = ComponentProps<typeof DialogPrimitive.Popup> & {
   closeDisabled?: boolean;
   overlayClassName?: string;
+  position?: 'center' | 'top';
 };
 
 export const DialogContent = ({
@@ -75,6 +76,7 @@ export const DialogContent = ({
   overlayClassName,
   children,
   closeDisabled = false,
+  position = 'center',
   ...props
 }: DialogContentProps) => {
   const { t } = useTranslation();
@@ -85,7 +87,10 @@ export const DialogContent = ({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={clsx(
-          'bg-background fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-4 shadow-lg transition-[opacity,transform] duration-150 data-starting-style:opacity-0 data-starting-style:scale-95 data-ending-style:opacity-0 data-ending-style:scale-95 sm:max-w-lg',
+          'bg-background fixed left-[50%] z-50 grid w-full max-w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] overflow-y-auto translate-x-[-50%] gap-4 rounded-lg border p-4 shadow-lg transition-[opacity,transform] duration-150 data-starting-style:opacity-0 data-starting-style:scale-95 data-ending-style:opacity-0 data-ending-style:scale-95 sm:max-w-lg',
+          position === 'top'
+            ? 'top-4 sm:top-10'
+            : 'top-[50%] translate-y-[-50%]',
           className,
         )}
         {...props}

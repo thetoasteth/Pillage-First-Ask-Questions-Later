@@ -354,7 +354,7 @@ const DesktopCulturePointsProgress = () => {
       />
       <span
         aria-hidden="true"
-        className="relative hidden h-1.5 w-14 overflow-hidden rounded-full bg-stone-300 xl:block dark:bg-slate-800"
+        className="relative hidden h-1.5 w-14 overflow-hidden rounded-full bg-stone-300 xl:block dark:bg-muted"
       >
         <span
           className={clsx(
@@ -502,7 +502,7 @@ const HeroNavigationItem = ({
             <span className="hidden w-3.5 text-[9px] leading-none font-medium text-muted-foreground xl:inline">
               {t('HP')}
             </span>
-            <span className="relative block h-1.5 flex-1 overflow-hidden rounded-full bg-stone-300 dark:bg-slate-800">
+            <span className="relative block h-1.5 flex-1 overflow-hidden rounded-full bg-stone-300 dark:bg-muted">
               <span
                 className={clsx(
                   'block h-full origin-left rounded-full transition-transform',
@@ -520,7 +520,7 @@ const HeroNavigationItem = ({
             <span className="hidden w-3.5 text-[9px] leading-none font-medium text-muted-foreground xl:inline">
               {t('XP')}
             </span>
-            <span className="relative block h-1.5 flex-1 overflow-hidden rounded-full bg-stone-300 dark:bg-slate-800">
+            <span className="relative block h-1.5 flex-1 overflow-hidden rounded-full bg-stone-300 dark:bg-muted">
               <span
                 className="block h-full origin-left rounded-full bg-sky-500 transition-transform"
                 style={{ transform: `scaleX(${percentToNextLevel / 100})` }}
@@ -564,7 +564,7 @@ const HeroNavigationItem = ({
         </span>
       </span>
       <span className="flex flex-col gap-1">
-        <span className="relative block h-1.5 w-8 overflow-hidden rounded-full bg-stone-700/70 dark:bg-slate-800">
+        <span className="relative block h-1.5 w-8 overflow-hidden rounded-full bg-stone-700/70 dark:bg-muted">
           <span
             className={clsx(
               'block h-full origin-left rounded-full transition-transform',
@@ -577,7 +577,7 @@ const HeroNavigationItem = ({
             style={{ transform: `scaleX(${health / 100})` }}
           />
         </span>
-        <span className="relative block h-1.5 w-8 overflow-hidden rounded-full bg-stone-700/70 dark:bg-slate-800">
+        <span className="relative block h-1.5 w-8 overflow-hidden rounded-full bg-stone-700/70 dark:bg-muted">
           <span
             className="block h-full origin-left rounded-full bg-sky-500 transition-transform"
             style={{ transform: `scaleX(${percentToNextLevel / 100})` }}

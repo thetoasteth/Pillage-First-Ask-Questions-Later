@@ -143,16 +143,28 @@ const TavernQuestsSection = () => {
                                   tavernState.tavernDice.bestTurn,
                                 ),
                               })
-                            : t(
-                                'Best score: {{score}} · Highest tile: {{tile}}',
-                                {
-                                  score: formatNumber(
-                                    tavernState.villageMerge.bestScore,
-                                  ),
-                                  tile:
-                                    tavernState.villageMerge.highestTile || 0,
-                                },
-                              )}
+                            : game.id === 'crack-vault'
+                              ? t(
+                                  'Cracked: {{wins}} · Best streak: {{streak}}',
+                                  {
+                                    wins: formatNumber(
+                                      tavernState.crackVault.gamesWon,
+                                    ),
+                                    streak: formatNumber(
+                                      tavernState.crackVault.bestStreak,
+                                    ),
+                                  },
+                                )
+                              : t(
+                                  'Best score: {{score}} · Highest tile: {{tile}}',
+                                  {
+                                    score: formatNumber(
+                                      tavernState.villageMerge.bestScore,
+                                    ),
+                                    tile:
+                                      tavernState.villageMerge.highestTile || 0,
+                                  },
+                                )}
                         </p>
                       ) : (
                         unlockAchievement &&

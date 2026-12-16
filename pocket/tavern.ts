@@ -115,6 +115,45 @@ const mergeProgress = (saved: State, incoming: State): State => {
   };
   const mergedDice = mergeDice();
 
+  const vaultA = isRecord(saved.crackVault) ? saved.crackVault : null;
+  const vaultB = isRecord(incoming.crackVault) ? incoming.crackVault : null;
+  const mergeVault = (): State | undefined => {
+    if (!vaultA && !vaultB) {
+      return undefined;
+    }
+    const va = vaultA ?? {};
+    const vb = vaultB ?? {};
+    const currentVaultGame = isRecord(va.savedGame) ? va.savedGame : {};
+    const incomingVaultGame = isRecord(vb.savedGame) ? vb.savedGame : {};
+    const vaultOrder =
+      number(vb.gameUpdatedAt) - number(va.gameUpdatedAt) ||
+      array(incomingVaultGame.guesses).length -
+        array(currentVaultGame.guesses).length ||
+      array(incomingVaultGame.draft).length -
+        array(currentVaultGame.draft).length;
+    const preferIncomingVault =
+      Boolean(va.savedGame) === Boolean(vb.savedGame)
+        ? vaultOrder > 0
+        : Boolean(vb.savedGame);
+    const chosenVault = preferIncomingVault ? vb : va;
+    const fewestCandidates = [va.fewestGuessesWin, vb.fewestGuessesWin].filter(
+      (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1,
+    );
+    return {
+      gamesPlayed: Math.max(number(va.gamesPlayed), number(vb.gamesPlayed)),
+      gamesWon: Math.max(number(va.gamesWon), number(vb.gamesWon)),
+      currentStreak: number(chosenVault.currentStreak),
+      bestStreak: Math.max(number(va.bestStreak), number(vb.bestStreak)),
+      fewestGuessesWin:
+        fewestCandidates.length > 0 ? Math.min(...fewestCandidates) : null,
+      ...(chosenVault.gameUpdatedAt !== undefined
+        ? { gameUpdatedAt: chosenVault.gameUpdatedAt }
+        : {}),
+      savedGame: chosenVault.savedGame ?? null,
+    };
+  };
+  const mergedVault = mergeVault();
+
   return {
     version: 1,
     updatedAt: Math.max(number(saved.updatedAt), number(incoming.updatedAt)),
@@ -139,6 +178,7 @@ const mergeProgress = (saved: State, incoming: State): State => {
       savedGame: board.savedGame ?? null,
     },
     ...(mergedDice ? { tavernDice: mergedDice } : {}),
+    ...(mergedVault ? { crackVault: mergedVault } : {}),
   };
 };
 

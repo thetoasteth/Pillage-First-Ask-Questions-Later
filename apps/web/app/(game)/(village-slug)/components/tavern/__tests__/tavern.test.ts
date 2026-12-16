@@ -2,6 +2,15 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import {
+  appendCrackVaultDraftSymbol,
+  clearCrackVaultDraft,
+  createInitialCrackVaultGame,
+  evaluateCrackVaultGuess,
+  popCrackVaultDraftSymbol,
+  removeCrackVaultDraftSymbolAt,
+  submitCrackVaultGuess,
+} from 'app/(game)/(village-slug)/components/tavern/crack-vault-engine';
+import {
   getNewlyMetAchievementIds,
   getUnseenUnlockedAchievements,
   isTavernGameUnlocked,
@@ -21,6 +30,7 @@ import {
 } from 'app/(game)/(village-slug)/components/tavern/tavern-dice-engine';
 import {
   createDefaultTavernState,
+  ensureInitialCrackVaultGame,
   ensureInitialTavernDiceGame,
   ensureInitialVillageMergeGame,
   getTavernState,
@@ -28,6 +38,7 @@ import {
   mergeTavernStates,
   parseTavernState,
   resetTavernStoreCacheForTests,
+  saveCrackVaultProgress,
   saveTavernDiceProgress,
   saveVillageMergeProgress,
   setVillageMergeShowNumbers,
@@ -35,6 +46,7 @@ import {
   unlockTavernAchievements,
 } from 'app/(game)/(village-slug)/components/tavern/tavern-storage';
 import type {
+  CrackVaultSavedGame,
   TavernDiceSavedGame,
   TavernProgressSnapshot,
   VillageMergeBoard,
@@ -84,6 +96,9 @@ const baseSnapshot = (
   tavernDiceBestTurn: 0,
   tavernDiceGamesWon: 0,
   tavernDiceHotDice: 0,
+  crackVaultGamesWon: 0,
+  crackVaultBestStreak: 0,
+  crackVaultFewestGuesses: null,
   ...overrides,
 });
 
@@ -544,5 +559,108 @@ describe('tavern-dice-engine', () => {
     const afterBust = acknowledgeTavernDiceBust(bustGame, () => 0.5);
     expect(afterBust.game.turnCount).toBe(3);
     expect(afterBust.game.lastInnkeeperNote).not.toBeNull();
+  });
+});
+
+describe('crack-vault-engine and unlocks', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetTavernStoreCacheForTests();
+  });
+
+  test('computes exact and misplaced Mastermind pegs accurately with duplicates', () => {
+    expect(evaluateCrackVaultGuess([0, 1, 2, 3], [0, 1, 2, 3])).toEqual({
+      exact: 4,
+      misplaced: 0,
+    });
+    expect(evaluateCrackVaultGuess([0, 1, 2, 3], [3, 2, 1, 0])).toEqual({
+      exact: 0,
+      misplaced: 4,
+    });
+    // Secret has one 0; guessing three 0s yields 1 exact and 0 misplaced
+    expect(evaluateCrackVaultGuess([0, 1, 2, 3], [0, 0, 0, 5])).toEqual({
+      exact: 1,
+      misplaced: 0,
+    });
+    // Secret has two 2s; guessing one exact and one misplaced
+    expect(evaluateCrackVaultGuess([2, 2, 4, 5], [2, 3, 2, 0])).toEqual({
+      exact: 1,
+      misplaced: 1,
+    });
+  });
+
+  test('handles draft editing, winning, and losing after 8 guesses', () => {
+    let game: CrackVaultSavedGame = {
+      ...createInitialCrackVaultGame(() => 0),
+      secret: [0, 1, 2, 3],
+    };
+
+    game = appendCrackVaultDraftSymbol(game, 0);
+    game = appendCrackVaultDraftSymbol(game, 5);
+    game = popCrackVaultDraftSymbol(game);
+    game = appendCrackVaultDraftSymbol(game, 1);
+    game = appendCrackVaultDraftSymbol(game, 2);
+    game = appendCrackVaultDraftSymbol(game, 4);
+    game = removeCrackVaultDraftSymbolAt(game, 3);
+    game = appendCrackVaultDraftSymbol(game, 3);
+    expect(game.draft).toEqual([0, 1, 2, 3]);
+
+    const winRes = submitCrackVaultGuess(game);
+    expect(winRes.submitted).toBe(true);
+    expect(winRes.justWon).toBe(true);
+    expect(winRes.game.status).toBe('won');
+
+    // Clear draft helper
+    const draftGame = appendCrackVaultDraftSymbol(
+      createInitialCrackVaultGame(),
+      2,
+    );
+    expect(clearCrackVaultDraft(draftGame).draft).toEqual([]);
+
+    // Losing on 8th wrong guess
+    let loseGame: CrackVaultSavedGame = {
+      secret: [0, 0, 0, 0],
+      guesses: [],
+      draft: [],
+      status: 'playing',
+    };
+    for (let i = 0; i < 8; i++) {
+      loseGame = { ...loseGame, draft: [1, 1, 1, 1] };
+      const res = submitCrackVaultGuess(loseGame);
+      loseGame = res.game;
+      if (i === 7) {
+        expect(res.justLost).toBe(true);
+        expect(loseGame.status).toBe('lost');
+      }
+    }
+  });
+
+  test('unlocks Crack the Vault via Bustling Hamlet and persists streaks/best tries', () => {
+    expect(isTavernGameUnlocked(getTavernState(), 'crack-vault')).toBe(false);
+    unlockTavernAchievements(['bustling-hamlet']);
+    expect(isTavernGameUnlocked(getTavernState(), 'crack-vault')).toBe(true);
+
+    ensureInitialCrackVaultGame();
+    expect(getTavernState().crackVault.savedGame).not.toBeNull();
+    expect(getTavernState().crackVault.gamesPlayed).toBe(1);
+
+    const wonGame: CrackVaultSavedGame = {
+      secret: [0, 1, 2, 3],
+      guesses: [
+        { code: [0, 1, 2, 4], exact: 3, misplaced: 0 },
+        { code: [0, 1, 2, 3], exact: 4, misplaced: 0 },
+      ],
+      draft: [],
+      status: 'won',
+    };
+    saveCrackVaultProgress(wonGame, { justWon: true });
+
+    const reparsed = parseTavernState(
+      window.localStorage.getItem(TAVERN_STORAGE_KEY),
+    );
+    expect(reparsed.crackVault.gamesWon).toBe(1);
+    expect(reparsed.crackVault.currentStreak).toBe(1);
+    expect(reparsed.crackVault.bestStreak).toBe(1);
+    expect(reparsed.crackVault.fewestGuessesWin).toBe(2);
   });
 });

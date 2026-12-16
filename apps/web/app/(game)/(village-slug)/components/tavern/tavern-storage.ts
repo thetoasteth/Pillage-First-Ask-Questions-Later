@@ -1,11 +1,21 @@
 import { useSyncExternalStore } from 'react';
 import { env } from '@pillage-first/utils/env';
+import {
+  CRACK_VAULT_CODE_LENGTH,
+  CRACK_VAULT_MAX_GUESSES,
+  createInitialCrackVaultGame,
+} from './crack-vault-engine';
 import { TAVERN_ACHIEVEMENTS } from './tavern-achievements';
 import {
   createInitialTavernDiceGame,
   TAVERN_DICE_COUNT,
 } from './tavern-dice-engine';
 import type {
+  CrackVaultGuess,
+  CrackVaultSavedGame,
+  CrackVaultStats,
+  CrackVaultStatus,
+  CrackVaultSymbol,
   TavernAchievementId,
   TavernDiceDie,
   TavernDiceDieStatus,
@@ -38,6 +48,15 @@ export const createDefaultTavernDiceStats = (): TavernDiceStats => ({
   savedGame: null,
 });
 
+export const createDefaultCrackVaultStats = (): CrackVaultStats => ({
+  gamesPlayed: 0,
+  gamesWon: 0,
+  currentStreak: 0,
+  bestStreak: 0,
+  fewestGuessesWin: null,
+  savedGame: null,
+});
+
 export const createDefaultTavernState = (): TavernState => ({
   version: 1,
   unlockedAchievements: {},
@@ -52,6 +71,7 @@ export const createDefaultTavernState = (): TavernState => ({
     savedGame: null,
   },
   tavernDice: createDefaultTavernDiceStats(),
+  crackVault: createDefaultCrackVaultStats(),
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -250,6 +270,112 @@ const parseTavernDiceStats = (raw: unknown): TavernDiceStats => {
   };
 };
 
+const isValidVaultSymbol = (value: unknown): value is CrackVaultSymbol =>
+  value === 0 ||
+  value === 1 ||
+  value === 2 ||
+  value === 3 ||
+  value === 4 ||
+  value === 5;
+
+const isValidVaultStatus = (value: unknown): value is CrackVaultStatus =>
+  value === 'playing' || value === 'won' || value === 'lost';
+
+const sanitizeCrackVaultSavedGame = (
+  value: unknown,
+): CrackVaultSavedGame | null => {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.secret) ||
+    value.secret.length !== CRACK_VAULT_CODE_LENGTH ||
+    !value.secret.every(isValidVaultSymbol) ||
+    !Array.isArray(value.guesses) ||
+    value.guesses.length > CRACK_VAULT_MAX_GUESSES ||
+    !Array.isArray(value.draft) ||
+    value.draft.length > CRACK_VAULT_CODE_LENGTH ||
+    !value.draft.every(isValidVaultSymbol) ||
+    !isValidVaultStatus(value.status)
+  ) {
+    return null;
+  }
+
+  const guesses: CrackVaultGuess[] = [];
+  for (const entry of value.guesses) {
+    if (
+      !isRecord(entry) ||
+      !Array.isArray(entry.code) ||
+      entry.code.length !== CRACK_VAULT_CODE_LENGTH ||
+      !entry.code.every(isValidVaultSymbol) ||
+      typeof entry.exact !== 'number' ||
+      !Number.isInteger(entry.exact) ||
+      entry.exact < 0 ||
+      entry.exact > CRACK_VAULT_CODE_LENGTH ||
+      typeof entry.misplaced !== 'number' ||
+      !Number.isInteger(entry.misplaced) ||
+      entry.misplaced < 0 ||
+      entry.misplaced > CRACK_VAULT_CODE_LENGTH
+    ) {
+      return null;
+    }
+    guesses.push({
+      code: [...entry.code],
+      exact: entry.exact,
+      misplaced: entry.misplaced,
+    });
+  }
+
+  return {
+    secret: [...value.secret],
+    guesses,
+    draft: [...value.draft],
+    status: value.status,
+  };
+};
+
+const parseCrackVaultStats = (raw: unknown): CrackVaultStats => {
+  if (!isRecord(raw)) {
+    return createDefaultCrackVaultStats();
+  }
+  const savedGame = sanitizeCrackVaultSavedGame(raw.savedGame);
+  const rawGameUpdatedAt =
+    typeof raw.gameUpdatedAt === 'number' &&
+    Number.isFinite(raw.gameUpdatedAt) &&
+    raw.gameUpdatedAt > 0
+      ? Math.floor(raw.gameUpdatedAt)
+      : undefined;
+  const rawFewest =
+    typeof raw.fewestGuessesWin === 'number' &&
+    Number.isFinite(raw.fewestGuessesWin) &&
+    raw.fewestGuessesWin >= 1
+      ? Math.floor(raw.fewestGuessesWin)
+      : null;
+
+  return {
+    gamesPlayed:
+      typeof raw.gamesPlayed === 'number' && Number.isFinite(raw.gamesPlayed)
+        ? Math.max(0, Math.floor(raw.gamesPlayed))
+        : 0,
+    gamesWon:
+      typeof raw.gamesWon === 'number' && Number.isFinite(raw.gamesWon)
+        ? Math.max(0, Math.floor(raw.gamesWon))
+        : 0,
+    currentStreak:
+      typeof raw.currentStreak === 'number' &&
+      Number.isFinite(raw.currentStreak)
+        ? Math.max(0, Math.floor(raw.currentStreak))
+        : 0,
+    bestStreak:
+      typeof raw.bestStreak === 'number' && Number.isFinite(raw.bestStreak)
+        ? Math.max(0, Math.floor(raw.bestStreak))
+        : 0,
+    fewestGuessesWin: rawFewest,
+    savedGame,
+    ...(rawGameUpdatedAt !== undefined
+      ? { gameUpdatedAt: rawGameUpdatedAt }
+      : {}),
+  };
+};
+
 export const parseTavernState = (raw: string | null): TavernState => {
   const fallback = createDefaultTavernState();
   if (!raw) {
@@ -358,6 +484,7 @@ export const parseTavernState = (raw: string | null): TavernState => {
           : {}),
       },
       tavernDice: parseTavernDiceStats(parsed.tavernDice),
+      crackVault: parseCrackVaultStats(parsed.crackVault),
       ...(rawUpdatedAt !== undefined ? { updatedAt: rawUpdatedAt } : {}),
     };
   } catch {
@@ -373,7 +500,80 @@ export const hasMeaningfulTavernProgress = (state: TavernState): boolean =>
   state.villageMerge.savedGame !== null ||
   state.tavernDice.gamesPlayed > 0 ||
   state.tavernDice.bestTurn > 0 ||
-  state.tavernDice.savedGame !== null;
+  state.tavernDice.savedGame !== null ||
+  state.crackVault.gamesPlayed > 0 ||
+  state.crackVault.gamesWon > 0 ||
+  state.crackVault.savedGame !== null;
+
+const pickNewerCrackVaultSavedGame = (
+  local: CrackVaultStats,
+  remote: CrackVaultStats,
+): {
+  gameUpdatedAt?: number;
+  savedGame: CrackVaultSavedGame | null;
+  preferRemote: boolean;
+} => {
+  if (!local.savedGame && !remote.savedGame) {
+    const timestamp = Math.max(
+      local.gameUpdatedAt ?? 0,
+      remote.gameUpdatedAt ?? 0,
+    );
+    return {
+      savedGame: null,
+      preferRemote: (remote.gameUpdatedAt ?? 0) > (local.gameUpdatedAt ?? 0),
+      ...(timestamp ? { gameUpdatedAt: timestamp } : {}),
+    };
+  }
+  if (local.savedGame && !remote.savedGame) {
+    return {
+      ...(local.gameUpdatedAt !== undefined
+        ? { gameUpdatedAt: local.gameUpdatedAt }
+        : {}),
+      savedGame: local.savedGame,
+      preferRemote: false,
+    };
+  }
+  if (!local.savedGame && remote.savedGame) {
+    return {
+      ...(remote.gameUpdatedAt !== undefined
+        ? { gameUpdatedAt: remote.gameUpdatedAt }
+        : {}),
+      savedGame: remote.savedGame,
+      preferRemote: true,
+    };
+  }
+
+  const localTs = local.gameUpdatedAt ?? 0;
+  const remoteTs = remote.gameUpdatedAt ?? 0;
+  if (remoteTs > localTs) {
+    return {
+      gameUpdatedAt: remote.gameUpdatedAt,
+      savedGame: remote.savedGame,
+      preferRemote: true,
+    };
+  }
+  if (localTs > remoteTs) {
+    return {
+      gameUpdatedAt: local.gameUpdatedAt,
+      savedGame: local.savedGame,
+      preferRemote: false,
+    };
+  }
+
+  const localGame = local.savedGame!;
+  const remoteGame = remote.savedGame!;
+  const chooseRemote =
+    remoteGame.guesses.length > localGame.guesses.length ||
+    (remoteGame.guesses.length === localGame.guesses.length &&
+      remoteGame.draft.length >= localGame.draft.length);
+
+  const chosenTs = localTs > 0 ? localTs : undefined;
+  return {
+    ...(chosenTs !== undefined ? { gameUpdatedAt: chosenTs } : {}),
+    savedGame: chooseRemote ? remoteGame : localGame,
+    preferRemote: chooseRemote,
+  };
+};
 
 const pickNewerDiceSavedGame = (
   local: TavernDiceStats,
@@ -527,6 +727,11 @@ export const mergeTavernStates = (
   );
   const { gameUpdatedAt: diceUpdatedAt, savedGame: diceSavedGame } =
     pickNewerDiceSavedGame(local.tavernDice, remote.tavernDice);
+  const {
+    gameUpdatedAt: vaultUpdatedAt,
+    savedGame: vaultSavedGame,
+    preferRemote: preferRemoteVault,
+  } = pickNewerCrackVaultSavedGame(local.crackVault, remote.crackVault);
 
   const fewestTurnsCandidates = [
     local.tavernDice.fewestTurnsWin,
@@ -535,6 +740,15 @@ export const mergeTavernStates = (
   const fewestTurnsWin =
     fewestTurnsCandidates.length > 0
       ? Math.min(...fewestTurnsCandidates)
+      : null;
+
+  const fewestGuessesCandidates = [
+    local.crackVault.fewestGuessesWin,
+    remote.crackVault.fewestGuessesWin,
+  ].filter((value): value is number => value !== null && value >= 1);
+  const fewestGuessesWin =
+    fewestGuessesCandidates.length > 0
+      ? Math.min(...fewestGuessesCandidates)
       : null;
 
   const discoveredSet = new Set<number>([
@@ -597,6 +811,25 @@ export const mergeTavernStates = (
       fewestTurnsWin,
       savedGame: diceSavedGame,
       ...(diceUpdatedAt !== undefined ? { gameUpdatedAt: diceUpdatedAt } : {}),
+    },
+    crackVault: {
+      gamesPlayed: Math.max(
+        local.crackVault.gamesPlayed,
+        remote.crackVault.gamesPlayed,
+      ),
+      gamesWon: Math.max(local.crackVault.gamesWon, remote.crackVault.gamesWon),
+      currentStreak: preferRemoteVault
+        ? remote.crackVault.currentStreak
+        : local.crackVault.currentStreak,
+      bestStreak: Math.max(
+        local.crackVault.bestStreak,
+        remote.crackVault.bestStreak,
+      ),
+      fewestGuessesWin,
+      savedGame: vaultSavedGame,
+      ...(vaultUpdatedAt !== undefined
+        ? { gameUpdatedAt: vaultUpdatedAt }
+        : {}),
     },
     ...(mergedUpdatedAt > 0 ? { updatedAt: mergedUpdatedAt } : {}),
   };
@@ -999,6 +1232,69 @@ export const saveTavernDiceProgress = (
           current.tavernDice.hotDiceTriggered +
           (options?.triggeredHotDice ? 1 : 0),
         fewestTurnsWin,
+        savedGame: game,
+        gameUpdatedAt: Date.now(),
+      },
+    };
+  });
+};
+
+export const ensureInitialCrackVaultGame = () => {
+  updateTavernState((current) => {
+    if (current.crackVault.savedGame) {
+      return current;
+    }
+    const fresh = createInitialCrackVaultGame();
+    return {
+      ...current,
+      crackVault: {
+        ...current.crackVault,
+        gamesPlayed: current.crackVault.gamesPlayed + 1,
+        savedGame: fresh,
+        gameUpdatedAt: Date.now(),
+      },
+    };
+  });
+};
+
+export const saveCrackVaultProgress = (
+  game: CrackVaultSavedGame,
+  options?: {
+    incrementGamesPlayed?: boolean;
+    justWon?: boolean;
+    justLost?: boolean;
+  },
+) => {
+  updateTavernState((current) => {
+    const nextCurrentStreak = options?.justWon
+      ? current.crackVault.currentStreak + 1
+      : options?.justLost
+        ? 0
+        : current.crackVault.currentStreak;
+    const nextBestStreak = Math.max(
+      current.crackVault.bestStreak,
+      nextCurrentStreak,
+    );
+    const prevFewest = current.crackVault.fewestGuessesWin;
+    const guessesCount = game.guesses.length;
+    const fewestGuessesWin =
+      options?.justWon && guessesCount >= 1
+        ? prevFewest === null
+          ? guessesCount
+          : Math.min(prevFewest, guessesCount)
+        : prevFewest;
+
+    return {
+      ...current,
+      crackVault: {
+        ...current.crackVault,
+        gamesPlayed:
+          current.crackVault.gamesPlayed +
+          (options?.incrementGamesPlayed ? 1 : 0),
+        gamesWon: current.crackVault.gamesWon + (options?.justWon ? 1 : 0),
+        currentStreak: nextCurrentStreak,
+        bestStreak: nextBestStreak,
+        fewestGuessesWin,
         savedGame: game,
         gameUpdatedAt: Date.now(),
       },

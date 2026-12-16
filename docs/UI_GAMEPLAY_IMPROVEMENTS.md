@@ -293,15 +293,16 @@ The header sync icon opens **Preferences → Pocket sync & local play**. On desk
 
 ## Village Tavern & Optional Mini-Games
 
-### Achievement-Unlocked Tavern, Pillage 2048 & Tavern Dice
+### Achievement-Unlocked Tavern, Pillage 2048, Tavern Dice & Crack the Vault
 
-- **What changed:** Added an optional **Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) featuring an extensible **Achievements** & **Games** hub with **Pillage 2048** and **Tavern Dice** (push-your-luck Farkle vs. the Innkeeper).
+- **What changed:** Added an optional **Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) featuring an extensible **Achievements** & **Games** hub with **Pillage 2048**, **Tavern Dice** (push-your-luck Farkle vs. the Innkeeper), and **Crack the Vault** (medieval Mastermind).
 - **Why it helps:** Gives players completely optional, zero-balance-impact mini-games while waiting on building timers—and surfaces unlockable mini-games and milestones right alongside Village and Global quests—without cluttering the illustrated Resources or Village views or touching core game mechanics / `.sqlite` saves.
 - **How it works:**
   - Tracks Pocket-wide **Village Milestones** and **Tavern Mastery** achievements in `localStorage` (`pillage-first:tavern:v1`) with debounced background sync to `/data/tavern.json` (`GET`/`PUT /api/tavern`) and revision-checked writes and server-side merging of achievements, discovered tiles, high scores, and saved games. Competing boards/matches use timestamps (`boardUpdatedAt` / `gameUpdatedAt`) to select one save. An illustrated toast and an unseen dot flag new unlocks.
-  - Unlocks **Pillage 2048** early via **First Foundations** (Main Building Level 3 or 25 village population) and **Tavern Dice** via **Open for Business** (constructing a Marketplace), with live progress bars before unlock in both the Tavern modal and the **Quests → Tavern** tab (with one-click **Play** buttons once unlocked).
+  - Unlocks **Pillage 2048** early via **First Foundations** (Main Building Level 3 or 25 village population), **Tavern Dice** via **Open for Business** (constructing a Marketplace), and **Crack the Vault** via **Bustling Hamlet** (100 total population), with live progress bars before unlock in both the Tavern modal and the **Quests → Tavern** tab (with one-click **Play** buttons once unlocked).
   - **Pillage 2048:** Maps classic `2`–`2048` tiles (plus endless `4096` / `8192`) to custom bold stylized ivory medieval SVG emblems inside strict `aspect-square` cells with bold direct tile numerals, an optional **Numbers / Art only** toggle, a discovered-tile progression strip, auto-saved boards, keyboard (`Arrows` / `WASD`) and touch swipe controls, and a live active-construction countdown banner at the top of the Tavern modal.
   - **Tavern Dice (Farkle):** Roll 6 carved ivory dice on the Tavern Walnut tabletop, tap scoring combinations (`1`s, `5`s, `3–6` of a kind, partial/full straights, three pairs), trigger **Hot Dice** re-rolls when all 6 dice score, and bank safely or push your luck while racing the Innkeeper to `4,000` points—complete with a collapsible scoring cheat sheet, personal stats (`Wins`, `Best turn`, `Fastest win`), keyboard shortcuts (`Space`/`R`/`B`), and auto-saved mid-match state.
+  - **Crack the Vault (Mastermind):** Deduce a hidden 4-emblem vault code from 6 distinct medieval enamel tokens (Wheat, Wood, Clay, Iron, Shield, Crown — duplicates allowed) in 8 tries using exact-match and wrong-spot feedback pegs, with keyboard support (`1`–`6`, `Backspace`, `Enter`), collapsible legend, streaks, fewest-try tracking, and auto-saved games.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/components/tavern/village-merge-engine.ts`
   - `apps/web/app/(game)/(village-slug)/components/tavern/village-merge-icons.tsx`
@@ -309,6 +310,8 @@ The header sync icon opens **Preferences → Pocket sync & local play**. On desk
   - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-dice-engine.ts`
   - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-dice-face.tsx`
   - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-dice-game.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/crack-vault-engine.ts`
+  - `apps/web/app/(game)/(village-slug)/components/tavern/crack-vault-game.tsx`
   - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-achievements.ts`
   - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-achievements-list.tsx`
   - `apps/web/app/(game)/(village-slug)/components/tavern/tavern-storage.ts`

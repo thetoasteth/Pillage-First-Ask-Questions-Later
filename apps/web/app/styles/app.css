@@ -48,36 +48,36 @@
   --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* "Castle Stone" dark theme: cool blue-grey slate surfaces so the green
-   actions, gold timers and resource artwork stand out. */
+/* Pockets dark theme: neutral charcoal surfaces with crisp hairline borders
+   and the signature mint-emerald accent. */
 .dark {
-  --background: oklch(0.165 0.008 255);
-  --foreground: oklch(0.95 0.006 250);
-  --card: oklch(0.215 0.01 255);
-  --card-foreground: oklch(0.95 0.006 250);
-  --popover: oklch(0.225 0.011 255);
-  --popover-foreground: oklch(0.95 0.006 250);
-  --primary: oklch(0.76 0.11 132);
-  --primary-foreground: oklch(0.16 0.02 135);
-  --secondary: oklch(0.27 0.012 255);
-  --secondary-foreground: oklch(0.95 0.006 250);
-  --muted: oklch(0.26 0.012 255);
-  --muted-foreground: oklch(0.72 0.012 250);
-  --accent: oklch(0.29 0.014 255);
-  --accent-foreground: oklch(0.96 0.006 250);
+  --background: #161616;
+  --foreground: #ececec;
+  --card: #1e1e1e;
+  --card-foreground: #ececec;
+  --popover: #222222;
+  --popover-foreground: #ececec;
+  --primary: #6bcb8a;
+  --primary-foreground: #111111;
+  --secondary: #262626;
+  --secondary-foreground: #ececec;
+  --muted: #262626;
+  --muted-foreground: #9a9a9a;
+  --accent: #2d2d2d;
+  --accent-foreground: #f5f5f5;
   --destructive: oklch(0.66 0.19 24);
-  --destructive-foreground: oklch(0.985 0.006 85);
-  --border: oklch(0.92 0.01 255 / 12%);
-  --input: oklch(0.92 0.01 255 / 16%);
-  --ring: oklch(0.7 0.1 132);
+  --destructive-foreground: #fafafa;
+  --border: rgb(255 255 255 / 12%);
+  --input: rgb(255 255 255 / 16%);
+  --ring: #6bcb8a;
   --chart-1: oklch(0.56 0.2 260);
-  --chart-2: oklch(0.69 0.16 155);
+  --chart-2: #6bcb8a;
   --chart-3: oklch(0.77 0.17 75);
   --chart-4: oklch(0.64 0.22 300);
   --chart-5: oklch(0.66 0.21 20);
-  --success: oklch(0.7 0.16 142);
+  --success: #6bcb8a;
   --warning: oklch(0.8 0.14 80);
-  --link: oklch(0.76 0.13 138);
+  --link: #6bcb8a;
 }
 
 /* "Graphite" surfaces scoped to the Tavern dialog so shared components

@@ -14,6 +14,7 @@ import {
 } from 'app/components/ui/dialog';
 import { Progress } from 'app/components/ui/progress';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
+import { CrackVaultGame } from './crack-vault-game';
 import {
   isAchievementUnlocked,
   isTavernGameUnlocked,
@@ -67,7 +68,7 @@ const ActiveBuildStatusBanner = () => {
   const additionalCount = Math.max(0, totalQueuedCount - 1);
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs dark:border-[#3C3C3A] dark:bg-[#262625]">
+    <div className="flex shrink-0 items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs dark:border-[#3C3C3A] dark:bg-[#262625]">
       <div className="flex min-w-0 items-center gap-2">
         {illustrationSrc ? (
           <img
@@ -140,17 +141,17 @@ const TavernDialogBody = ({
   const unlockEvaluation = unlockAchievement?.evaluate(progressSnapshot);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       <ActiveBuildStatusBanner />
 
       <Tabs
-        className="min-w-0"
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
         value={activeTab}
         onValueChange={(value) =>
           setActiveTab(value === 'achievements' ? 'achievements' : 'games')
         }
       >
-        <TabList className="w-full justify-start">
+        <TabList className="w-full shrink-0 justify-start">
           <Tab
             value="games"
             className="flex-1 gap-1.5"
@@ -171,10 +172,10 @@ const TavernDialogBody = ({
 
         <TabPanel
           value="games"
-          className="min-w-0 border-none p-0 pt-2"
+          className="mt-0 min-h-0 min-w-0 flex-1 overflow-y-auto border-none p-0 pt-2"
         >
           {TAVERN_GAMES.length > 1 && (
-            <div className="mb-2 grid grid-cols-2 gap-1.5">
+            <div className="mb-2 grid grid-cols-3 gap-1">
               {TAVERN_GAMES.map((game) => {
                 const unlocked = isTavernGameUnlocked(tavernState, game.id);
                 const selected = game.id === selectedGame.id;
@@ -184,7 +185,7 @@ const TavernDialogBody = ({
                     type="button"
                     onClick={() => setSelectedGameId(game.id)}
                     className={clsx(
-                      'inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                      'inline-flex min-w-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer',
                       selected
                         ? 'border-primary bg-primary/15 text-foreground shadow-2xs dark:border-[#7E7C76] dark:bg-[#32322F]'
                         : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground dark:border-[#3C3C3A] dark:bg-[#262625] dark:hover:bg-[#2F2F2D]',
@@ -203,6 +204,8 @@ const TavernDialogBody = ({
               <VillageMergeGame isActive={isOpen && activeTab === 'games'} />
             ) : selectedGame.id === 'tavern-dice' ? (
               <TavernDiceGame isActive={isOpen && activeTab === 'games'} />
+            ) : selectedGame.id === 'crack-vault' ? (
+              <CrackVaultGame isActive={isOpen && activeTab === 'games'} />
             ) : null
           ) : (
             <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-muted/35 p-6 text-center">
@@ -260,7 +263,7 @@ const TavernDialogBody = ({
 
         <TabPanel
           value="achievements"
-          className="min-w-0 border-none p-0 pt-2"
+          className="mt-0 min-h-0 min-w-0 flex-1 overflow-y-auto border-none p-0 pt-2"
         >
           <TavernAchievementsList
             tavernState={tavernState}
@@ -302,8 +305,12 @@ export const TavernDialog = ({
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="tavern-graphite grid-cols-[minmax(0,1fr)] gap-2.5 p-3.5 sm:max-w-md sm:p-4 dark:border-[#333331] dark:bg-[#1C1C1B]">
-        <DialogHeader className="pr-8">
+      <DialogContent
+        position="top"
+        overlayClassName="backdrop-blur-xs"
+        className="tavern-graphite flex! max-h-[calc(100dvh-2rem)]! w-[min(28rem,calc(100vw-1rem))] flex-col gap-2.5 overflow-hidden! p-3.5 sm:max-h-[calc(100dvh-5rem)]! sm:max-w-md! sm:p-4 dark:border-[#333331] dark:bg-[#1C1C1B]"
+      >
+        <DialogHeader className="shrink-0 pr-8">
           <DialogTitle className="inline-flex items-center gap-1.5 text-base">
             <span>{t('Tavern')}</span>
             <span aria-hidden="true">🍻</span>
