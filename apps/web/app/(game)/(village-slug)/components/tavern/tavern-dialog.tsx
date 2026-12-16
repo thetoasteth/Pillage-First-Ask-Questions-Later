@@ -22,6 +22,7 @@ import {
   TAVERN_GAMES,
 } from './tavern-achievements';
 import { TavernAchievementsList } from './tavern-achievements-list';
+import { TavernDiceGame } from './tavern-dice-game';
 import {
   markAllTavernAchievementsSeen,
   useTavernState,
@@ -66,7 +67,7 @@ const ActiveBuildStatusBanner = () => {
   const additionalCount = Math.max(0, totalQueuedCount - 1);
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs dark:border-[#3A4658] dark:bg-[#262E3A]">
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs dark:border-[#3C3C3A] dark:bg-[#262625]">
       <div className="flex min-w-0 items-center gap-2">
         {illustrationSrc ? (
           <img
@@ -173,7 +174,7 @@ const TavernDialogBody = ({
           className="min-w-0 border-none p-0 pt-2"
         >
           {TAVERN_GAMES.length > 1 && (
-            <div className="mb-3 flex flex-wrap gap-1.5">
+            <div className="mb-2 grid grid-cols-2 gap-1.5">
               {TAVERN_GAMES.map((game) => {
                 const unlocked = isTavernGameUnlocked(tavernState, game.id);
                 const selected = game.id === selectedGame.id;
@@ -183,14 +184,14 @@ const TavernDialogBody = ({
                     type="button"
                     onClick={() => setSelectedGameId(game.id)}
                     className={clsx(
-                      'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+                      'inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
                       selected
-                        ? 'border-primary bg-primary/10 text-foreground'
-                        : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
+                        ? 'border-primary bg-primary/15 text-foreground shadow-2xs dark:border-[#7E7C76] dark:bg-[#32322F]'
+                        : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground dark:border-[#3C3C3A] dark:bg-[#262625] dark:hover:bg-[#2F2F2D]',
                     )}
                   >
-                    {!unlocked && <LuLock className="size-3" />}
-                    <span>{t(game.name)}</span>
+                    {!unlocked && <LuLock className="size-3 shrink-0" />}
+                    <span className="truncate">{t(game.name)}</span>
                   </button>
                 );
               })}
@@ -200,6 +201,8 @@ const TavernDialogBody = ({
           {isSelectedGameUnlocked ? (
             selectedGame.id === 'village-merge' ? (
               <VillageMergeGame isActive={isOpen && activeTab === 'games'} />
+            ) : selectedGame.id === 'tavern-dice' ? (
+              <TavernDiceGame isActive={isOpen && activeTab === 'games'} />
             ) : null
           ) : (
             <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-muted/35 p-6 text-center">
@@ -299,7 +302,7 @@ export const TavernDialog = ({
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="grid-cols-[minmax(0,1fr)] gap-2.5 p-3.5 sm:max-w-md sm:p-4 dark:border-[#343E4D] dark:bg-[#1D232C]">
+      <DialogContent className="tavern-graphite grid-cols-[minmax(0,1fr)] gap-2.5 p-3.5 sm:max-w-md sm:p-4 dark:border-[#333331] dark:bg-[#1C1C1B]">
         <DialogHeader className="pr-8">
           <DialogTitle className="inline-flex items-center gap-1.5 text-base">
             <span>{t('Tavern')}</span>

@@ -23,6 +23,7 @@ import {
 } from 'app/components/ui/popover';
 
 const TAB_GAP_WIDTH = 4;
+const TAB_LIST_HORIZONTAL_PADDING = 8;
 const MORE_BUTTON_FALLBACK_WIDTH = 80;
 
 const tabClassName = clsx(
@@ -35,7 +36,7 @@ const tabClassName = clsx(
 
 const getMoreButtonClassName = (isActive: boolean) => {
   return clsx(
-    'inline-flex items-center justify-center gap-1 rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap transition-all outline-none cursor-pointer',
+    'inline-flex shrink-0 items-center justify-center gap-1 rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap transition-all outline-none cursor-pointer',
     'hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
     isActive
       ? 'bg-background text-foreground shadow-sm'
@@ -147,7 +148,14 @@ export const TabList = ({
     }
 
     const calculateOverflow = () => {
-      const containerWidth = container.offsetWidth;
+      const outerWidth = Math.max(
+        container.offsetWidth,
+        container.parentElement?.clientWidth ?? 0,
+      );
+      const containerWidth = Math.max(
+        0,
+        outerWidth - TAB_LIST_HORIZONTAL_PADDING,
+      );
       const tabElements = container.querySelectorAll<HTMLElement>(
         '[data-slot="tab-measure"]',
       );
@@ -207,6 +215,9 @@ export const TabList = ({
     });
 
     observer.observe(container);
+    if (container.parentElement) {
+      observer.observe(container.parentElement);
+    }
     calculateOverflow();
 
     return () => {
@@ -229,7 +240,8 @@ export const TabList = ({
       activateOnFocus
       ref={containerRef}
       className={clsx(
-        'relative inline-flex max-w-full items-center gap-1 overflow-hidden rounded-lg bg-muted p-1 text-muted-foreground transition-colors',
+        'relative max-w-full items-center gap-1 overflow-hidden rounded-lg bg-muted p-1 text-muted-foreground transition-colors',
+        hasOverflow ? 'flex w-full justify-between' : 'inline-flex',
         className,
       )}
       data-slot="tab-list"

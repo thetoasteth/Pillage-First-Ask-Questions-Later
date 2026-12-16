@@ -56,12 +56,18 @@ export const useTavernProgressSnapshot = (): TavernProgressSnapshot => {
       heroLevel,
       builtBuildingIds,
       villageMergeHighestTile: tavernState.villageMerge.highestTile,
+      tavernDiceBestTurn: tavernState.tavernDice.bestTurn,
+      tavernDiceGamesWon: tavernState.tavernDice.gamesWon,
+      tavernDiceHotDice: tavernState.tavernDice.hotDiceTriggered,
     };
   }, [
     computedEffects?.computedWheatProductionEffect?.population,
     currentVillage.buildingFields,
     hero.stats.experience,
     playerVillages,
+    tavernState.tavernDice.bestTurn,
+    tavernState.tavernDice.gamesWon,
+    tavernState.tavernDice.hotDiceTriggered,
     tavernState.villageMerge.highestTile,
   ]);
 };

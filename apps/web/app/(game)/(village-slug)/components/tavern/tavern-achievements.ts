@@ -20,6 +20,15 @@ export const TAVERN_GAMES: readonly TavernGameDefinition[] = [
     unlockAchievementId: 'first-foundations',
     illustrationBuildingId: 'MAIN_BUILDING',
   },
+  {
+    id: 'tavern-dice',
+    name: 'Tavern Dice',
+    subtitle: 'Push-your-luck Farkle vs. Innkeeper',
+    description:
+      'Roll six carved tavern dice, lock scoring combinations, and race the Innkeeper to 4,000 points—bank safely or push your luck and risk busting.',
+    unlockAchievementId: 'merchant-guild',
+    illustrationBuildingId: 'BREWERY',
+  },
 ] as const;
 
 export const TAVERN_GAME_BY_ID = new Map<TavernGameId, TavernGameDefinition>(
@@ -58,6 +67,7 @@ export const TAVERN_ACHIEVEMENTS: readonly TavernAchievementDefinition[] = [
     title: 'Open for Business',
     description: 'Construct a Marketplace in your village.',
     illustrationBuildingId: 'MARKETPLACE',
+    unlocksGameId: 'tavern-dice',
     evaluate: (snapshot) => {
       const met = snapshot.builtBuildingIds.has('MARKETPLACE');
       return {
@@ -216,6 +226,58 @@ export const TAVERN_ACHIEVEMENTS: readonly TavernAchievementDefinition[] = [
           ? '4096 reached'
           : `Best tile: ${highest || 0} / 4096`,
         progressPercent,
+      };
+    },
+  },
+  {
+    id: 'dice-high-roller',
+    category: 'tavern',
+    title: 'Hot Hand',
+    description: 'Bank 1,000 or more points in a single turn of Tavern Dice.',
+    illustrationBuildingId: 'BREWERY',
+    evaluate: (snapshot) => {
+      const bestTurn = snapshot.tavernDiceBestTurn;
+      const met = bestTurn >= 1000;
+      return {
+        met,
+        progressLabel: met
+          ? `${bestTurn.toLocaleString()} pts in one turn`
+          : `Best turn: ${bestTurn.toLocaleString()} / 1,000`,
+        progressPercent: clampPercent((bestTurn / 1000) * 100),
+      };
+    },
+  },
+  {
+    id: 'dice-clean-sweep',
+    category: 'tavern',
+    title: 'Hot Dice!',
+    description:
+      'Score all 6 dice in one turn of Tavern Dice to trigger a Hot Dice re-roll.',
+    illustrationBuildingId: 'MARKETPLACE',
+    evaluate: (snapshot) => {
+      const met = snapshot.tavernDiceHotDice >= 1;
+      return {
+        met,
+        progressLabel: met ? 'Hot Dice triggered' : '0 / 1 Hot Dice',
+        progressPercent: met ? 100 : 0,
+      };
+    },
+  },
+  {
+    id: 'dice-tavern-victor',
+    category: 'tavern',
+    title: 'Tavern Shark',
+    description: 'Defeat the Innkeeper in a match of Tavern Dice (4,000 pts).',
+    illustrationBuildingId: 'TREASURY',
+    evaluate: (snapshot) => {
+      const wins = snapshot.tavernDiceGamesWon;
+      const met = wins >= 1;
+      return {
+        met,
+        progressLabel: met
+          ? `${wins} ${wins === 1 ? 'win' : 'wins'}`
+          : '0 / 1 match won',
+        progressPercent: met ? 100 : 0,
       };
     },
   },

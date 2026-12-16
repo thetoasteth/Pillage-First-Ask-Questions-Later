@@ -2,7 +2,6 @@ import { use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuEraser, LuX } from 'react-icons/lu';
 import { TRIBES, type Tribe } from '@pillage-first/types/models/tribe';
-import { UnitTable } from 'app/(game)/components/unit-table';
 import { Button } from 'app/components/ui/button';
 import {
   Select,
@@ -13,7 +12,7 @@ import {
 } from 'app/components/ui/select';
 import { CombatSimulatorContext } from '../providers/combat-simulator-context';
 import { CombatSimulatorParticipantControlsTable } from './combat-simulator-participant-controls-table';
-import { CombatSimulatorTroopControlsRows } from './combat-simulator-troop-controls-rows';
+import { CombatSimulatorTroopControls } from './combat-simulator-troop-controls-rows';
 
 export const CombatSimulatorReinforcementsControlsRows = () => {
   const { t } = useTranslation();
@@ -31,7 +30,7 @@ export const CombatSimulatorReinforcementsControlsRows = () => {
       {state.defender.reinforcements.map((reinforcement) => (
         <div
           key={reinforcement.id}
-          className="flex flex-col overflow-hidden rounded-lg border border-border bg-card [&_[data-simulator-unit-table]>div]:rounded-none [&_[data-simulator-unit-table]>div]:border-x-0 [&_[data-simulator-unit-table]>div]:border-b-0"
+          className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
         >
           <CombatSimulatorParticipantControlsTable>
             <thead>
@@ -109,28 +108,21 @@ export const CombatSimulatorReinforcementsControlsRows = () => {
               </tr>
             </thead>
           </CombatSimulatorParticipantControlsTable>
-          <div data-simulator-unit-table="">
-            <UnitTable
-              includeHero={false}
-              tribe={reinforcement.tribe}
-            >
-              <CombatSimulatorTroopControlsRows
-                id={reinforcement.id}
-                tribe={reinforcement.tribe}
-                troops={reinforcement.troops}
-                onTroopsChange={(troops) =>
-                  setDefenderReinforcementTroops(reinforcement.id, troops)
-                }
-                onSmithyImprovementLevelChange={(unitId, level) =>
-                  setDefenderReinforcementSmithyImprovementLevel(
-                    reinforcement.id,
-                    unitId,
-                    level,
-                  )
-                }
-              />
-            </UnitTable>
-          </div>
+          <CombatSimulatorTroopControls
+            id={reinforcement.id}
+            tribe={reinforcement.tribe}
+            troops={reinforcement.troops}
+            onTroopsChange={(troops) =>
+              setDefenderReinforcementTroops(reinforcement.id, troops)
+            }
+            onSmithyImprovementLevelChange={(unitId, level) =>
+              setDefenderReinforcementSmithyImprovementLevel(
+                reinforcement.id,
+                unitId,
+                level,
+              )
+            }
+          />
         </div>
       ))}
     </>

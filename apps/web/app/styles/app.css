@@ -80,6 +80,26 @@
   --link: oklch(0.76 0.13 138);
 }
 
+/* "Graphite" surfaces scoped to the Tavern dialog so shared components
+   (tabs, outline buttons, cards) stay cohesive with its game boards without
+   introducing cool slate or heavy brown tones. */
+.dark .tavern-graphite {
+  --background: #111110;
+  --foreground: #ececea;
+  --card: #262625;
+  --card-foreground: #ececea;
+  --popover: #262625;
+  --popover-foreground: #ececea;
+  --secondary: #2a2a29;
+  --secondary-foreground: #ececea;
+  --muted: #2a2a29;
+  --muted-foreground: #a2a19c;
+  --accent: #32322f;
+  --accent-foreground: #ececea;
+  --border: rgb(236 236 234 / 12%);
+  --input: rgb(236 236 234 / 16%);
+}
+
 @theme inline {
   --font-display: var(--font-display);
   --color-resource-bar-green-border: #486b15;

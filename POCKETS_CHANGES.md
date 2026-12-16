@@ -160,3 +160,8 @@
 - Refine resource field positions on the Resources view
 - Fine-tune outer resource field positions (slots 1, 8, 11, 14, 16, 18) on the Resources view
 - Horizontally flip the bottom Clay Pit (slot 18) on the Resources view
+- Display Return from adventure instead of a bogus (0|0) village link when a hero returns from an adventure in Rally Point troop movements
+- Switch Tavern dark mode to a graphite palette matching the game boards and dark UI
+- Add Tavern Dice (push-your-luck Farkle vs. Innkeeper) mini-game unlocked via Open for Business with achievements and Pocket server sync
+- Make Combat Simulator troop controls responsive (compact fixed table on sm+, 5x2 wrapping grid with Hero toggle on mobile) and tighten UnitTable with overflow edge fades
+- Stretch overflowing tab bars to full container width and evenly space tabs with the More button so they align with panels below

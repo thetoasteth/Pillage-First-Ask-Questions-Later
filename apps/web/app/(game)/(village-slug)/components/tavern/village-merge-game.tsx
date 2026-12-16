@@ -253,7 +253,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
       {/* Score & controls bar */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex items-center gap-1.5">
-          <div className="relative flex min-w-18 flex-col rounded-md border border-border bg-muted/60 px-2 py-0.5 dark:border-[#3A4658] dark:bg-[#262E3A]">
+          <div className="relative flex min-w-18 flex-col rounded-md border border-border bg-muted/60 px-2 py-0.5 dark:border-[#3C3C3A] dark:bg-[#262625]">
             <span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
               {t('Score')}
             </span>
@@ -269,7 +269,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
               </span>
             )}
           </div>
-          <div className="flex min-w-18 flex-col rounded-md border border-border bg-muted/60 px-2 py-0.5 dark:border-[#3A4658] dark:bg-[#262E3A]">
+          <div className="flex min-w-18 flex-col rounded-md border border-border bg-muted/60 px-2 py-0.5 dark:border-[#3C3C3A] dark:bg-[#262625]">
             <span className="inline-flex items-center gap-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
               <LuTrophy className="size-3 text-amber-500" />
               {t('Best')}
@@ -334,7 +334,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
-        className="relative mx-auto w-full max-w-[316px] sm:max-w-[344px] touch-none select-none rounded-xl border border-[#CFC5AB] bg-[#E5DEC9] p-1.5 shadow-inner dark:border-[#4D4034] dark:bg-[#2D251E]"
+        className="relative mx-auto w-full max-w-[316px] sm:max-w-[344px] touch-none select-none rounded-xl border border-[#CFC5AB] bg-[#E5DEC9] p-1.5 shadow-inner dark:border-[#3E3E3B] dark:bg-[#262624]"
       >
         <div className="grid w-full grid-cols-4 gap-1.5">
           {game.board.map((row, rowIndex) =>
@@ -344,7 +344,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
                 return (
                   <div
                     key={cellKey}
-                    className="aspect-square w-full min-w-0 min-h-0 rounded-lg border border-[#D8CEB5]/80 bg-[#F3EEE0]/85 dark:border-[#53463A] dark:bg-[#3D332A]"
+                    className="aspect-square w-full min-w-0 min-h-0 rounded-lg border border-[#D8CEB5]/80 bg-[#F3EEE0]/85 dark:border-[#444441] dark:bg-[#31312F]"
                   />
                 );
               }
@@ -388,7 +388,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
         {/* Victory Overlay (2048 reached) */}
         {showVictoryOverlay && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-black/25 p-4 dark:bg-black/35">
-            <div className="flex w-full max-w-[260px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 p-4 text-center shadow-lg dark:border-[#343E4D] dark:bg-[#1D232C]/95">
+            <div className="flex w-full max-w-[260px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 p-4 text-center shadow-lg dark:border-[#333331] dark:bg-[#1C1C1B]/95">
               <div className="flex size-12 items-center justify-center rounded-full border border-[#A87208] bg-[#D49412] p-2 text-[#573802] shadow-sm">
                 <VillageMergeEmblem
                   value={VILLAGE_MERGE_WIN_VALUE}
@@ -429,7 +429,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
         {/* Game Over Overlay */}
         {showGameOverOverlay && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-black/20 p-4 dark:bg-black/30">
-            <div className="flex w-full max-w-[240px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 px-4 py-3.5 text-center shadow-lg dark:border-[#343E4D] dark:bg-[#1D232C]/95">
+            <div className="flex w-full max-w-[240px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 px-4 py-3.5 text-center shadow-lg dark:border-[#333331] dark:bg-[#1C1C1B]/95">
               <div className="space-y-0.5">
                 <p className="text-sm font-bold text-foreground">
                   {t('No more moves')}
@@ -460,7 +460,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
       </p>
 
       {/* Discovered Progression Strip */}
-      <div className="min-w-0 overflow-hidden rounded-lg border border-border/80 bg-muted/35 p-1.5 dark:border-[#463B30] dark:bg-[#26201A]">
+      <div className="min-w-0 overflow-hidden rounded-lg border border-border/80 bg-muted/35 p-1.5 dark:border-[#3C3C3A] dark:bg-[#21211F]">
         <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <span className="truncate font-medium text-foreground/85">
             {t('Village progression')}
@@ -490,7 +490,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
                   'flex min-w-0 flex-col items-center gap-0.5 rounded-md border px-0.5 py-0.5',
                   isDiscovered
                     ? tile.tileClassName
-                    : 'border-dashed border-border bg-muted/60 opacity-65 dark:border-[#524539] dark:bg-[#362D25] dark:opacity-80',
+                    : 'border-dashed border-border bg-muted/60 opacity-65 dark:border-[#444441] dark:bg-[#2A2A28] dark:opacity-80',
                 )}
               >
                 <div className="flex size-5 items-center justify-center">

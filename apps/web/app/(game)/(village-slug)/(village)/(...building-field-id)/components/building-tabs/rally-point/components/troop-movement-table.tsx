@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { TroopMovementItemDto } from '@pillage-first/types/dtos/troop-movement';
+import type { Hero } from '@pillage-first/types/models/hero';
 import { tileIdToCoordinates } from '@pillage-first/utils/map';
 import type { TroopMovementFilterType } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/rally-point/components/troop-movement-filters';
 import { getTroopMovementFilterCategory } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/rally-point/utils/get-troop-movement-filter-category';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
+import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import {
   UnitTable,
@@ -31,9 +33,38 @@ const getMovementBackground = (category: TroopMovementFilterType): string => {
   }
 };
 
+export const isAdventureReturnMovement = (
+  movement: TroopMovementItemDto,
+  heroStatus: Hero['status'] | undefined,
+  currentPlayerId: number,
+): boolean => {
+  if (movement.type !== 'troopMovementReturn') {
+    return false;
+  }
+
+  if (movement.originatingTileId === movement.targetTileId) {
+    return true;
+  }
+
+  if (
+    movement.playerId !== currentPlayerId ||
+    heroStatus?.type !== 'adventure'
+  ) {
+    return false;
+  }
+
+  const hasHero = movement.troops.some(
+    ({ unitId, amount }) =>
+      unitId === 'HERO' && typeof amount === 'number' && amount > 0,
+  );
+
+  return hasHero && movement.resolvesAt === heroStatus.endsAt;
+};
+
 const getMovementLabel = (
   type: TroopMovementItemDto['type'],
   outgoing: boolean,
+  isAdventureReturn: boolean,
   t: ReturnType<typeof useTranslation>['t'],
 ) => {
   switch (type) {
@@ -46,7 +77,7 @@ const getMovementLabel = (
     case 'troopMovementRaid':
       return outgoing ? t('Raid against') : t('Raid from');
     case 'troopMovementReturn':
-      return t('Return from');
+      return isAdventureReturn ? t('Return from adventure') : t('Return from');
     case 'troopMovementOasisOccupation':
       return t('Occupy oasis');
     case 'troopMovementFindNewVillage':
@@ -84,11 +115,17 @@ export const TroopMovementTable = ({ movement }: TroopMovementTableProps) => {
   const loot =
     movement.type === 'troopMovementReturn' ? movement.loot : undefined;
   const { currentVillage } = useCurrentVillage();
+  const { hero } = useHero();
   const { mapSize } = useServer();
 
   const category = getTroopMovementFilterCategory(
     movement,
     currentVillage.tileId,
+  );
+  const isAdventureReturn = isAdventureReturnMovement(
+    movement,
+    hero.status,
+    currentVillage.playerId,
   );
 
   const outgoing =
@@ -98,7 +135,7 @@ export const TroopMovementTable = ({ movement }: TroopMovementTableProps) => {
   const showOrigin = !outgoing;
 
   const otherVillage = (() => {
-    if (movement.type === 'troopMovementAdventure') {
+    if (movement.type === 'troopMovementAdventure' || isAdventureReturn) {
       return null;
     }
 
@@ -120,7 +157,7 @@ export const TroopMovementTable = ({ movement }: TroopMovementTableProps) => {
       <UnitTableTitle className={getMovementBackground(category)}>
         <div className="flex items-center justify-between gap-2">
           <span>
-            {getMovementLabel(movement.type, outgoing, t)}
+            {getMovementLabel(movement.type, outgoing, isAdventureReturn, t)}
             {otherVillage && (
               <>
                 {' '}

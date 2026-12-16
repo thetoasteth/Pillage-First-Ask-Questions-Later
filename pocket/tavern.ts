@@ -61,7 +61,9 @@ const mergeProgress = (saved: State, incoming: State): State => {
     saved.unlockedAchievements,
     incoming.unlockedAchievements,
   ]) {
-    if (!isRecord(source)) continue;
+    if (!isRecord(source)) {
+      continue;
+    }
     for (const [id, date] of Object.entries(source)) {
       if (typeof date === 'string' && date <= (achievements.get(id) ?? date)) {
         achievements.set(id, date);
@@ -69,6 +71,50 @@ const mergeProgress = (saved: State, incoming: State): State => {
     }
   }
   const stats = ['bestScore', 'highestTile', 'gamesPlayed', 'gamesWon'];
+  const diceA = isRecord(saved.tavernDice) ? saved.tavernDice : null;
+  const diceB = isRecord(incoming.tavernDice) ? incoming.tavernDice : null;
+  const mergeDice = (): State | undefined => {
+    if (!diceA && !diceB) {
+      return undefined;
+    }
+    const da = diceA ?? {};
+    const db = diceB ?? {};
+    const currentDiceGame = isRecord(da.savedGame) ? da.savedGame : {};
+    const incomingDiceGame = isRecord(db.savedGame) ? db.savedGame : {};
+    const diceOrder =
+      number(db.gameUpdatedAt) - number(da.gameUpdatedAt) ||
+      number(incomingDiceGame.rollNumber) -
+        number(currentDiceGame.rollNumber) ||
+      number(incomingDiceGame.playerScore) -
+        number(currentDiceGame.playerScore);
+    const chosenDice = (
+      Boolean(da.savedGame) === Boolean(db.savedGame)
+        ? diceOrder > 0
+        : Boolean(db.savedGame)
+    )
+      ? db
+      : da;
+    const fewestCandidates = [da.fewestTurnsWin, db.fewestTurnsWin].filter(
+      (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1,
+    );
+    return {
+      bestTurn: Math.max(number(da.bestTurn), number(db.bestTurn)),
+      gamesPlayed: Math.max(number(da.gamesPlayed), number(db.gamesPlayed)),
+      gamesWon: Math.max(number(da.gamesWon), number(db.gamesWon)),
+      hotDiceTriggered: Math.max(
+        number(da.hotDiceTriggered),
+        number(db.hotDiceTriggered),
+      ),
+      fewestTurnsWin:
+        fewestCandidates.length > 0 ? Math.min(...fewestCandidates) : null,
+      ...(chosenDice.gameUpdatedAt !== undefined
+        ? { gameUpdatedAt: chosenDice.gameUpdatedAt }
+        : {}),
+      savedGame: chosenDice.savedGame ?? null,
+    };
+  };
+  const mergedDice = mergeDice();
+
   return {
     version: 1,
     updatedAt: Math.max(number(saved.updatedAt), number(incoming.updatedAt)),
@@ -92,6 +138,7 @@ const mergeProgress = (saved: State, incoming: State): State => {
       boardUpdatedAt: board.boardUpdatedAt,
       savedGame: board.savedGame ?? null,
     },
+    ...(mergedDice ? { tavernDice: mergedDice } : {}),
   };
 };
 
@@ -112,11 +159,14 @@ export const createTavernHandler = (dataDir: string) => {
     try {
       const raw = await readFile(filePath, 'utf8');
       const parsed: unknown = JSON.parse(raw);
-      if (!isValidTavernPayload(parsed))
+      if (!isValidTavernPayload(parsed)) {
         throw new Error('Invalid stored Tavern data.');
+      }
       return parsed;
     } catch (error) {
-      if (isRecord(error) && error.code === 'ENOENT') return null;
+      if (isRecord(error) && error.code === 'ENOENT') {
+        return null;
+      }
       throw error;
     }
   };

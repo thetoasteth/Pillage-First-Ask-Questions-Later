@@ -8,19 +8,34 @@ import {
   TAVERN_ACHIEVEMENT_BY_ID,
 } from 'app/(game)/(village-slug)/components/tavern/tavern-achievements';
 import {
+  acknowledgeTavernDiceBust,
+  bankTavernDiceTurn,
+  createInitialTavernDiceGame,
+  evaluateDiceSelection,
+  findBestScoringSubset,
+  getScorableDieIndices,
+  hasAnyScoringCombination,
+  rollTavernDice,
+  TAVERN_DICE_TARGET_SCORE,
+  toggleTavernDieSelection,
+} from 'app/(game)/(village-slug)/components/tavern/tavern-dice-engine';
+import {
   createDefaultTavernState,
+  ensureInitialTavernDiceGame,
   ensureInitialVillageMergeGame,
   getTavernState,
   markAllTavernAchievementsSeen,
   mergeTavernStates,
   parseTavernState,
   resetTavernStoreCacheForTests,
+  saveTavernDiceProgress,
   saveVillageMergeProgress,
   setVillageMergeShowNumbers,
   TAVERN_STORAGE_KEY,
   unlockTavernAchievements,
 } from 'app/(game)/(village-slug)/components/tavern/tavern-storage';
 import type {
+  TavernDiceSavedGame,
   TavernProgressSnapshot,
   VillageMergeBoard,
   VillageMergeSavedGame,
@@ -66,6 +81,9 @@ const baseSnapshot = (
   heroLevel: 0,
   builtBuildingIds: new Set(['MAIN_BUILDING']),
   villageMergeHighestTile: 0,
+  tavernDiceBestTurn: 0,
+  tavernDiceGamesWon: 0,
+  tavernDiceHotDice: 0,
   ...overrides,
 });
 
@@ -400,5 +418,131 @@ describe('tavern-achievements and storage', () => {
     expect(merged.villageMerge.savedGame?.moveCount).toBe(92);
     expect(merged.villageMerge.boardUpdatedAt).toBe(2_000);
     expect(merged.villageMerge.showNumbers).toBe(false);
+  });
+
+  test('unlocks Tavern Dice via Open for Business (Marketplace) and persists match progress', () => {
+    const initial = getTavernState();
+    expect(isTavernGameUnlocked(initial, 'tavern-dice')).toBe(false);
+
+    unlockTavernAchievements(['merchant-guild']);
+    expect(isTavernGameUnlocked(getTavernState(), 'tavern-dice')).toBe(true);
+
+    ensureInitialTavernDiceGame();
+    const afterInit = getTavernState().tavernDice;
+    expect(afterInit.savedGame).not.toBeNull();
+    expect(afterInit.gamesPlayed).toBe(1);
+
+    const progressed: TavernDiceSavedGame = {
+      ...createInitialTavernDiceGame(),
+      playerScore: TAVERN_DICE_TARGET_SCORE,
+      turnCount: 6,
+      rollNumber: 14,
+      phase: 'finished',
+      winner: 'player',
+    };
+    saveTavernDiceProgress(progressed, {
+      bankedAmount: 1200,
+      triggeredHotDice: true,
+      playerJustWon: true,
+    });
+
+    const reparsed = parseTavernState(
+      window.localStorage.getItem(TAVERN_STORAGE_KEY),
+    );
+    expect(reparsed.tavernDice.bestTurn).toBe(1200);
+    expect(reparsed.tavernDice.gamesWon).toBe(1);
+    expect(reparsed.tavernDice.hotDiceTriggered).toBe(1);
+    expect(reparsed.tavernDice.fewestTurnsWin).toBe(6);
+    expect(reparsed.tavernDice.savedGame?.winner).toBe('player');
+  });
+});
+
+describe('tavern-dice-engine', () => {
+  test('scores classic Farkle combinations and rejects selections with dead dice', () => {
+    expect(evaluateDiceSelection([1])).toMatchObject({
+      score: 100,
+      isValidSelection: true,
+    });
+    expect(evaluateDiceSelection([5, 5])).toMatchObject({
+      score: 100,
+      isValidSelection: true,
+    });
+    expect(evaluateDiceSelection([1, 1, 1])).toMatchObject({
+      score: 1000,
+      isValidSelection: true,
+    });
+    expect(evaluateDiceSelection([4, 4, 4, 4])).toMatchObject({
+      score: 800,
+      isValidSelection: true,
+    });
+    expect(evaluateDiceSelection([1, 2, 3, 4, 5, 6])).toMatchObject({
+      score: 1500,
+      isValidSelection: true,
+    });
+    expect(evaluateDiceSelection([2, 3, 4, 5, 6])).toMatchObject({
+      score: 750,
+      isValidSelection: true,
+    });
+    expect(evaluateDiceSelection([1, 2, 3, 4, 5])).toMatchObject({
+      score: 500,
+      isValidSelection: true,
+    });
+    expect(evaluateDiceSelection([2, 2, 3, 3, 6, 6])).toMatchObject({
+      score: 750,
+      isValidSelection: true,
+    });
+    // Contains a non-scoring 2 alongside a 1 -> invalid selection
+    expect(evaluateDiceSelection([1, 2]).isValidSelection).toBe(false);
+  });
+
+  test('detects busts, scorable dice, and optimal subset scoring', () => {
+    expect(hasAnyScoringCombination([2, 3, 4, 6, 2, 3])).toBe(false);
+    expect(hasAnyScoringCombination([2, 2, 3, 3, 4, 4])).toBe(true);
+    expect(Array.from(getScorableDieIndices([2, 1, 4, 6, 3, 2]))).toEqual([1]);
+
+    const best = findBestScoringSubset([1, 1, 1, 5, 2, 3]);
+    expect(best.score).toBe(1050);
+    expect(best.indices).toHaveLength(4);
+  });
+
+  test('supports Hot Dice re-roll, banking to win, and bust turn handoff', () => {
+    // Sequence producing [1, 2, 3, 4, 5, 6] (full straight -> Hot Dice on select all)
+    const straightRolls = [0, 0.2, 0.4, 0.6, 0.8, 0.99];
+    let idx = 0;
+    const seqRandom = () => straightRolls[idx++ % straightRolls.length]!;
+
+    let game = createInitialTavernDiceGame();
+    game = rollTavernDice(game, seqRandom).game;
+    expect(game.phase).toBe('rolling');
+
+    for (let dieId = 0; dieId < 6; dieId++) {
+      game = toggleTavernDieSelection(game, dieId);
+    }
+
+    // Rolling with all 6 dice selected triggers Hot Dice and rolls 6 fresh dice
+    const hotRoll = rollTavernDice(game, () => 0); // all 1s!
+    expect(hotRoll.triggeredHotDice).toBe(true);
+    expect(hotRoll.game.turnScore).toBe(1500);
+    expect(hotRoll.game.hotDiceCount).toBe(1);
+
+    // Select all six 1s (8,000 pts) and bank to win immediately
+    let winCandidate = hotRoll.game;
+    for (let dieId = 0; dieId < 6; dieId++) {
+      winCandidate = toggleTavernDieSelection(winCandidate, dieId);
+    }
+    const banked = bankTavernDiceTurn(winCandidate, () => 0.5);
+    expect(banked.playerJustWon).toBe(true);
+    expect(banked.game.winner).toBe('player');
+    expect(banked.game.phase).toBe('finished');
+
+    // Bust flow hands off cleanly to Innkeeper and advances turn
+    const bustGame: TavernDiceSavedGame = {
+      ...createInitialTavernDiceGame(),
+      phase: 'busted',
+      turnCount: 2,
+    };
+    const afterBust = acknowledgeTavernDiceBust(bustGame, () => 0.5);
+    expect(afterBust.game.turnCount).toBe(3);
+    expect(afterBust.game.lastInnkeeperNote).not.toBeNull();
   });
 });

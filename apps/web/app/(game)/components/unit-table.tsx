@@ -142,16 +142,16 @@ export const UnitTableUnitIcons = () => {
   return (
     <thead className="border-b dark:border-border">
       <tr>
-        <th className="border-r dark:border-border w-16" />
+        <th className="border-r dark:border-border w-12 sm:w-14" />
         {tribeUnits.map((unitDef) => (
           <th
             key={unitDef.id}
-            className="p-2 text-center border-r last:border-r-0 dark:border-border"
+            className="px-1 py-1.5 sm:px-1.5 sm:py-2 text-center border-r last:border-r-0 dark:border-border"
           >
             <div className="flex justify-center">
               <Icon
                 type={unitIdToUnitIconMapper(unitDef.id)}
-                className="size-5"
+                className="size-4.5 sm:size-5"
               />
             </div>
           </th>
@@ -175,13 +175,13 @@ export const UnitTableRow = ({
   return (
     <tbody className="border-b last:border-b-0 dark:border-border">
       <tr>
-        <td className="px-2 py-1 border-r dark:border-border">
+        <td className="px-1.5 sm:px-2 py-1 border-r dark:border-border whitespace-nowrap">
           <Text className="text-sm font-medium">{label}</Text>
         </td>
         {troops.map(({ unitId, amount }) => (
           <td
             key={unitId}
-            className="h-7 text-center border-r last:border-r-0 dark:border-border"
+            className="h-7 px-1 text-center tabular-nums border-r last:border-r-0 dark:border-border"
           >
             <Text className={clsx('text-sm', textColor)}>
               {amount === '?' ? amount : formatNumber(amount)}

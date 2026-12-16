@@ -134,12 +134,25 @@ const TavernQuestsSection = () => {
 
                       {unlocked ? (
                         <p className="text-[11px] text-muted-foreground tabular-nums">
-                          {t('Best score: {{score}} · Highest tile: {{tile}}', {
-                            score: formatNumber(
-                              tavernState.villageMerge.bestScore,
-                            ),
-                            tile: tavernState.villageMerge.highestTile || 0,
-                          })}
+                          {game.id === 'tavern-dice'
+                            ? t('Wins: {{wins}} · Best turn: {{best}}', {
+                                wins: formatNumber(
+                                  tavernState.tavernDice.gamesWon,
+                                ),
+                                best: formatNumber(
+                                  tavernState.tavernDice.bestTurn,
+                                ),
+                              })
+                            : t(
+                                'Best score: {{score}} · Highest tile: {{tile}}',
+                                {
+                                  score: formatNumber(
+                                    tavernState.villageMerge.bestScore,
+                                  ),
+                                  tile:
+                                    tavernState.villageMerge.highestTile || 0,
+                                },
+                              )}
                         </p>
                       ) : (
                         unlockAchievement &&

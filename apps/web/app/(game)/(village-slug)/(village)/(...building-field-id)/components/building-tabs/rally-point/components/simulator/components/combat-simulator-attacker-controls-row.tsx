@@ -5,7 +5,6 @@ import {
   PLAYABLE_TRIBES,
   type PlayableTribe,
 } from '@pillage-first/types/models/tribe';
-import { UnitTable } from 'app/(game)/components/unit-table';
 import { Button } from 'app/components/ui/button';
 import {
   Select,
@@ -20,7 +19,7 @@ import { CombatSimulatorCatapultControls } from './combat-simulator-catapult-con
 import { CombatSimulatorHeroStatsControlsRow } from './combat-simulator-hero-controls';
 import { CombatSimulatorLoadTroopsButton } from './combat-simulator-load-troops-button';
 import { CombatSimulatorParticipantControlsTable } from './combat-simulator-participant-controls-table';
-import { CombatSimulatorTroopControlsRows } from './combat-simulator-troop-controls-rows';
+import { CombatSimulatorTroopControls } from './combat-simulator-troop-controls-rows';
 import { SimulatorLevelInput } from './simulator-level-input';
 
 type CombatSimulatorAttackerControlsRowProps = {
@@ -49,7 +48,7 @@ export const CombatSimulatorAttackerControlsRow = ({
   const breweryLevelLabel = t('Brewery level');
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card [&_[data-simulator-unit-table]>div]:rounded-none [&_[data-simulator-unit-table]>div]:border-x-0 [&_[data-simulator-unit-table]>div]:border-b-0">
+    <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
       <CombatSimulatorParticipantControlsTable>
         <thead>
           <tr className="bg-red-800/80 text-white dark:bg-[#a83b36] dark:text-white">
@@ -153,21 +152,14 @@ export const CombatSimulatorAttackerControlsRow = ({
           </tr>
         </thead>
       </CombatSimulatorParticipantControlsTable>
-      <div data-simulator-unit-table="">
-        <UnitTable
-          includeHero={canSetHero}
-          tribe={state.attacker.tribe}
-        >
-          <CombatSimulatorTroopControlsRows
-            id="attacker"
-            tribe={state.attacker.tribe}
-            includeHero={canSetHero}
-            troops={state.attacker.troops}
-            onTroopsChange={setAttackerTroops}
-            onSmithyImprovementLevelChange={setAttackerSmithyImprovementLevel}
-          />
-        </UnitTable>
-      </div>
+      <CombatSimulatorTroopControls
+        id="attacker"
+        tribe={state.attacker.tribe}
+        includeHero={canSetHero}
+        troops={state.attacker.troops}
+        onTroopsChange={setAttackerTroops}
+        onSmithyImprovementLevelChange={setAttackerSmithyImprovementLevel}
+      />
       {canSetHero && (
         <CombatSimulatorHeroStatsControlsRow
           participantRole="attacker"

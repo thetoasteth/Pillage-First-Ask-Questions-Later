@@ -1,8 +1,19 @@
 import { useSyncExternalStore } from 'react';
 import { env } from '@pillage-first/utils/env';
 import { TAVERN_ACHIEVEMENTS } from './tavern-achievements';
+import {
+  createInitialTavernDiceGame,
+  TAVERN_DICE_COUNT,
+} from './tavern-dice-engine';
 import type {
   TavernAchievementId,
+  TavernDiceDie,
+  TavernDiceDieStatus,
+  TavernDicePhase,
+  TavernDiceSavedGame,
+  TavernDiceStats,
+  TavernDiceValue,
+  TavernDiceWinner,
   TavernGameId,
   TavernState,
   VillageMergeBoard,
@@ -18,6 +29,15 @@ import {
 
 export const TAVERN_STORAGE_KEY = 'pillage-first:tavern:v1';
 
+export const createDefaultTavernDiceStats = (): TavernDiceStats => ({
+  bestTurn: 0,
+  gamesPlayed: 0,
+  gamesWon: 0,
+  hotDiceTriggered: 0,
+  fewestTurnsWin: null,
+  savedGame: null,
+});
+
 export const createDefaultTavernState = (): TavernState => ({
   version: 1,
   unlockedAchievements: {},
@@ -31,6 +51,7 @@ export const createDefaultTavernState = (): TavernState => ({
     showNumbers: true,
     savedGame: null,
   },
+  tavernDice: createDefaultTavernDiceStats(),
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -97,6 +118,135 @@ const sanitizeSavedGame = (value: unknown): VillageMergeSavedGame | null => {
     keepPlaying: Boolean(value.keepPlaying),
     isGameOver: Boolean(value.isGameOver),
     nextTileId: Math.max(1, Math.floor(value.nextTileId)),
+  };
+};
+
+const isValidDieValue = (value: unknown): value is TavernDiceValue =>
+  value === 1 ||
+  value === 2 ||
+  value === 3 ||
+  value === 4 ||
+  value === 5 ||
+  value === 6;
+
+const isValidDieStatus = (value: unknown): value is TavernDiceDieStatus =>
+  value === 'rolled' || value === 'selected' || value === 'locked';
+
+const isValidDicePhase = (value: unknown): value is TavernDicePhase =>
+  value === 'ready' ||
+  value === 'rolling' ||
+  value === 'busted' ||
+  value === 'finished';
+
+const isValidDiceWinner = (value: unknown): value is TavernDiceWinner =>
+  value === null || value === 'player' || value === 'innkeeper';
+
+const sanitizeDiceSavedGame = (value: unknown): TavernDiceSavedGame | null => {
+  if (!isRecord(value) || !Array.isArray(value.dice)) {
+    return null;
+  }
+  if (value.dice.length !== TAVERN_DICE_COUNT) {
+    return null;
+  }
+
+  const dice: TavernDiceDie[] = [];
+  for (const [index, entry] of value.dice.entries()) {
+    if (
+      !isRecord(entry) ||
+      !isValidDieValue(entry.value) ||
+      !isValidDieStatus(entry.status)
+    ) {
+      return null;
+    }
+    dice.push({
+      id:
+        typeof entry.id === 'number' && Number.isInteger(entry.id)
+          ? entry.id
+          : index,
+      value: entry.value,
+      status: entry.status,
+    });
+  }
+
+  if (
+    !isValidDicePhase(value.phase) ||
+    !isValidDiceWinner(value.winner ?? null) ||
+    typeof value.playerScore !== 'number' ||
+    !Number.isFinite(value.playerScore) ||
+    typeof value.innkeeperScore !== 'number' ||
+    !Number.isFinite(value.innkeeperScore) ||
+    typeof value.turnScore !== 'number' ||
+    !Number.isFinite(value.turnScore) ||
+    typeof value.turnCount !== 'number' ||
+    !Number.isFinite(value.turnCount) ||
+    typeof value.rollNumber !== 'number' ||
+    !Number.isFinite(value.rollNumber)
+  ) {
+    return null;
+  }
+
+  return {
+    dice,
+    phase: value.phase,
+    playerScore: Math.max(0, Math.floor(value.playerScore)),
+    innkeeperScore: Math.max(0, Math.floor(value.innkeeperScore)),
+    turnScore: Math.max(0, Math.floor(value.turnScore)),
+    turnCount: Math.max(1, Math.floor(value.turnCount)),
+    rollNumber: Math.max(0, Math.floor(value.rollNumber)),
+    hotDiceCount:
+      typeof value.hotDiceCount === 'number' &&
+      Number.isFinite(value.hotDiceCount)
+        ? Math.max(0, Math.floor(value.hotDiceCount))
+        : 0,
+    lastInnkeeperNote:
+      typeof value.lastInnkeeperNote === 'string'
+        ? value.lastInnkeeperNote
+        : null,
+    winner: isValidDiceWinner(value.winner) ? value.winner : null,
+  };
+};
+
+const parseTavernDiceStats = (raw: unknown): TavernDiceStats => {
+  if (!isRecord(raw)) {
+    return createDefaultTavernDiceStats();
+  }
+  const savedGame = sanitizeDiceSavedGame(raw.savedGame);
+  const rawGameUpdatedAt =
+    typeof raw.gameUpdatedAt === 'number' &&
+    Number.isFinite(raw.gameUpdatedAt) &&
+    raw.gameUpdatedAt > 0
+      ? Math.floor(raw.gameUpdatedAt)
+      : undefined;
+  const rawFewestTurns =
+    typeof raw.fewestTurnsWin === 'number' &&
+    Number.isFinite(raw.fewestTurnsWin) &&
+    raw.fewestTurnsWin >= 1
+      ? Math.floor(raw.fewestTurnsWin)
+      : null;
+
+  return {
+    bestTurn:
+      typeof raw.bestTurn === 'number' && Number.isFinite(raw.bestTurn)
+        ? Math.max(0, Math.floor(raw.bestTurn))
+        : 0,
+    gamesPlayed:
+      typeof raw.gamesPlayed === 'number' && Number.isFinite(raw.gamesPlayed)
+        ? Math.max(0, Math.floor(raw.gamesPlayed))
+        : 0,
+    gamesWon:
+      typeof raw.gamesWon === 'number' && Number.isFinite(raw.gamesWon)
+        ? Math.max(0, Math.floor(raw.gamesWon))
+        : 0,
+    hotDiceTriggered:
+      typeof raw.hotDiceTriggered === 'number' &&
+      Number.isFinite(raw.hotDiceTriggered)
+        ? Math.max(0, Math.floor(raw.hotDiceTriggered))
+        : 0,
+    fewestTurnsWin: rawFewestTurns,
+    savedGame,
+    ...(rawGameUpdatedAt !== undefined
+      ? { gameUpdatedAt: rawGameUpdatedAt }
+      : {}),
   };
 };
 
@@ -207,6 +357,7 @@ export const parseTavernState = (raw: string | null): TavernState => {
           ? { boardUpdatedAt: rawBoardUpdatedAt }
           : {}),
       },
+      tavernDice: parseTavernDiceStats(parsed.tavernDice),
       ...(rawUpdatedAt !== undefined ? { updatedAt: rawUpdatedAt } : {}),
     };
   } catch {
@@ -219,7 +370,70 @@ export const hasMeaningfulTavernProgress = (state: TavernState): boolean =>
   state.villageMerge.gamesPlayed > 0 ||
   state.villageMerge.bestScore > 0 ||
   state.villageMerge.discoveredTiles.length > 0 ||
-  state.villageMerge.savedGame !== null;
+  state.villageMerge.savedGame !== null ||
+  state.tavernDice.gamesPlayed > 0 ||
+  state.tavernDice.bestTurn > 0 ||
+  state.tavernDice.savedGame !== null;
+
+const pickNewerDiceSavedGame = (
+  local: TavernDiceStats,
+  remote: TavernDiceStats,
+): { gameUpdatedAt?: number; savedGame: TavernDiceSavedGame | null } => {
+  if (!local.savedGame && !remote.savedGame) {
+    const timestamp = Math.max(
+      local.gameUpdatedAt ?? 0,
+      remote.gameUpdatedAt ?? 0,
+    );
+    return {
+      savedGame: null,
+      ...(timestamp ? { gameUpdatedAt: timestamp } : {}),
+    };
+  }
+  if (local.savedGame && !remote.savedGame) {
+    return {
+      ...(local.gameUpdatedAt !== undefined
+        ? { gameUpdatedAt: local.gameUpdatedAt }
+        : {}),
+      savedGame: local.savedGame,
+    };
+  }
+  if (!local.savedGame && remote.savedGame) {
+    return {
+      ...(remote.gameUpdatedAt !== undefined
+        ? { gameUpdatedAt: remote.gameUpdatedAt }
+        : {}),
+      savedGame: remote.savedGame,
+    };
+  }
+
+  const localTs = local.gameUpdatedAt ?? 0;
+  const remoteTs = remote.gameUpdatedAt ?? 0;
+  if (remoteTs > localTs) {
+    return {
+      gameUpdatedAt: remote.gameUpdatedAt,
+      savedGame: remote.savedGame,
+    };
+  }
+  if (localTs > remoteTs) {
+    return {
+      gameUpdatedAt: local.gameUpdatedAt,
+      savedGame: local.savedGame,
+    };
+  }
+
+  const localGame = local.savedGame!;
+  const remoteGame = remote.savedGame!;
+  const chooseRemote =
+    remoteGame.rollNumber > localGame.rollNumber ||
+    (remoteGame.rollNumber === localGame.rollNumber &&
+      remoteGame.playerScore >= localGame.playerScore);
+
+  const chosenTs = localTs > 0 ? localTs : undefined;
+  return {
+    ...(chosenTs !== undefined ? { gameUpdatedAt: chosenTs } : {}),
+    savedGame: chooseRemote ? remoteGame : localGame,
+  };
+};
 
 const pickNewerSavedGame = (
   local: TavernState['villageMerge'],
@@ -311,6 +525,17 @@ export const mergeTavernStates = (
     local.villageMerge,
     remote.villageMerge,
   );
+  const { gameUpdatedAt: diceUpdatedAt, savedGame: diceSavedGame } =
+    pickNewerDiceSavedGame(local.tavernDice, remote.tavernDice);
+
+  const fewestTurnsCandidates = [
+    local.tavernDice.fewestTurnsWin,
+    remote.tavernDice.fewestTurnsWin,
+  ].filter((value): value is number => value !== null && value >= 1);
+  const fewestTurnsWin =
+    fewestTurnsCandidates.length > 0
+      ? Math.min(...fewestTurnsCandidates)
+      : null;
 
   const discoveredSet = new Set<number>([
     ...local.villageMerge.discoveredTiles,
@@ -357,6 +582,21 @@ export const mergeTavernStates = (
           : local.villageMerge.showNumbers,
       savedGame,
       ...(boardUpdatedAt !== undefined ? { boardUpdatedAt } : {}),
+    },
+    tavernDice: {
+      bestTurn: Math.max(local.tavernDice.bestTurn, remote.tavernDice.bestTurn),
+      gamesPlayed: Math.max(
+        local.tavernDice.gamesPlayed,
+        remote.tavernDice.gamesPlayed,
+      ),
+      gamesWon: Math.max(local.tavernDice.gamesWon, remote.tavernDice.gamesWon),
+      hotDiceTriggered: Math.max(
+        local.tavernDice.hotDiceTriggered,
+        remote.tavernDice.hotDiceTriggered,
+      ),
+      fewestTurnsWin,
+      savedGame: diceSavedGame,
+      ...(diceUpdatedAt !== undefined ? { gameUpdatedAt: diceUpdatedAt } : {}),
     },
     ...(mergedUpdatedAt > 0 ? { updatedAt: mergedUpdatedAt } : {}),
   };
@@ -701,6 +941,66 @@ export const setVillageMergeShowNumbers = (showNumbers: boolean) => {
       villageMerge: {
         ...current.villageMerge,
         showNumbers,
+      },
+    };
+  });
+};
+
+export const ensureInitialTavernDiceGame = () => {
+  updateTavernState((current) => {
+    if (current.tavernDice.savedGame) {
+      return current;
+    }
+    const fresh = createInitialTavernDiceGame();
+    return {
+      ...current,
+      tavernDice: {
+        ...current.tavernDice,
+        gamesPlayed: current.tavernDice.gamesPlayed + 1,
+        savedGame: fresh,
+        gameUpdatedAt: Date.now(),
+      },
+    };
+  });
+};
+
+export const saveTavernDiceProgress = (
+  game: TavernDiceSavedGame,
+  options?: {
+    incrementGamesPlayed?: boolean;
+    bankedAmount?: number;
+    triggeredHotDice?: boolean;
+    playerJustWon?: boolean;
+  },
+) => {
+  updateTavernState((current) => {
+    const bestTurn = Math.max(
+      current.tavernDice.bestTurn,
+      options?.bankedAmount ?? 0,
+    );
+    const prevFewest = current.tavernDice.fewestTurnsWin;
+    const fewestTurnsWin = options?.playerJustWon
+      ? prevFewest === null
+        ? game.turnCount
+        : Math.min(prevFewest, game.turnCount)
+      : prevFewest;
+
+    return {
+      ...current,
+      tavernDice: {
+        ...current.tavernDice,
+        bestTurn,
+        gamesPlayed:
+          current.tavernDice.gamesPlayed +
+          (options?.incrementGamesPlayed ? 1 : 0),
+        gamesWon:
+          current.tavernDice.gamesWon + (options?.playerJustWon ? 1 : 0),
+        hotDiceTriggered:
+          current.tavernDice.hotDiceTriggered +
+          (options?.triggeredHotDice ? 1 : 0),
+        fewestTurnsWin,
+        savedGame: game,
+        gameUpdatedAt: Date.now(),
       },
     };
   });
