@@ -8,9 +8,9 @@ import { serializeError } from '@pillage-first/utils/errors';
 import type { DbFacade } from '@pillage-first/utils/facades/database';
 import {
   cancelScheduling,
-  flushDueEvents,
   initScheduler,
   type SchedulerDataSource,
+  scheduleIfDue,
   scheduleNextEvent,
 } from '../http/events/scheduler/scheduler';
 import { createSchedulerDataSource } from '../http/events/scheduler/scheduler-data-source';
@@ -24,6 +24,17 @@ import {
 
 let dbFacade: DbFacade | null = null;
 let schedulerDataSource: SchedulerDataSource | null = null;
+const processDueEvents = (): void => {
+  if (!schedulerDataSource) {
+    return;
+  }
+
+  try {
+    scheduleIfDue(schedulerDataSource);
+  } catch (error) {
+    console.error(error);
+  }
+};
 
 const getInitializedDatabase = (): DbFacade => {
   if (dbFacade === null) {
@@ -52,11 +63,10 @@ globalThis.addEventListener('message', async (event: MessageEvent) => {
 
         dbFacade = await openWorkerDatabase(serverSlug);
 
-        const dataSource = createSchedulerDataSource(dbFacade);
-        schedulerDataSource = dataSource;
+        schedulerDataSource = createSchedulerDataSource(dbFacade);
 
-        initScheduler(dataSource);
-        scheduleNextEvent(dataSource);
+        initScheduler(schedulerDataSource);
+        scheduleNextEvent(schedulerDataSource);
 
         postWorkerMessage(
           {
@@ -100,13 +110,8 @@ globalThis.addEventListener('message', async (event: MessageEvent) => {
 
       try {
         const database = getInitializedDatabase();
-        if (schedulerDataSource !== null) {
-          try {
-            flushDueEvents(schedulerDataSource);
-          } catch (error) {
-            console.error(error);
-          }
-        }
+        processDueEvents();
+
         const {
           controller,
           context,

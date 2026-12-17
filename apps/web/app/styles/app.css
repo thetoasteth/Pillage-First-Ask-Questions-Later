@@ -41,6 +41,9 @@
   --chart-4: oklch(0.75 0.16 84);
   --chart-5: oklch(0.68 0.17 65);
   --radius: 0.625rem;
+  --rarity-uncommon: var(--color-green-700);
+  --rarity-rare: var(--color-blue-700);
+  --rarity-epic: var(--color-purple-700);
   --success: oklch(0.57 0.16 142);
   --warning: oklch(0.68 0.16 68);
   --link: oklch(0.46 0.14 142);
@@ -67,6 +70,9 @@
   --accent-foreground: #f5f5f5;
   --destructive: oklch(0.66 0.19 24);
   --destructive-foreground: #fafafa;
+  --rarity-uncommon: var(--color-green-300);
+  --rarity-rare: var(--color-blue-300);
+  --rarity-epic: var(--color-purple-300);
   --border: rgb(255 255 255 / 12%);
   --input: rgb(255 255 255 / 16%);
   --ring: #6bcb8a;
@@ -133,6 +139,10 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --color-rarity-common: var(--foreground);
+  --color-rarity-uncommon: var(--rarity-uncommon);
+  --color-rarity-rare: var(--rarity-rare);
+  --color-rarity-epic: var(--rarity-epic);
   --color-warning: var(--warning);
   --color-success: var(--success);
   --color-link: var(--link);

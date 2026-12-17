@@ -375,7 +375,6 @@ const DesktopCulturePointsProgress = () => {
 
 const VillageOverviewMobileItem = () => {
   const { t } = useTranslation();
-
   return (
     <NavLink
       prefetch="intent"

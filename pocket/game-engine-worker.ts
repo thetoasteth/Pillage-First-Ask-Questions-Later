@@ -29,9 +29,9 @@ import {
 import { upgradeDb } from '../packages/api/src/db/migrations/upgrade-db.ts';
 import {
   cancelScheduling,
-  flushDueEvents,
   initScheduler,
   type SchedulerDataSource,
+  scheduleIfDue,
   scheduleNextEvent,
 } from '../packages/api/src/http/events/scheduler/scheduler.ts';
 import { createSchedulerDataSource } from '../packages/api/src/http/events/scheduler/scheduler-data-source.ts';
@@ -336,6 +336,7 @@ const runOpenMode = (filePath: string, serverSlug: string): void => {
     try {
       database = openNodeDatabase(filePath);
     } catch {
+      // biome-ignore lint/style/useErrorCause: MissingGameWorldDatabaseError takes no constructor arguments.
       throw new MissingGameWorldDatabaseError();
     }
 
@@ -451,7 +452,7 @@ const runOpenMode = (filePath: string, serverSlug: string): void => {
 
           if (schedulerDataSource) {
             try {
-              flushDueEvents(schedulerDataSource);
+              scheduleIfDue(schedulerDataSource);
             } catch (error) {
               console.error(error);
             }
@@ -522,7 +523,7 @@ const runOpenMode = (filePath: string, serverSlug: string): void => {
           }
           if (schedulerDataSource) {
             try {
-              flushDueEvents(schedulerDataSource);
+              scheduleIfDue(schedulerDataSource);
             } catch (error) {
               console.error(error);
             }

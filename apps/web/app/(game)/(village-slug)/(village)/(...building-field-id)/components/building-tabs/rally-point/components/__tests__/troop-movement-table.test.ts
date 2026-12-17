@@ -9,6 +9,7 @@ const createReturnMovement = (
   > = {},
 ): Extract<TroopMovementItemDto, { type: 'troopMovementReturn' }> => ({
   id: 1,
+  category: 'deploymentIncoming',
   type: 'troopMovementReturn',
   originatingVillageId: 1,
   originatingVillageName: 'New Village',
