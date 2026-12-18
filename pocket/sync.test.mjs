@@ -22,7 +22,7 @@ const stubs = new Map([
   ],
   ['@pillage-first/game-assets/player', 'export const PLAYER_ID = 1'],
   ['react', 'export const useSyncExternalStore = () => {}'],
-  ['sonner', 'export const toast = { warning() {} }'],
+  ['sonner', 'export const toast = { info() {}, success() {}, warning() {} }'],
   ['app/(game)/utils/timer', 'export const setServerClockOffsetMs = () => {}'],
   [
     'app/utils/pocket-asset-preloader',
@@ -39,11 +39,12 @@ const hooks = registerHooks({
     const source = name.endsWith('?worker&url')
       ? `export default ${JSON.stringify(name)}`
       : stubs.get(name);
-    if (source)
+    if (source) {
       return {
         shortCircuit: true,
-        url: 'data:text/javascript,' + encodeURIComponent(source),
+        url: `data:text/javascript,${encodeURIComponent(source)}`,
       };
+    }
     if (name === '@pillage-first/utils/version') {
       return next(
         new URL('../packages/utils/src/version.ts', import.meta.url).href,
@@ -52,7 +53,7 @@ const hooks = registerHooks({
     }
     if (name.startsWith('app/')) {
       return next(
-        new URL('../apps/web/' + name + '.ts', import.meta.url).href,
+        new URL(`../apps/web/${name}.ts`, import.meta.url).href,
         context,
       );
     }
@@ -61,7 +62,7 @@ const hooks = registerHooks({
       !name.endsWith('.ts') &&
       context.parentURL?.includes('/tavern/')
     ) {
-      return next(name + '.ts', context);
+      return next(`${name}.ts`, context);
     }
     return next(name, context);
   },
@@ -101,7 +102,7 @@ const storage = () => {
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'pocket-sync-'));
   await mkdir(join(dir, 'worlds'));
-  const server = join(dir, 'worlds', slug + '.sqlite3');
+  const server = join(dir, 'worlds', `${slug}.sqlite3`);
   let local = join(dir, 'phone.sqlite3');
   sqlite(server, (db) =>
     db.exec(`
@@ -134,7 +135,7 @@ async function fixture(t) {
     state: () => sync.getPocketSyncState(slug),
     meta: () => sync.getLocalWorldSyncMeta(slug),
     call: async (route, init = {}) => {
-      const url = new URL('http://localhost/api/worlds/' + slug + '/' + route);
+      const url = new URL(`http://localhost/api/worlds/${slug}/${route}`);
       const request = new Request(url, init);
       return manager.handleRequest(request, url);
     },
@@ -143,7 +144,9 @@ async function fixture(t) {
     const url = new URL(path, 'http://localhost');
     const req = new Request(url, init);
     const early = await api.before(req);
-    if (early) return early;
+    if (early) {
+      return early;
+    }
     const response =
       url.pathname === '/api/tavern'
         ? await handleTavern(req)
@@ -169,7 +172,9 @@ async function fixture(t) {
   const folder = {
     getDirectoryHandle: async () => folder,
     async *entries() {
-      if (existsSync(local)) yield [slug];
+      if (existsSync(local)) {
+        yield [slug];
+      }
     },
   };
   Object.defineProperty(navigator, 'storage', {
@@ -199,8 +204,9 @@ async function fixture(t) {
       } else if (message.type === 'WORKER_CLOSE') {
         this.port.postMessage({ type: 'WORKER_CLOSE_SUCCESS' });
       } else if (message.type === 'WORKER_MESSAGE') {
-        if (message.method === 'POST')
+        if (message.method === 'POST') {
           sqlite(local, (db) => db.exec('INSERT INTO actions DEFAULT VALUES'));
+        }
         const data =
           message.url === '/server/database'
             ? readFileSync(local)
@@ -218,12 +224,13 @@ async function fixture(t) {
   const devices = new Map();
   api.switchTo = (device) => {
     assert.equal(client.hasActiveApiWorkerHandle(slug), false);
-    local = join(dir, device.deviceId + '.sqlite3');
-    if (!devices.has(device))
+    local = join(dir, `${device.deviceId}.sqlite3`);
+    if (!devices.has(device)) {
       devices.set(device, {
         localStorage: storage(),
         sessionStorage: storage(),
       });
+    }
     Object.assign(window, devices.get(device));
     window.localStorage.setItem(
       'pillage-first:pocket-device-id',
@@ -280,7 +287,7 @@ test('two devices race for checkout, then two saves race from one version', asyn
 test('a concurrent takeover cannot be undone by an older upload, including force', async (t) => {
   const f = await fixture(t);
   const a = await f.checkout(phone);
-  const stage = f.server + '.stage';
+  const stage = `${f.server}.stage`;
   writeFileSync(stage, readFileSync(f.server));
   const [uploaded, b] = await Promise.all([
     f.manager.uploadWorldSnapshot(slug, stage, {
@@ -326,7 +333,7 @@ test('heartbeat, debounced action, repeated sync and verified phone to laptop ha
   await edit(a);
   const first = pause();
   f.after = (req) => req.method === 'PUT' && first.wait();
-  f.timers.get(10_000)();
+  f.timers.get(sync.POCKET_ACTION_SYNC_DEBOUNCE_MS)();
   await first.entered;
   first.resume();
   await edit(a);
@@ -445,7 +452,7 @@ test('rolling backups can be downloaded and restored, with lease/version checks 
   assert.equal(backups.length, 1);
   const id = backups[0].id;
   assert.equal((await f.call('backups?id=../x')).status, 400);
-  const download = await f.call('backups?id=' + id);
+  const download = await f.call(`backups?id=${id}`);
   assert.equal(
     Buffer.from(await download.arrayBuffer())
       .subarray(0, 15)
@@ -470,7 +477,9 @@ test('Tavern refreshes repeatedly and reconciles stale device writes', async (t)
   const f = await fixture(t);
   let pulls = 0;
   f.before = (req) => {
-    if (req.method === 'GET') pulls++;
+    if (req.method === 'GET') {
+      pulls++;
+    }
   };
   await tavern.syncTavernStateFromServer();
   await tavern.syncTavernStateFromServer();
@@ -497,8 +506,9 @@ test('a lost upload reply can be reconciled without losing subsequent edits', as
   const a = await f.open();
   await edit(a);
   f.after = (req) => {
-    if (req.method === 'PUT')
+    if (req.method === 'PUT') {
       throw new TypeError('connection lost after commit');
+    }
   };
   assert.equal(await a.syncNow(), false);
   assert.equal(f.count(), 1);
@@ -637,7 +647,7 @@ test('staging validates before replacement and rolls back a failed local import'
   const f = await fixture(t);
   const files = new Map([
     [`/${slug}.sqlite3`, f.local],
-    ['/.incoming.sqlite3', f.local + '.candidate'],
+    ['/.incoming.sqlite3', `${f.local}.candidate`],
   ]);
   writeFileSync(f.local, readFileSync(f.server));
   sqlite(f.local, (db) => db.exec('INSERT INTO actions DEFAULT VALUES'));
@@ -648,8 +658,9 @@ test('staging validates before replacement and rolls back a failed local import'
     importDb: (name, bytes) => {
       const file = files.get(name);
       writeFileSync(file, bytes);
-      if (file === f.local && ++writes === 1)
+      if (file === f.local && ++writes === 1) {
         throw new Error('Simulated import failure');
+      }
     },
     unlink: () => {},
     OpfsSAHPoolDb: class {
@@ -714,4 +725,75 @@ test('Tavern handoff resolves legacy boards with equal timestamps and equal-scor
     tavern.getTavernState().villageMerge.savedGame.board[0][0].value,
     8,
   );
+});
+
+test('auto-handoff flushes an active dirty local session before giving the new device the latest save', async (t) => {
+  const f = await fixture(t);
+  const a = await f.open();
+  await edit(a);
+  assert.equal(f.count(), 0);
+  assert.equal(f.meta().dirty, true);
+
+  const result = await f.manager.checkoutWorld(slug, {
+    ...laptop,
+    handoff: true,
+  });
+  assert.equal(result.conflict, false);
+  assert.equal(result.handedOffFrom, phone.deviceName);
+  assert.equal(result.version, 2);
+  assert.equal(f.count(), 1);
+  assert.equal(f.state().status, 'conflict');
+  assert.equal(f.state().hasUnsyncedLocalChanges, false);
+  assert.equal(f.meta().dirty, false);
+});
+
+test('hidden clean tab auto-yields its lease so another device can open with zero conflict', async (t) => {
+  const f = await fixture(t);
+  await f.open();
+  assert.ok((await f.manager.getWorld(slug)).lease);
+
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value: 'hidden',
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+  const yieldTimer = f.timers.get(sync.POCKET_HIDDEN_YIELD_DELAY_MS);
+  assert.equal(typeof yieldTimer, 'function');
+  yieldTimer();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+
+  assert.equal((await f.manager.getWorld(slug)).lease, undefined);
+  assert.equal(f.state().status, 'synced');
+  const next = await f.checkout(laptop);
+  assert.equal(next.conflict, false);
+
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value: 'visible',
+  });
+});
+
+test('clean pagehide releases the lease immediately via keepalive checkin', async (t) => {
+  const f = await fixture(t);
+  await f.open();
+  assert.ok((await f.manager.getWorld(slug)).lease);
+
+  window.dispatchEvent(new Event('pagehide'));
+  await new Promise((resolve) => setTimeout(resolve, 25));
+
+  assert.equal((await f.manager.getWorld(slug)).lease, undefined);
+  assert.equal((await f.checkout(laptop)).conflict, false);
+});
+
+test('clean laptop opening while phone is active triggers automatic handoff with zero conflict', async (t) => {
+  const f = await fixture(t);
+  await f.checkout(phone);
+  f.switchTo(laptop);
+  const b = await f.open();
+  assert.equal(f.state().status, 'synced');
+  assert.equal(
+    (await f.manager.getWorld(slug)).lease?.deviceId,
+    laptop.deviceId,
+  );
+  await b.closeApiWorker();
 });

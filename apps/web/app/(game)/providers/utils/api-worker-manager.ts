@@ -23,16 +23,19 @@ import {
   setCachedWorldTribe,
 } from 'app/utils/pocket-asset-preloader';
 import {
+  consumePendingSyncToast,
   consumePendingWorldOpenAction,
   type EffectivePlayMode,
-  getLocalWorldSyncMeta,
-  getPocketDeviceIdentity,
   hasOpfsWorldDatabase,
   LocalDirtyConflictError,
+  loadLocalWorldSyncMeta,
+  loadPocketDeviceIdentity,
   POCKET_ACTION_SYNC_DEBOUNCE_MS,
+  POCKET_HIDDEN_YIELD_DELAY_MS,
   POCKET_LOCAL_SYNC_INTERVAL_MS,
   resolveEffectivePlayMode,
   setLocalWorldSyncMeta,
+  setPendingSyncToast,
   sha256Hex,
   stageSnapshotInOpfs,
   updatePocketSyncState,
@@ -45,9 +48,10 @@ import {
   createServerWorldLeaseEventsSource,
   downloadServerWorldSnapshot,
   fetchServerWorld,
+  type HandoffRequestEvent,
   heartbeatServerWorld,
   isPocketNetworkError,
-  type LeaseChangeEvent,
+  type LeaseStreamEvent,
   openServerWorld,
   type PublicWorldLease,
   restoreWorldBackup,
@@ -73,6 +77,7 @@ export type ApiWorkerHandle = {
   createFetcher: (context: RequestContext) => Fetcher;
   exportLocalBackup?: () => Promise<Uint8Array>;
   playMode: EffectivePlayMode;
+  resumeSession?: () => Promise<boolean>;
   subscribeToApiWorkerNotifications: (
     listener: WorkerNotificationListener,
   ) => () => void;
@@ -184,6 +189,7 @@ const createApiWorkerHandle = (
 const attachLeaseEventWatcher = (options: {
   getLeaseId: () => string | null;
   isStopping: () => boolean;
+  onHandoffRequested?: (event: HandoffRequestEvent) => void;
   onLeaseLost: (info: {
     deviceName?: string;
     lease?: PublicWorldLease;
@@ -227,13 +233,20 @@ const attachLeaseEventWatcher = (options: {
     try {
       const parsed = JSON.parse(
         String(event.data),
-      ) as Partial<LeaseChangeEvent>;
-      if (parsed.type !== 'lease-changed') {
+      ) as Partial<LeaseStreamEvent>;
+      const activeLeaseId = options.getLeaseId();
+      if (!activeLeaseId) {
         return;
       }
 
-      const activeLeaseId = options.getLeaseId();
-      if (!activeLeaseId) {
+      if (parsed.type === 'handoff-requested') {
+        if (parsed.leaseId === activeLeaseId) {
+          options.onHandoffRequested?.(parsed as HandoffRequestEvent);
+        }
+        return;
+      }
+
+      if (parsed.type !== 'lease-changed') {
         return;
       }
 
@@ -290,12 +303,13 @@ const createServerApiHandle = async (
   serverSlug: Server['slug'],
   options: { force?: boolean; latencyMs: number | null },
 ): Promise<ApiWorkerHandle> => {
-  const { deviceId, deviceName } = getPocketDeviceIdentity();
+  const { deviceId, deviceName } = await loadPocketDeviceIdentity();
   const requestStartMs = Date.now();
   const opened = await openServerWorld(serverSlug, {
     deviceId,
     deviceName,
     force: options.force,
+    handoff: true,
   });
   const requestEndMs = Date.now();
 
@@ -314,17 +328,28 @@ const createServerApiHandle = async (
     void ensureTribeBackdropsReady(openedTribe);
   }
 
-  const leaseId = opened.leaseId ?? null;
+  let leaseId = opened.leaseId ?? null;
   let version = opened.version;
   let hasConflict = false;
+  let yieldedWhileHidden = false;
   let isClosed = false;
   let isClosing = false;
   let checkedIn = false;
   let finishing = false;
   const writes = new Set<Promise<unknown>>();
   let lastHeartbeatAt = Date.now();
+  let hiddenYieldTimer: number | null = null;
+  let resumingPromise: Promise<boolean> | null = null;
+
+  const clearHiddenYieldTimer = () => {
+    if (hiddenYieldTimer !== null) {
+      window.clearTimeout(hiddenYieldTimer);
+      hiddenYieldTimer = null;
+    }
+  };
 
   updatePocketSyncState(serverSlug, {
+    conflictDeviceName: undefined,
     conflictLease: undefined,
     conflictServerVersion: undefined,
     hasUnsyncedLocalChanges: false,
@@ -335,6 +360,13 @@ const createServerApiHandle = async (
     status: 'server',
     version,
   });
+
+  const pendingToast = consumePendingSyncToast(serverSlug);
+  if (opened.handedOffFrom) {
+    toast.info?.(`Synced latest save from ${opened.handedOffFrom}`);
+  } else if (pendingToast) {
+    toast.info?.(pendingToast);
+  }
 
   const listeners = new Set<WorkerNotificationListener>();
   const resyncListeners = new Set<() => void>();
@@ -350,6 +382,8 @@ const createServerApiHandle = async (
     if (isClosed || isClosing || hasConflict) {
       return;
     }
+    clearHiddenYieldTimer();
+    yieldedWhileHidden = false;
     hasConflict = true;
     if (eventSource) {
       eventSource.close();
@@ -371,99 +405,14 @@ const createServerApiHandle = async (
     });
   };
 
-  const verifyServerLease = async (): Promise<boolean> => {
-    if (isClosed || isClosing || finishing || hasConflict || !leaseId) {
-      return false;
-    }
-    lastHeartbeatAt = Date.now();
-    try {
-      const started = Date.now();
-      const hb = await heartbeatServerWorld(serverSlug, leaseId);
-      if (hasConflict || isClosed || isClosing || finishing) {
-        return false;
-      }
-      const ended = Date.now();
-      version = hb.version;
-      if (typeof hb.serverTime === 'number') {
-        setServerClockOffsetMs(hb.serverTime - (started + ended) / 2);
-      }
-      updatePocketSyncState(serverSlug, {
-        conflictDeviceName: undefined,
-        conflictLease: undefined,
-        conflictServerVersion: undefined,
-        hasUnsyncedLocalChanges: false,
-        lastError: null,
-        lastSyncedAt: hb.savedAt ?? null,
-        mode: 'server',
-        status: 'server',
-        version,
-      });
-      return true;
-    } catch (error) {
-      if (error instanceof WorldSyncConflictError) {
-        enterConflict({
-          deviceName: error.ownerDeviceName,
-          lease: error.lease,
-          message: error.message,
-          serverVersion: error.version,
-        });
-        return false;
-      }
-      if (!hasConflict && !isClosed && !finishing) {
-        updatePocketSyncState(serverSlug, {
-          status: failureStatus(error),
-          lastError:
-            error instanceof Error
-              ? error.message
-              : 'Lease verification failed.',
-        });
-      }
-      return false;
-    }
-  };
-
-  closeLeaseWatcher = attachLeaseEventWatcher({
-    getLeaseId: () => leaseId,
-    isStopping: () => isClosed || isClosing || checkedIn,
-    onLeaseLost: enterConflict,
-    onReconnect: () => {
-      void verifyServerLease();
-    },
-    serverSlug,
-  });
-
-  const heartbeatTimer = window.setInterval(() => {
-    void verifyServerLease();
-  }, POCKET_LOCAL_SYNC_INTERVAL_MS);
-
-  const handleVisibilityChange = () => {
-    if (
-      document.visibilityState === 'visible' &&
-      !hasConflict &&
-      Date.now() - lastHeartbeatAt >= 3_000
-    ) {
-      void verifyServerLease();
-    }
-  };
-
-  const handleFocus = () => {
-    if (!hasConflict && Date.now() - lastHeartbeatAt >= 15_000) {
-      void verifyServerLease();
-    }
-  };
-
-  const handleOnline = () => {
-    if (!hasConflict) {
-      void verifyServerLease();
-    }
-  };
-
-  document.addEventListener('visibilitychange', handleVisibilityChange);
-  window.addEventListener('focus', handleFocus);
-  window.addEventListener('online', handleOnline);
-
   const ensureEventSource = () => {
-    if (isClosed || isClosing || hasConflict || eventSource) {
+    if (
+      isClosed ||
+      isClosing ||
+      hasConflict ||
+      yieldedWhileHidden ||
+      eventSource
+    ) {
       return;
     }
 
@@ -502,6 +451,306 @@ const createServerApiHandle = async (
     eventSource = source;
   };
 
+  const startServerLeaseWatcher = () => {
+    if (closeLeaseWatcher || isClosed || isClosing || hasConflict) {
+      return;
+    }
+    closeLeaseWatcher = attachLeaseEventWatcher({
+      getLeaseId: () => leaseId,
+      isStopping: () => isClosed || isClosing || checkedIn,
+      onLeaseLost: enterConflict,
+      onReconnect: () => {
+        void verifyServerLease();
+      },
+      serverSlug,
+    });
+  };
+
+  const resumeSession = async (resumeOptions?: {
+    notifyIfChanged?: boolean;
+  }): Promise<boolean> => {
+    if (isClosed || isClosing || finishing) {
+      return false;
+    }
+    if (resumingPromise) {
+      return resumingPromise;
+    }
+
+    const task = (async () => {
+      const wasConflict = hasConflict;
+      const previousVersion = version;
+      clearHiddenYieldTimer();
+      try {
+        const started = Date.now();
+        const reopened = await openServerWorld(serverSlug, {
+          deviceId,
+          deviceName,
+          handoff: true,
+        });
+        if (isClosed || isClosing || finishing) {
+          return false;
+        }
+        const ended = Date.now();
+        if (typeof reopened.serverTime === 'number') {
+          setServerClockOffsetMs(reopened.serverTime - (started + ended) / 2);
+        }
+        leaseId = reopened.leaseId ?? null;
+        version = reopened.version;
+        hasConflict = false;
+        yieldedWhileHidden = false;
+        checkedIn = false;
+        lastHeartbeatAt = Date.now();
+
+        startServerLeaseWatcher();
+        if (listeners.size > 0) {
+          ensureEventSource();
+        }
+
+        updatePocketSyncState(serverSlug, {
+          conflictDeviceName: undefined,
+          conflictLease: undefined,
+          conflictServerVersion: undefined,
+          hasUnsyncedLocalChanges: false,
+          lastError: null,
+          lastSyncedAt: reopened.server.savedAt ?? null,
+          mode: 'server',
+          status: 'server',
+          version,
+        });
+
+        if (wasConflict || previousVersion !== version) {
+          for (const listener of resyncListeners) {
+            listener();
+          }
+          if (reopened.handedOffFrom) {
+            toast.info?.(`Synced latest save from ${reopened.handedOffFrom}`);
+          } else if (
+            resumeOptions?.notifyIfChanged &&
+            previousVersion !== version
+          ) {
+            toast.info?.('Synced latest save from Pocket');
+          }
+        }
+        return true;
+      } catch (error) {
+        if (!hasConflict && !isClosed && !finishing) {
+          updatePocketSyncState(serverSlug, {
+            lastError:
+              error instanceof Error
+                ? error.message
+                : 'Unable to reconnect to Pocket server.',
+            status: failureStatus(error),
+          });
+        }
+        return false;
+      }
+    })();
+
+    resumingPromise = task;
+    try {
+      return await task;
+    } finally {
+      if (resumingPromise === task) {
+        resumingPromise = null;
+      }
+    }
+  };
+
+  const tryAutoResumeIfFree = async () => {
+    if (isClosed || isClosing || finishing || !hasConflict) {
+      return;
+    }
+    try {
+      const world = await fetchServerWorld(serverSlug, { timeoutMs: 8_000 });
+      if (isClosed || isClosing || finishing || !hasConflict || !world) {
+        return;
+      }
+      const activeLease =
+        world.lease && world.lease.expiresAt > Date.now() ? world.lease : null;
+      if (!activeLease || activeLease.deviceId === deviceId) {
+        await resumeSession({ notifyIfChanged: true });
+      }
+    } catch {
+      // Stay paused if server is unreachable.
+    }
+  };
+
+  const verifyServerLease = async (): Promise<boolean> => {
+    if (
+      isClosed ||
+      isClosing ||
+      finishing ||
+      hasConflict ||
+      yieldedWhileHidden ||
+      !leaseId
+    ) {
+      return false;
+    }
+    lastHeartbeatAt = Date.now();
+    try {
+      const started = Date.now();
+      const hb = await heartbeatServerWorld(serverSlug, leaseId);
+      if (hasConflict || isClosed || isClosing || finishing) {
+        return false;
+      }
+      const ended = Date.now();
+      const previousVersion = version;
+      version = hb.version;
+      if (typeof hb.serverTime === 'number') {
+        setServerClockOffsetMs(hb.serverTime - (started + ended) / 2);
+      }
+      updatePocketSyncState(serverSlug, {
+        conflictDeviceName: undefined,
+        conflictLease: undefined,
+        conflictServerVersion: undefined,
+        hasUnsyncedLocalChanges: false,
+        lastError: null,
+        lastSyncedAt: hb.savedAt ?? null,
+        mode: 'server',
+        status: 'server',
+        version,
+      });
+      if (previousVersion !== version) {
+        for (const listener of resyncListeners) {
+          listener();
+        }
+      }
+      return true;
+    } catch (error) {
+      if (error instanceof WorldSyncConflictError) {
+        enterConflict({
+          deviceName: error.ownerDeviceName,
+          lease: error.lease,
+          message: error.message,
+          serverVersion: error.version,
+        });
+        return false;
+      }
+      if (!hasConflict && !isClosed && !finishing) {
+        updatePocketSyncState(serverSlug, {
+          status: failureStatus(error),
+          lastError:
+            error instanceof Error
+              ? error.message
+              : 'Lease verification failed.',
+        });
+      }
+      return false;
+    }
+  };
+
+  startServerLeaseWatcher();
+
+  const heartbeatTimer = window.setInterval(() => {
+    if (document.visibilityState === 'hidden' || yieldedWhileHidden) {
+      return;
+    }
+    void verifyServerLease();
+  }, POCKET_LOCAL_SYNC_INTERVAL_MS);
+
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') {
+      if (
+        !hasConflict &&
+        !finishing &&
+        !isClosed &&
+        !isClosing &&
+        leaseId &&
+        hiddenYieldTimer === null
+      ) {
+        hiddenYieldTimer = window.setTimeout(() => {
+          hiddenYieldTimer = null;
+          if (
+            document.visibilityState === 'hidden' &&
+            !hasConflict &&
+            !finishing &&
+            !isClosed &&
+            !isClosing &&
+            writes.size === 0 &&
+            leaseId
+          ) {
+            const releasing = leaseId;
+            leaseId = null;
+            yieldedWhileHidden = true;
+            if (eventSource) {
+              eventSource.close();
+              eventSource = null;
+            }
+            if (closeLeaseWatcher) {
+              closeLeaseWatcher();
+              closeLeaseWatcher = null;
+            }
+            void checkinServerWorld(serverSlug, releasing).catch(() => {});
+          }
+        }, POCKET_HIDDEN_YIELD_DELAY_MS);
+      }
+      return;
+    }
+
+    if (document.visibilityState === 'visible') {
+      clearHiddenYieldTimer();
+      if (hasConflict) {
+        void tryAutoResumeIfFree();
+      } else if (yieldedWhileHidden) {
+        void resumeSession({ notifyIfChanged: true });
+      } else if (Date.now() - lastHeartbeatAt >= 3_000) {
+        void verifyServerLease();
+      }
+    }
+  };
+
+  const handleFocus = () => {
+    clearHiddenYieldTimer();
+    if (hasConflict) {
+      void tryAutoResumeIfFree();
+    } else if (yieldedWhileHidden) {
+      void resumeSession({ notifyIfChanged: true });
+    } else if (Date.now() - lastHeartbeatAt >= 15_000) {
+      void verifyServerLease();
+    }
+  };
+
+  const handleOnline = () => {
+    if (hasConflict) {
+      void tryAutoResumeIfFree();
+    } else if (yieldedWhileHidden) {
+      void resumeSession({ notifyIfChanged: true });
+    } else {
+      void verifyServerLease();
+    }
+  };
+
+  const handlePageHide = () => {
+    clearHiddenYieldTimer();
+    if (
+      !checkedIn &&
+      !hasConflict &&
+      !finishing &&
+      leaseId &&
+      writes.size === 0
+    ) {
+      const releasing = leaseId;
+      leaseId = null;
+      yieldedWhileHidden = true;
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+      if (closeLeaseWatcher) {
+        closeLeaseWatcher();
+        closeLeaseWatcher = null;
+      }
+      void checkinServerWorld(serverSlug, releasing, { keepalive: true }).catch(
+        () => {},
+      );
+    }
+  };
+
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('focus', handleFocus);
+  window.addEventListener('online', handleOnline);
+  window.addEventListener('pagehide', handlePageHide);
+
   const subscribeToApiWorkerNotifications = (
     listener: WorkerNotificationListener,
   ) => {
@@ -526,14 +775,18 @@ const createServerApiHandle = async (
   };
 
   const wakeWorld = async () => {
-    if (isClosed || isClosing || hasConflict) {
+    if (isClosed || isClosing) {
       return;
     }
-    if (leaseId) {
-      await verifyServerLease();
-    } else {
-      await openServerWorld(serverSlug);
+    if (hasConflict) {
+      await tryAutoResumeIfFree();
+      return;
     }
+    if (yieldedWhileHidden || !leaseId) {
+      await resumeSession({ notifyIfChanged: true });
+      return;
+    }
+    await verifyServerLease();
   };
 
   const closeApiWorker = async () => {
@@ -542,10 +795,12 @@ const createServerApiHandle = async (
     }
     isClosing = true;
     isClosed = true;
+    clearHiddenYieldTimer();
     window.clearInterval(heartbeatTimer);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     window.removeEventListener('focus', handleFocus);
     window.removeEventListener('online', handleOnline);
+    window.removeEventListener('pagehide', handlePageHide);
     listeners.clear();
     resyncListeners.clear();
     if (eventSource) {
@@ -568,6 +823,9 @@ const createServerApiHandle = async (
       const method = (init?.method ?? 'GET').toUpperCase();
       if (isClosed || finishing) {
         throw new Error('World session is closing.');
+      }
+      if (yieldedWhileHidden && !hasConflict) {
+        await resumeSession({ notifyIfChanged: true });
       }
       if (hasConflict && isWrite(method)) {
         throw new WorldSyncConflictError(serverSlug, 'LEASE_LOST', version);
@@ -610,8 +868,14 @@ const createServerApiHandle = async (
   };
 
   const finishSession = async (restore?: RestoreRequest) => {
-    if (finishing || isClosed || hasConflict || !leaseId) {
+    if (finishing || isClosed || hasConflict) {
       throw new Error('Session is no longer active.');
+    }
+    if (yieldedWhileHidden || !leaseId) {
+      const resumed = await resumeSession();
+      if (!resumed || !leaseId) {
+        throw new Error('Session is no longer active.');
+      }
     }
     finishing = true;
     try {
@@ -639,6 +903,7 @@ const createServerApiHandle = async (
     closeApiWorker,
     createFetcher,
     playMode: 'server',
+    resumeSession: () => resumeSession({ notifyIfChanged: true }),
     subscribeToApiWorkerNotifications,
     subscribeToResync,
     wakeWorld,
@@ -693,7 +958,7 @@ const createBorrowedWorldHandle = async (
     sessionId: string | null;
   },
 ): Promise<ApiWorkerHandle> => {
-  const { deviceId, deviceName } = getPocketDeviceIdentity();
+  const { deviceId, deviceName } = await loadPocketDeviceIdentity();
 
   updatePocketSyncState(serverSlug, {
     conflictLease: undefined,
@@ -798,11 +1063,24 @@ const createBorrowedWorldHandle = async (
     await stageSnapshotInOpfs(serverSlug, snapshot.buffer, worldId);
     lastEditedAt = undefined;
     pendingUploadId = undefined;
+    // Persist sync metadata immediately after staging OPFS so an interrupted
+    // startup cannot leave an unmatched local database behind.
+    setLocalWorldSyncMeta({
+      worldId,
+      baseVersion,
+      deviceId,
+      dirty: false,
+      lastSyncedAt,
+      lastSyncedHash,
+      leaseId,
+      slug: serverSlug,
+      updatedAt: Date.now(),
+    });
   };
 
   try {
     const hasLocalDb = await hasOpfsWorldDatabase(serverSlug);
-    const existingMeta = getLocalWorldSyncMeta(serverSlug);
+    const existingMeta = await loadLocalWorldSyncMeta(serverSlug);
     if (existingMeta?.dirty && !hasLocalDb) {
       throw new Error(
         'Unsynced game data is unavailable. Check browser storage before reopening.',
@@ -814,6 +1092,7 @@ const createBorrowedWorldHandle = async (
     let startedOffline = false;
 
     let checkout: {
+      handedOffFrom?: string;
       lease: PublicWorldLease;
       leaseId: string;
       server: {
@@ -824,11 +1103,15 @@ const createBorrowedWorldHandle = async (
       version: number;
     } | null = null;
 
+    const canAutoHandoff =
+      !existingMeta?.dirty && options.resolution !== 'keep-local';
+
     try {
       checkout = await checkoutServerWorld(serverSlug, {
         deviceId,
         deviceName,
         force: options.forceCheckout === true,
+        handoff: canAutoHandoff && options.forceCheckout !== true,
         ...(hasLocalDb && existingMeta && options.resolution !== 'use-server'
           ? { timeoutMs: 10_000 }
           : {}),
@@ -992,6 +1275,9 @@ const createBorrowedWorldHandle = async (
     worldId = identity.id;
 
     let finishing = false;
+    let yielding = false;
+    let yieldedWhileHidden = false;
+    let autoReloading = false;
     let checkedIn = false;
     const writes = new Set<Promise<unknown>>();
     let manualRevision = 0;
@@ -1000,6 +1286,7 @@ const createBorrowedWorldHandle = async (
     let closePromise: Promise<void> | null = null;
     let inFlightSync: Promise<boolean> | null = null;
     let quickSyncTimer: number | null = null;
+    let hiddenYieldTimer: number | null = null;
     let lastSyncAttemptAt = 0;
     let closeLeaseWatcher: (() => void) | null = null;
 
@@ -1007,6 +1294,13 @@ const createBorrowedWorldHandle = async (
       if (quickSyncTimer !== null) {
         window.clearTimeout(quickSyncTimer);
         quickSyncTimer = null;
+      }
+    };
+
+    const clearHiddenYieldTimer = () => {
+      if (hiddenYieldTimer !== null) {
+        window.clearTimeout(hiddenYieldTimer);
+        hiddenYieldTimer = null;
       }
     };
 
@@ -1044,7 +1338,9 @@ const createBorrowedWorldHandle = async (
       conflictVersion = info.serverVersion;
       leaseGeneration += 1;
       hasConflict = true;
+      yieldedWhileHidden = false;
       clearQuickSyncTimer();
+      clearHiddenYieldTimer();
       if (closeLeaseWatcher) {
         closeLeaseWatcher();
         closeLeaseWatcher = null;
@@ -1125,14 +1421,112 @@ const createBorrowedWorldHandle = async (
       closeLeaseWatcher = attachLeaseEventWatcher({
         getLeaseId: () => leaseId,
         isStopping: () => isClosed || isClosing || checkedIn,
+        onHandoffRequested: (event) => {
+          if (isClosed || isClosing || finishing || hasConflict || yielding) {
+            return;
+          }
+          yielding = true;
+          clearQuickSyncTimer();
+          clearHiddenYieldTimer();
+          void (async () => {
+            try {
+              if (writes.size > 0) {
+                await Promise.allSettled(writes);
+              }
+              if (isDirty || hasPassiveChanges) {
+                await runSync({
+                  checkHash: true,
+                  final: true,
+                  timeoutMs: 2_000,
+                });
+              }
+              if (!isDirty && leaseId && !hasConflict && !isClosed) {
+                const releasing = leaseId;
+                await checkinServerWorld(serverSlug, releasing).catch(() => {});
+                leaseId = null;
+                checkedIn = true;
+                persistMeta();
+              }
+            } finally {
+              yielding = false;
+              if (!isClosed && !hasConflict) {
+                enterConflict({
+                  deviceName: event.requestedByDeviceName,
+                  lease: {
+                    acquiredAt: event.serverTime,
+                    deviceId: event.requestedByDeviceId,
+                    deviceName: event.requestedByDeviceName,
+                    expiresAt: event.serverTime + 10 * 60 * 1000,
+                  },
+                  message: `${event.requestedByDeviceName} is now playing this world.`,
+                  serverVersion: baseVersion,
+                });
+              }
+            }
+          })();
+        },
         onLeaseLost: enterConflict,
         onReconnect: () => {
-          if (!hasConflict) {
+          if (!hasConflict && !yielding) {
             void runSync();
           }
         },
         serverSlug,
       });
+    };
+
+    const reloadWithLatestFromServer = (message: string) => {
+      if (
+        autoReloading ||
+        isClosed ||
+        isClosing ||
+        typeof window.location?.reload !== 'function'
+      ) {
+        return false;
+      }
+      autoReloading = true;
+      setPendingSyncToast(serverSlug, message);
+      void closeApiWorker({ skipFinalSync: true }).finally(() => {
+        window.location.reload();
+      });
+      return true;
+    };
+
+    const tryAutoResumeLocalIfFree = async () => {
+      if (
+        isClosed ||
+        isClosing ||
+        finishing ||
+        yielding ||
+        autoReloading ||
+        !hasConflict ||
+        isDirty
+      ) {
+        return;
+      }
+      try {
+        const world = await fetchServerWorld(serverSlug, { timeoutMs: 8_000 });
+        if (
+          isClosed ||
+          isClosing ||
+          finishing ||
+          autoReloading ||
+          !hasConflict ||
+          isDirty ||
+          !world
+        ) {
+          return;
+        }
+        const activeLease =
+          world.lease && world.lease.expiresAt > Date.now()
+            ? world.lease
+            : null;
+        if (!activeLease || activeLease.deviceId === deviceId) {
+          reloadWithLatestFromServer('Synced latest save from Pocket');
+        }
+      } catch {
+        // Stay paused if server is unreachable.
+      }
     };
 
     type SyncOptions = {
@@ -1169,6 +1563,16 @@ const createBorrowedWorldHandle = async (
               await checkinServerWorld(serverSlug, checkout.leaseId).catch(
                 () => {},
               );
+              if (
+                !stale() &&
+                !options.force &&
+                !isDirty &&
+                writes.size === 0 &&
+                checkout.server.id === worldId &&
+                reloadWithLatestFromServer('Synced latest save from Pocket')
+              ) {
+                return false;
+              }
               if (!stale()) {
                 conflictVersion = checkout.version;
                 hasConflict = false;
@@ -1181,6 +1585,8 @@ const createBorrowedWorldHandle = async (
               return false;
             }
             leaseId = checkout.leaseId;
+            checkedIn = false;
+            yieldedWhileHidden = false;
           }
 
           if (stale()) {
@@ -1371,41 +1777,118 @@ const createBorrowedWorldHandle = async (
     }
 
     const syncTimer = window.setInterval(() => {
+      if (
+        document.visibilityState === 'hidden' &&
+        !isDirty &&
+        !hasPassiveChanges
+      ) {
+        return;
+      }
       void runSync();
     }, POCKET_LOCAL_SYNC_INTERVAL_MS);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        if (isDirty && !hasConflict) {
+        if (isDirty && !hasConflict && !yielding) {
           void runSync({ timeoutMs: 30_000 });
+        }
+        if (
+          !hasConflict &&
+          !finishing &&
+          !yielding &&
+          !isClosed &&
+          !isClosing &&
+          leaseId &&
+          hiddenYieldTimer === null
+        ) {
+          hiddenYieldTimer = window.setTimeout(() => {
+            hiddenYieldTimer = null;
+            if (
+              document.visibilityState === 'hidden' &&
+              !isClosed &&
+              !isClosing &&
+              !finishing &&
+              !hasConflict &&
+              !yielding &&
+              !isDirty &&
+              !hasPassiveChanges &&
+              writes.size === 0 &&
+              !inFlightSync &&
+              leaseId
+            ) {
+              const releasing = leaseId;
+              leaseId = null;
+              yieldedWhileHidden = true;
+              persistMeta();
+              void checkinServerWorld(serverSlug, releasing).catch(() => {});
+            }
+          }, POCKET_HIDDEN_YIELD_DELAY_MS);
         }
         return;
       }
 
-      if (
-        document.visibilityState === 'visible' &&
-        !hasConflict &&
-        Date.now() - lastSyncAttemptAt >= 3_000
-      ) {
-        void runSync();
+      if (document.visibilityState === 'visible') {
+        clearHiddenYieldTimer();
+        if (hasConflict && !isDirty) {
+          void tryAutoResumeLocalIfFree();
+        } else if (
+          !hasConflict &&
+          !yielding &&
+          (yieldedWhileHidden || Date.now() - lastSyncAttemptAt >= 3_000)
+        ) {
+          yieldedWhileHidden = false;
+          void runSync();
+        }
       }
     };
 
     const handleFocus = () => {
-      if (!hasConflict && Date.now() - lastSyncAttemptAt >= 15_000) {
+      clearHiddenYieldTimer();
+      if (hasConflict && !isDirty) {
+        void tryAutoResumeLocalIfFree();
+      } else if (
+        !hasConflict &&
+        !yielding &&
+        (yieldedWhileHidden || Date.now() - lastSyncAttemptAt >= 15_000)
+      ) {
+        yieldedWhileHidden = false;
         void runSync();
       }
     };
 
     const handleOnline = () => {
-      if (!hasConflict) {
+      if (hasConflict && !isDirty) {
+        void tryAutoResumeLocalIfFree();
+      } else if (!hasConflict && !yielding) {
         void runSync();
+      }
+    };
+
+    const handlePageHide = () => {
+      clearHiddenYieldTimer();
+      if (
+        !checkedIn &&
+        !hasConflict &&
+        !finishing &&
+        !yielding &&
+        !isDirty &&
+        writes.size === 0 &&
+        leaseId
+      ) {
+        const releasing = leaseId;
+        leaseId = null;
+        yieldedWhileHidden = true;
+        persistMeta();
+        void checkinServerWorld(serverSlug, releasing, {
+          keepalive: true,
+        }).catch(() => {});
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('focus', handleFocus);
     window.addEventListener('online', handleOnline);
+    window.addEventListener('pagehide', handlePageHide);
 
     // Track resolved background events (buildings finishing, troops arriving)
     // as passive progress so they upload on the 2-minute cycle without
@@ -1433,6 +1916,13 @@ const createBorrowedWorldHandle = async (
       version: baseVersion,
     });
 
+    const pendingToast = consumePendingSyncToast(serverSlug);
+    if (checkout?.handedOffFrom) {
+      toast.info?.(`Synced latest save from ${checkout.handedOffFrom}`);
+    } else if (pendingToast) {
+      toast.info?.(pendingToast);
+    }
+
     if (forceImmediateUpload && !startedOffline) {
       void runSync({ checkHash: true });
     }
@@ -1445,6 +1935,7 @@ const createBorrowedWorldHandle = async (
       closePromise ??= (async () => {
         isClosing = true;
         clearQuickSyncTimer();
+        clearHiddenYieldTimer();
         window.clearInterval(syncTimer);
         document.removeEventListener(
           'visibilitychange',
@@ -1452,6 +1943,7 @@ const createBorrowedWorldHandle = async (
         );
         window.removeEventListener('focus', handleFocus);
         window.removeEventListener('online', handleOnline);
+        window.removeEventListener('pagehide', handlePageHide);
         unsubscribeDirtyWatcher();
         if (closeLeaseWatcher) {
           closeLeaseWatcher();
@@ -1497,7 +1989,7 @@ const createBorrowedWorldHandle = async (
         if (!isWrite(method)) {
           return inner(url, init);
         }
-        if (hasConflict) {
+        if (hasConflict || yielding) {
           throw new WorldSyncConflictError(
             serverSlug,
             'LEASE_LOST',
@@ -1588,7 +2080,11 @@ const createBorrowedWorldHandle = async (
         }),
       wakeWorld: async () => {
         await localHandle.wakeWorld();
-        if (!hasConflict) {
+        if (hasConflict && !isDirty) {
+          await tryAutoResumeLocalIfFree();
+          return;
+        }
+        if (!hasConflict && !yielding) {
           void runSync();
         }
       },

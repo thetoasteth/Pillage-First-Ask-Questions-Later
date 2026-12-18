@@ -42,7 +42,8 @@ export const PocketDeviceLockOverlay = () => {
 };
 
 const PocketDeviceLockOverlayInner = () => {
-  const { exportLocalBackup, serverSlug, syncNow } = use(ApiContext);
+  const { exportLocalBackup, resumeSession, serverSlug, syncNow } =
+    use(ApiContext);
   const navigate = useNavigate();
   const [busyAction, setBusyAction] = useState<
     'backup' | 'leave' | 'overwrite' | 'takeover' | null
@@ -63,33 +64,40 @@ const PocketDeviceLockOverlayInner = () => {
   const otherDeviceName = activeOtherDeviceName ?? syncState.conflictDeviceName;
   const hasUnsyncedChanges =
     syncState.mode === 'local' && syncState.hasUnsyncedLocalChanges === true;
-  const heading = activeOtherDeviceName
-    ? 'Playing on another device'
-    : otherDeviceName
-      ? 'Updated on another device'
-      : 'Newer save on Pocket server';
+  const heading = hasUnsyncedChanges
+    ? 'Choose which save to use'
+    : activeOtherDeviceName
+      ? 'Playing on another device'
+      : otherDeviceName
+        ? 'Updated on another device'
+        : 'Newer save on Pocket server';
   const handlePlayHere = async () => {
     if (isBusy) {
       return;
     }
-    if (
-      hasUnsyncedChanges &&
-      !window.confirm(
-        'Replace this device’s local save? Unsynced edits will be lost.',
-      )
-    ) {
-      return;
-    }
     setBusyAction('takeover');
     try {
-      setPendingWorldOpenAction(serverSlug, {
-        forceCheckout: true,
-        expectedVersion: hasUnsyncedChanges
-          ? syncState.conflictServerVersion
-          : undefined,
-        preferMode: syncState.mode,
-        resolution: 'use-server',
-      });
+      if (syncState.mode === 'server' && !hasUnsyncedChanges && resumeSession) {
+        const ok = await resumeSession();
+        if (!ok) {
+          toast.error('Unable to switch session to this device');
+        }
+        setBusyAction(null);
+        return;
+      }
+      setPendingWorldOpenAction(
+        serverSlug,
+        hasUnsyncedChanges
+          ? {
+              expectedVersion: syncState.conflictServerVersion,
+              forceCheckout: true,
+              preferMode: syncState.mode,
+              resolution: 'use-server',
+            }
+          : {
+              preferMode: syncState.mode,
+            },
+      );
       await closeApiWorker(serverSlug, { skipFinalSync: true });
       window.location.reload();
     } catch (error) {
@@ -105,13 +113,6 @@ const PocketDeviceLockOverlayInner = () => {
     if (!syncNow || isBusy) {
       return;
     }
-    if (
-      !window.confirm(
-        'Overwrite the Pocket server save and take over this world?',
-      )
-    ) {
-      return;
-    }
     setBusyAction('overwrite');
     try {
       const ok = await syncNow({ force: true });
@@ -119,7 +120,7 @@ const PocketDeviceLockOverlayInner = () => {
         toast.success('This device is now active and synced to your Pocket');
       } else {
         toast.error(
-          'Overwrite was not confirmed. Check the latest save before retrying.',
+          'Could not upload local save. Check the latest save before retrying.',
         );
       }
     } finally {
@@ -183,15 +184,16 @@ const PocketDeviceLockOverlayInner = () => {
             <p className="text-sm text-muted-foreground">
               {activeOtherDeviceName ? (
                 <>
-                  This world is currently active on{' '}
+                  Paused here while active on{' '}
                   <strong className="font-medium text-foreground">
                     {activeOtherDeviceName}
                   </strong>
-                  .
+                  . Switch back anytime — your latest progress will sync
+                  automatically.
                 </>
               ) : otherDeviceName ? (
                 <>
-                  This world was last played on{' '}
+                  This world was updated on{' '}
                   <strong className="font-medium text-foreground">
                     {otherDeviceName}
                   </strong>
@@ -199,9 +201,7 @@ const PocketDeviceLockOverlayInner = () => {
                 </>
               ) : (
                 'A newer save exists on your Pocket server.'
-              )}{' '}
-              Only one device can play a world at a time so your stats and
-              progress stay in sync.
+              )}
             </p>
           </div>
         </div>
@@ -231,14 +231,15 @@ const PocketDeviceLockOverlayInner = () => {
               <LuLaptop className="size-4" />
             )}
             {busyAction === 'takeover'
-              ? 'Switching to this device…'
+              ? 'Syncing to this device…'
               : hasUnsyncedChanges
-                ? 'Play here with latest from server'
-                : 'Play on this device'}
+                ? 'Use latest from server'
+                : 'Resume on this device'}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            Locks the session on {otherDeviceName ?? 'the other device'} and
-            loads the latest save from your Pocket server.
+            {hasUnsyncedChanges
+              ? 'Replaces this browser’s unsynced local copy with the latest save from your Pocket server.'
+              : `Syncs the latest save from ${otherDeviceName ?? 'your Pocket server'} and pauses the other session.`}
           </p>
 
           {hasUnsyncedChanges && (
@@ -265,9 +266,13 @@ const PocketDeviceLockOverlayInner = () => {
                 >
                   {busyAction === 'overwrite'
                     ? 'Uploading this device…'
-                    : 'Overwrite server with this device'}
+                    : 'Keep this device’s save'}
                 </Button>
               )}
+              <p className="text-center text-xs text-muted-foreground">
+                Pocket automatically keeps a rolling backup before replacing the
+                server save.
+              </p>
             </div>
           )}
 

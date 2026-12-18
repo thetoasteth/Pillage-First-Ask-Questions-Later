@@ -113,8 +113,86 @@ export const AUTO_LOCAL_PLAY_LATENCY_THRESHOLD_MS = 50;
 /** Background sync / heartbeat interval while playing locally (2 minutes). */
 export const POCKET_LOCAL_SYNC_INTERVAL_MS = 2 * 60 * 1000;
 
-/** Quick debounced sync delay after player actions (10 seconds). */
-export const POCKET_ACTION_SYNC_DEBOUNCE_MS = 10 * 1000;
+/** Quick debounced sync delay after player actions (3 seconds). */
+export const POCKET_ACTION_SYNC_DEBOUNCE_MS = 3 * 1000;
+
+/** Grace period after hiding a clean tab before auto-releasing its lease (15 seconds). */
+export const POCKET_HIDDEN_YIELD_DELAY_MS = 15 * 1000;
+
+const SYNC_IDB_NAME = 'pillage-first-pocket-sync';
+const SYNC_IDB_STORE = 'kv';
+let syncIdbPromise: Promise<IDBDatabase | null> | null = null;
+
+const openSyncIdb = (): Promise<IDBDatabase | null> => {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.resolve(null);
+  }
+  syncIdbPromise ??= new Promise<IDBDatabase | null>((resolve) => {
+    try {
+      const request = indexedDB.open(SYNC_IDB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(SYNC_IDB_STORE)) {
+          db.createObjectStore(SYNC_IDB_STORE);
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => {
+        syncIdbPromise = null;
+        resolve(null);
+      };
+    } catch {
+      syncIdbPromise = null;
+      resolve(null);
+    }
+  });
+  return syncIdbPromise;
+};
+
+const readSyncIdb = async <T>(key: string): Promise<T | null> => {
+  const db = await openSyncIdb();
+  if (!db) {
+    return null;
+  }
+  return new Promise<T | null>((resolve) => {
+    try {
+      const tx = db.transaction(SYNC_IDB_STORE, 'readonly');
+      const req = tx.objectStore(SYNC_IDB_STORE).get(key);
+      req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+};
+
+const writeSyncIdb = (key: string, value: unknown): void => {
+  void openSyncIdb().then((db) => {
+    if (!db) {
+      return;
+    }
+    try {
+      const tx = db.transaction(SYNC_IDB_STORE, 'readwrite');
+      tx.objectStore(SYNC_IDB_STORE).put(value, key);
+    } catch {
+      // Best-effort mirror.
+    }
+  });
+};
+
+const deleteSyncIdb = (key: string): void => {
+  void openSyncIdb().then((db) => {
+    if (!db) {
+      return;
+    }
+    try {
+      const tx = db.transaction(SYNC_IDB_STORE, 'readwrite');
+      tx.objectStore(SYNC_IDB_STORE).delete(key);
+    } catch {
+      // Best-effort cleanup.
+    }
+  });
+};
 
 export const isBrowserLocalPlaySupported = (): boolean => {
   if (typeof window === 'undefined') {
@@ -236,7 +314,82 @@ export const getPocketDeviceIdentity = (): {
     deviceName ??= detectDefaultDeviceName();
   }
 
+  writeSyncIdb('device-identity', { deviceId, deviceName });
   return { deviceId, deviceName };
+};
+
+export const loadPocketDeviceIdentity = async (): Promise<{
+  deviceId: string;
+  deviceName: string;
+}> => {
+  if (typeof window === 'undefined') {
+    return { deviceId: 'ssr', deviceName: 'Browser' };
+  }
+
+  let deviceId: string | null = null;
+  let deviceName: string | null = null;
+  try {
+    deviceId = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    deviceName = window.localStorage.getItem(DEVICE_NAME_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors.
+  }
+
+  if (!deviceId) {
+    const mirrored = await readSyncIdb<{
+      deviceId?: string;
+      deviceName?: string;
+    }>('device-identity');
+    if (mirrored?.deviceId) {
+      deviceId = mirrored.deviceId;
+      deviceName =
+        deviceName ?? mirrored.deviceName ?? detectDefaultDeviceName();
+      try {
+        window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, deviceId);
+        window.localStorage.setItem(DEVICE_NAME_STORAGE_KEY, deviceName);
+      } catch {
+        // Ignore.
+      }
+      return { deviceId, deviceName };
+    }
+  }
+
+  return getPocketDeviceIdentity();
+};
+
+const parseLocalWorldSyncMeta = (
+  slug: string,
+  parsed: Partial<LocalWorldSyncMeta> | null | undefined,
+): LocalWorldSyncMeta | null => {
+  if (
+    parsed &&
+    typeof parsed.baseVersion === 'number' &&
+    typeof parsed.lastSyncedHash === 'string' &&
+    typeof parsed.deviceId === 'string'
+  ) {
+    return {
+      pendingUploadId:
+        typeof parsed.pendingUploadId === 'string'
+          ? parsed.pendingUploadId
+          : undefined,
+      worldId: typeof parsed.worldId === 'string' ? parsed.worldId : undefined,
+      lastEditedAt:
+        typeof parsed.lastEditedAt === 'number'
+          ? parsed.lastEditedAt
+          : undefined,
+      baseVersion: parsed.baseVersion,
+      deviceId: parsed.deviceId,
+      dirty: Boolean(parsed.dirty),
+      lastSyncedAt:
+        typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : 0,
+      lastSyncedHash: parsed.lastSyncedHash,
+      leaseId: typeof parsed.leaseId === 'string' ? parsed.leaseId : null,
+      slug,
+      updatedAt:
+        typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
+    };
+  }
+  return null;
 };
 
 export const getLocalWorldSyncMeta = (
@@ -251,40 +404,40 @@ export const getLocalWorldSyncMeta = (
     if (!raw) {
       return null;
     }
-    const parsed = JSON.parse(raw) as Partial<LocalWorldSyncMeta>;
-    if (
-      typeof parsed.baseVersion === 'number' &&
-      typeof parsed.lastSyncedHash === 'string' &&
-      typeof parsed.deviceId === 'string'
-    ) {
-      return {
-        pendingUploadId:
-          typeof parsed.pendingUploadId === 'string'
-            ? parsed.pendingUploadId
-            : undefined,
-        worldId:
-          typeof parsed.worldId === 'string' ? parsed.worldId : undefined,
-        lastEditedAt:
-          typeof parsed.lastEditedAt === 'number'
-            ? parsed.lastEditedAt
-            : undefined,
-        baseVersion: parsed.baseVersion,
-        deviceId: parsed.deviceId,
-        dirty: Boolean(parsed.dirty),
-        lastSyncedAt:
-          typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : 0,
-        lastSyncedHash: parsed.lastSyncedHash,
-        leaseId: typeof parsed.leaseId === 'string' ? parsed.leaseId : null,
-        slug,
-        updatedAt:
-          typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
-      };
-    }
+    return parseLocalWorldSyncMeta(
+      slug,
+      JSON.parse(raw) as Partial<LocalWorldSyncMeta>,
+    );
   } catch {
     // Ignore malformed entries.
   }
 
   return null;
+};
+
+export const loadLocalWorldSyncMeta = async (
+  slug: string,
+): Promise<LocalWorldSyncMeta | null> => {
+  const fromLocalStorage = getLocalWorldSyncMeta(slug);
+  if (fromLocalStorage) {
+    return fromLocalStorage;
+  }
+
+  const fromIdb = parseLocalWorldSyncMeta(
+    slug,
+    await readSyncIdb<Partial<LocalWorldSyncMeta>>(`meta:${slug}`),
+  );
+  if (fromIdb) {
+    try {
+      window.localStorage.setItem(
+        `${SYNC_META_KEY_PREFIX}${slug}`,
+        JSON.stringify(fromIdb),
+      );
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
+  return fromIdb;
 };
 
 export const setLocalWorldSyncMeta = (meta: LocalWorldSyncMeta): boolean => {
@@ -297,6 +450,7 @@ export const setLocalWorldSyncMeta = (meta: LocalWorldSyncMeta): boolean => {
       `${SYNC_META_KEY_PREFIX}${meta.slug}`,
       JSON.stringify(meta),
     );
+    writeSyncIdb(`meta:${meta.slug}`, meta);
     return true;
   } catch {
     return false;
@@ -313,6 +467,7 @@ export const clearLocalWorldSyncMeta = (slug: string): void => {
   } catch {
     // Ignore.
   }
+  deleteSyncIdb(`meta:${slug}`);
 };
 
 export const hasOpfsWorldDatabase = async (slug: string): Promise<boolean> => {
@@ -401,6 +556,38 @@ export const sha256Hex = async (bytes: Uint8Array): Promise<string> => {
 };
 
 const PENDING_ACTION_KEY_PREFIX = 'pillage-first:pocket-pending-action:';
+const PENDING_TOAST_KEY_PREFIX = 'pillage-first:pocket-sync-toast:';
+
+export const setPendingSyncToast = (slug: string, message: string): void => {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem(
+      `${PENDING_TOAST_KEY_PREFIX}${slug}`,
+      message,
+    );
+  } catch {
+    // Ignore storage errors.
+  }
+};
+
+export const consumePendingSyncToast = (slug: string): string | null => {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const key = `${PENDING_TOAST_KEY_PREFIX}${slug}`;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) {
+      return null;
+    }
+    window.sessionStorage.removeItem(key);
+    return raw;
+  } catch {
+    return null;
+  }
+};
 
 export const setPendingWorldOpenAction = (
   slug: string,
@@ -459,7 +646,7 @@ export const resolveEffectivePlayMode = async (
 
   // If this device has unsynced local OPFS progress for this world, open in
   // local mode first so the progress is uploaded or safely reconciled.
-  const localMeta = getLocalWorldSyncMeta(slug);
+  const localMeta = await loadLocalWorldSyncMeta(slug);
   const hasLocalDb = await hasOpfsWorldDatabase(slug);
   if (localMeta?.dirty) {
     return { latencyMs: getCachedServerLatencyMs(), mode: 'local' };

@@ -1894,3 +1894,50 @@ test('server-mode open and local checkout race for an unleased running worker', 
     await cleanup();
   }
 });
+
+test('server-mode lease hands off immediately to another device when handoff is requested', async () => {
+  const { cleanup, dataDir, root } = await createTempFixture();
+  const manager = new WorldManager({
+    dataDir,
+    workerScriptPath: await createTestEngineWorkerScript(root),
+  });
+  const slug = 's-handoff';
+  try {
+    await manager.createWorld({
+      slug,
+      id: 'handoff',
+      version: '1',
+      name: 'Handoff',
+      seed: 'seed',
+      createdAt: Date.now(),
+      configuration: {
+        mapSize: 100,
+        speed: 1,
+        culturePointsRequirementSpeed: 1,
+      },
+      playerConfiguration: { name: 'Tester', tribe: 'romans' },
+    });
+    const phone = { deviceId: 'phone', deviceName: 'Phone' };
+    const laptop = { deviceId: 'laptop', deviceName: 'Laptop' };
+    const opened = await manager.openWorld(slug, { ...phone, handoff: true });
+    assert.equal(opened.lease?.mode, 'server');
+
+    const localHandoff = await manager.checkoutWorld(slug, {
+      ...laptop,
+      handoff: true,
+    });
+    assert.equal(localHandoff.conflict, false);
+    assert.equal(localHandoff.handedOffFrom, 'Phone');
+    assert.equal(localHandoff.lease.deviceId, 'laptop');
+
+    const serverHandoff = await manager.openWorld(slug, {
+      ...phone,
+      handoff: true,
+    });
+    assert.equal(serverHandoff.handedOffFrom, 'Laptop');
+    assert.equal(serverHandoff.lease?.deviceId, 'phone');
+  } finally {
+    await manager.closeAll();
+    await cleanup();
+  }
+});

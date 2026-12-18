@@ -149,18 +149,22 @@ test('two browsers exchange real SQLite saves, take over, restore and reconnect'
     await open(a, 'Silver Bay');
     t.diagnostic('A → B → A preserved both village renames');
 
+    // A makes an edit and leaves the tab open; B opens the world directly and
+    // receives A's unsaved edit automatically via graceful handoff (0 clicks).
+    await rename(a, 'Oak Ridge');
     await b.goto(management);
-    await button(b, 'Play on this device').click();
     await hud(b, 'Saved').waitFor();
     await a
       .getByText('Playing on another device', { exact: true })
       .first()
       .waitFor();
-    assert.equal(await field(b).inputValue(), 'Silver Bay');
+    assert.equal(await field(b).inputValue(), 'Oak Ridge');
     await rename(b, 'Cedar Fort');
     await handoff(b);
     await open(a, 'Cedar Fort');
-    t.diagnostic('Taking over in B locked A and A reopened the new save');
+    t.diagnostic(
+      'Auto-handoff flushed A, paused A, and opened latest save in B with zero clicks',
+    );
 
     await hud(a).click();
     await button(a, 'Recover a backup').click();

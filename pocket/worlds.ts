@@ -17,10 +17,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import { Worker } from 'node:worker_threads';
 import {
-  constants as zlibConstants,
   createBrotliCompress,
   createGunzip,
   createGzip,
+  constants as zlibConstants,
 } from 'node:zlib';
 import { negotiateEncoding } from './compression.ts';
 
@@ -28,6 +28,7 @@ const slugPattern = /^[a-z0-9][a-z0-9_-]{1,63}$/iu;
 const sqliteSignature = Buffer.from('SQLite format 3\u0000', 'ascii');
 const defaultIdleTimeoutMs = 5 * 60 * 1000;
 const defaultLeaseTimeoutMs = 10 * 60 * 1000;
+const defaultHandoffTimeoutMs = 2_500;
 const defaultMaxSnapshotBackups = 5;
 const backupPattern = /^v-(\d+)-(\d+)\.sqlite3$/u;
 const rpcTimeoutMs = 30_000;
@@ -54,6 +55,16 @@ export type LeaseChangeEvent = {
   type: 'lease-changed';
   version: number;
 };
+
+export type HandoffRequestEvent = {
+  leaseId: string;
+  requestedByDeviceId: string;
+  requestedByDeviceName: string;
+  serverTime: number;
+  type: 'handoff-requested';
+};
+
+export type LeaseStreamEvent = LeaseChangeEvent | HandoffRequestEvent;
 
 type StoredWorldLease = PublicWorldLease & {
   leaseId: string;
@@ -103,6 +114,7 @@ type WorldIndexFile = {
 
 export type WorldManagerOptions = {
   dataDir: string;
+  handoffTimeoutMs?: number;
   idleTimeoutMs?: number;
   leaseTimeoutMs?: number;
   maxFileBytes?: number;
@@ -335,7 +347,9 @@ const validateSqliteSnapshot = (
       return null;
     }
 
-    if (row.slug !== expectedSlug) return null;
+    if (row.slug !== expectedSlug) {
+      return null;
+    }
     const parsed = parseServerRow(row, expectedSlug);
     if (!parsed) {
       return null;
@@ -360,14 +374,16 @@ export class WorldManager {
   readonly #indexPath: string;
   readonly #workerScriptPath: string;
   readonly #maxFileBytes: number;
+  readonly #handoffTimeoutMs: number;
   readonly #idleTimeoutMs: number;
   readonly #leaseTimeoutMs: number;
   readonly #maxSnapshotBackups: number;
   readonly #activeWorlds = new Map<string, ActiveWorld>();
   readonly #leaseSubscribers = new Map<
     string,
-    Set<(event: LeaseChangeEvent) => void>
+    Set<(event: LeaseStreamEvent) => void>
   >();
+  readonly #handoffWaiters = new Map<string, Set<() => void>>();
   #loadingIndex?: Promise<WorldIndexFile>;
   readonly #operations = new Map<string, Promise<void>>();
 
@@ -387,7 +403,9 @@ export class WorldManager {
       try {
         return await result;
       } finally {
-        if (this.#operations.get(slug) === tail) this.#operations.delete(slug);
+        if (this.#operations.get(slug) === tail) {
+          this.#operations.delete(slug);
+        }
       }
     };
   }
@@ -396,6 +414,7 @@ export class WorldManager {
 
   public constructor({
     dataDir,
+    handoffTimeoutMs = defaultHandoffTimeoutMs,
     idleTimeoutMs = defaultIdleTimeoutMs,
     leaseTimeoutMs = defaultLeaseTimeoutMs,
     maxFileBytes = 250 * 1024 * 1024,
@@ -407,6 +426,7 @@ export class WorldManager {
     this.#indexPath = join(this.#worldsDir, 'worlds-index.json');
     this.#workerScriptPath = workerScriptPath;
     this.#maxFileBytes = maxFileBytes;
+    this.#handoffTimeoutMs = handoffTimeoutMs;
     this.#idleTimeoutMs = idleTimeoutMs;
     this.#leaseTimeoutMs = leaseTimeoutMs;
     this.#maxSnapshotBackups = maxSnapshotBackups;
@@ -457,12 +477,11 @@ export class WorldManager {
     };
   }
 
-  #notifyLeaseChange(slug: string, entry?: WorldIndexEntry): void {
+  #broadcastLeaseEvent(slug: string, event: LeaseStreamEvent): void {
     const subscribers = this.#leaseSubscribers.get(slug);
     if (!subscribers || subscribers.size === 0) {
       return;
     }
-    const event = this.#buildLeaseChangeEvent(entry);
     for (const listener of subscribers) {
       try {
         listener(event);
@@ -470,6 +489,99 @@ export class WorldManager {
         // Individual subscriber failure does not affect others.
       }
     }
+  }
+
+  #notifyLeaseChange(slug: string, entry?: WorldIndexEntry): void {
+    const subscribers = this.#leaseSubscribers.get(slug);
+    if (!subscribers || subscribers.size === 0) {
+      return;
+    }
+    this.#broadcastLeaseEvent(slug, this.#buildLeaseChangeEvent(entry));
+  }
+
+  #resolveHandoffWaiters(leaseId?: string | null): void {
+    if (!leaseId) {
+      return;
+    }
+    const waiters = this.#handoffWaiters.get(leaseId);
+    if (!waiters) {
+      return;
+    }
+    this.#handoffWaiters.delete(leaseId);
+    for (const resolve of waiters) {
+      resolve();
+    }
+  }
+
+  readonly #peekActiveLease = this.#serialized(async (slug: string) => {
+    const entry = await this.#ensureIndexEntry(slug);
+    if (!entry) {
+      return null;
+    }
+    return this.#getActiveLease(entry);
+  });
+
+  async #requestHandoffAndWait(
+    slug: string,
+    options: { deviceId: string; deviceName: string },
+  ): Promise<{ previousDeviceName?: string }> {
+    const activeLease = await this.#peekActiveLease(slug);
+    if (!activeLease || activeLease.deviceId === options.deviceId) {
+      return {};
+    }
+
+    const previousDeviceName = activeLease.deviceName;
+    if (activeLease.mode !== 'local') {
+      return { previousDeviceName };
+    }
+
+    const subscribers = this.#leaseSubscribers.get(slug);
+    if (!subscribers || subscribers.size === 0 || this.#handoffTimeoutMs <= 0) {
+      return { previousDeviceName };
+    }
+
+    const targetLeaseId = activeLease.leaseId;
+    let resolveWait!: () => void;
+    const waitPromise = new Promise<void>((resolve) => {
+      resolveWait = resolve;
+    });
+
+    let waiters = this.#handoffWaiters.get(targetLeaseId);
+    if (!waiters) {
+      waiters = new Set();
+      this.#handoffWaiters.set(targetLeaseId, waiters);
+    }
+    waiters.add(resolveWait);
+
+    this.#broadcastLeaseEvent(slug, {
+      leaseId: targetLeaseId,
+      requestedByDeviceId: options.deviceId,
+      requestedByDeviceName: options.deviceName.slice(0, 80) || 'Browser',
+      serverTime: Date.now(),
+      type: 'handoff-requested',
+    });
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        waitPromise,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, this.#handoffTimeoutMs);
+          timer.unref?.();
+        }),
+      ]);
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+      const currentWaiters = this.#handoffWaiters.get(targetLeaseId);
+      currentWaiters?.delete(resolveWait);
+      if (currentWaiters && currentWaiters.size === 0) {
+        this.#handoffWaiters.delete(targetLeaseId);
+      }
+    }
+
+    return { previousDeviceName };
   }
 
   #attachSyncMetadata(
@@ -645,7 +757,7 @@ export class WorldManager {
       }
 
       const filePath = this.#worldFilePath(slug);
-      let fileStat;
+      let fileStat: Awaited<ReturnType<typeof stat>>;
       try {
         fileStat = await stat(filePath);
       } catch {
@@ -660,13 +772,16 @@ export class WorldManager {
       // A concurrent save may have replaced this entry during stat().
       if (index.worlds[slug] !== cached) {
         const latest = index.worlds[slug];
-        if (latest)
+        if (latest) {
           results.push(this.#attachSyncMetadata(latest.server, latest));
+        }
         continue;
       }
       if (this.#operations.has(slug)) {
         const world = await this.getWorld(slug);
-        if (world) results.push(world);
+        if (world) {
+          results.push(world);
+        }
         continue;
       }
       const parsed = readServerMetadataFromSqlite(filePath, slug);
@@ -774,14 +889,12 @@ export class WorldManager {
       return existing;
     }
 
-    if (existing?.closingPromise) {
+    if (existing && existing.closingPromise !== null) {
       await existing.closingPromise;
     }
 
     const filePath = this.#worldFilePath(slug);
-    try {
-      await stat(filePath);
-    } catch {
+    if (!(await stat(filePath).catch(() => null))) {
       throw makeError(
         'MissingGameWorldDatabaseError',
         'The database for this game world could not be found on the server.',
@@ -973,7 +1086,7 @@ export class WorldManager {
     }
 
     const filePath = this.#worldFilePath(slug);
-    let fileStat;
+    let fileStat: Awaited<ReturnType<typeof stat>>;
     try {
       fileStat = await stat(filePath);
     } catch {
@@ -1081,16 +1194,54 @@ export class WorldManager {
     entry.version = (entry.version ?? 1) + 1;
     delete entry.server.lastUploadId;
     entry.server.savedAt = Date.now();
-    if (entry.lease) entry.lease.lastSyncedAt = entry.server.savedAt;
+    if (entry.lease) {
+      entry.lease.lastSyncedAt = entry.server.savedAt;
+    }
     await this.#saveIndex(index);
   }
 
-  public readonly openWorld = this.#serialized(this.#openWorld);
+  readonly #serializedOpenWorld = this.#serialized(this.#openWorld);
+
+  public async openWorld(
+    slug: string,
+    options: {
+      deviceId?: string;
+      deviceName?: string;
+      force?: boolean;
+      handoff?: boolean;
+    } = {},
+  ): Promise<{
+    handedOffFrom?: string;
+    lease?: PublicWorldLease;
+    leaseId?: string;
+    server: WorldServerMetadata;
+    serverTime: number;
+    version: number;
+  }> {
+    let previousDeviceName: string | undefined;
+    if (options.handoff && !options.force && options.deviceId) {
+      const handoff = await this.#requestHandoffAndWait(slug, {
+        deviceId: options.deviceId,
+        deviceName: options.deviceName ?? 'Browser',
+      });
+      previousDeviceName = handoff.previousDeviceName;
+    }
+    const result = await this.#serializedOpenWorld(slug, {
+      ...options,
+      force: options.force === true || options.handoff === true,
+    });
+    const handedOffFrom = result.handedOffFrom ?? previousDeviceName;
+    return {
+      ...result,
+      ...(handedOffFrom ? { handedOffFrom } : {}),
+    };
+  }
 
   async #openWorld(
     slug: string,
     options: { deviceId?: string; deviceName?: string; force?: boolean } = {},
   ): Promise<{
+    handedOffFrom?: string;
     lease?: PublicWorldLease;
     leaseId?: string;
     server: WorldServerMetadata;
@@ -1122,6 +1273,11 @@ export class WorldManager {
           version: entry.version ?? 1,
         };
       }
+      const displacedDeviceName =
+        activeLease && activeLease.deviceId !== options.deviceId
+          ? activeLease.deviceName
+          : undefined;
+      const previousLeaseId = activeLease?.leaseId;
 
       const active = await this.#getOrOpenActiveWorld(slug);
       const server = await active.readyPromise;
@@ -1153,9 +1309,11 @@ export class WorldManager {
       };
       index.worlds[slug] = current;
       await this.#saveIndex(index);
+      this.#resolveHandoffWaiters(previousLeaseId);
       this.#notifyLeaseChange(slug, current);
 
       return {
+        ...(displacedDeviceName ? { handedOffFrom: displacedDeviceName } : {}),
         lease: this.#toPublicLease(nextLease, now)!,
         leaseId: nextLease.leaseId,
         server: this.#attachSyncMetadata(current.server, current),
@@ -1236,7 +1394,54 @@ export class WorldManager {
     return result;
   }
 
-  public readonly checkoutWorld = this.#serialized(this.#checkoutWorld);
+  readonly #serializedCheckoutWorld = this.#serialized(this.#checkoutWorld);
+
+  public async checkoutWorld(
+    slug: string,
+    options: {
+      deviceId: string;
+      deviceName: string;
+      force?: boolean;
+      handoff?: boolean;
+    },
+  ): Promise<
+    | {
+        conflict: true;
+        lease: PublicWorldLease;
+        serverTime: number;
+        version: number;
+      }
+    | {
+        conflict: false;
+        handedOffFrom?: string;
+        lease: PublicWorldLease;
+        leaseId: string;
+        server: WorldServerMetadata;
+        serverTime: number;
+        version: number;
+      }
+  > {
+    let previousDeviceName: string | undefined;
+    if (options.handoff && !options.force) {
+      const handoff = await this.#requestHandoffAndWait(slug, {
+        deviceId: options.deviceId,
+        deviceName: options.deviceName,
+      });
+      previousDeviceName = handoff.previousDeviceName;
+    }
+    const result = await this.#serializedCheckoutWorld(slug, {
+      ...options,
+      force: options.force === true || options.handoff === true,
+    });
+    if (result.conflict) {
+      return result;
+    }
+    const handedOffFrom = result.handedOffFrom ?? previousDeviceName;
+    return {
+      ...result,
+      ...(handedOffFrom ? { handedOffFrom } : {}),
+    };
+  }
 
   async #checkoutWorld(
     slug: string,
@@ -1250,6 +1455,7 @@ export class WorldManager {
       }
     | {
         conflict: false;
+        handedOffFrom?: string;
         lease: PublicWorldLease;
         leaseId: string;
         server: WorldServerMetadata;
@@ -1281,6 +1487,11 @@ export class WorldManager {
         version,
       };
     }
+    const displacedDeviceName =
+      activeLease && activeLease.deviceId !== options.deviceId
+        ? activeLease.deviceName
+        : undefined;
+    const previousLeaseId = activeLease?.leaseId;
 
     // Stop any server-side engine worker so SQLite WAL is checkpointed and
     // server mode cannot mutate the file while checked out.
@@ -1306,10 +1517,12 @@ export class WorldManager {
     };
     index.worlds[slug] = current;
     await this.#saveIndex(index);
+    this.#resolveHandoffWaiters(previousLeaseId);
     this.#notifyLeaseChange(slug, current);
 
     return {
       conflict: false,
+      ...(displacedDeviceName ? { handedOffFrom: displacedDeviceName } : {}),
       lease: this.#toPublicLease(nextLease, now)!,
       leaseId: nextLease.leaseId,
       server: this.#attachSyncMetadata(current.server, current),
@@ -1436,11 +1649,14 @@ export class WorldManager {
     const activeLease = this.#getActiveLease(entry, now);
 
     if (!activeLease) {
-      if (entry.lease && entry.lease.leaseId !== leaseId)
+      if (entry.lease && entry.lease.leaseId !== leaseId) {
         return { ok: false, version };
+      }
       if (entry.lease) {
+        const releasedLeaseId = entry.lease.leaseId;
         delete entry.lease;
         await this.#saveIndex(index);
+        this.#resolveHandoffWaiters(releasedLeaseId);
         this.#notifyLeaseChange(slug, entry);
       }
       return { ok: true, version };
@@ -1452,6 +1668,7 @@ export class WorldManager {
 
     delete entry.lease;
     await this.#saveIndex(index);
+    this.#resolveHandoffWaiters(leaseId);
     this.#notifyLeaseChange(slug, entry);
     return { ok: true, version };
   }
@@ -1508,8 +1725,9 @@ export class WorldManager {
       ) {
         return conflict('LEASE_LOST');
       }
-      if (options.baseVersion !== currentVersion)
+      if (options.baseVersion !== currentVersion) {
         return conflict('VERSION_CONFLICT');
+      }
 
       const parsed = validateSqliteSnapshot(stagedPath, slug);
       if (!parsed || parsed.id !== entry.server.id) {
@@ -1523,15 +1741,18 @@ export class WorldManager {
       await this.closeWorld(slug);
 
       // An engine event can finish while the worker is shutting down.
-      if ((entry.version ?? 1) !== currentVersion)
+      if ((entry.version ?? 1) !== currentVersion) {
         return conflict('VERSION_CONFLICT');
+      }
       await this.#backupWorldBeforeSwap(slug, currentVersion);
       const index = await this.#loadIndex();
       const current = index.worlds[slug];
-      if (current?.lease?.leaseId !== options.leaseId)
+      if (current?.lease?.leaseId !== options.leaseId) {
         return conflict('LEASE_LOST');
-      if ((current.version ?? 1) !== currentVersion)
+      }
+      if ((current.version ?? 1) !== currentVersion) {
         return conflict('VERSION_CONFLICT');
+      }
 
       const targetPath = this.#worldFilePath(slug);
       await rename(stagedPath, targetPath);
@@ -1583,7 +1804,7 @@ export class WorldManager {
 
   public subscribeLeaseEvents(
     slug: string,
-    listener: (event: LeaseChangeEvent) => void,
+    listener: (event: LeaseStreamEvent) => void,
   ): () => void {
     let set = this.#leaseSubscribers.get(slug);
     if (!set) {
@@ -1630,7 +1851,7 @@ export class WorldManager {
       return;
     }
 
-    if (active.closingPromise) {
+    if (active.closingPromise !== null) {
       return active.closingPromise;
     }
 
@@ -1845,9 +2066,7 @@ export class WorldManager {
     }
 
     const filePath = this.#worldFilePath(slug);
-    try {
-      await stat(filePath);
-    } catch {
+    if (!(await stat(filePath).catch(() => null))) {
       throw makeError('MissingGameWorldDatabaseError', 'Game world not found.');
     }
 
@@ -2175,15 +2394,19 @@ export class WorldManager {
 
     if (action === 'backups' && method === 'GET') {
       const world = await this.getWorld(slug);
-      if (!world) return jsonResponse({ error: 'Game world not found.' }, 404);
+      if (!world) {
+        return jsonResponse({ error: 'Game world not found.' }, 404);
+      }
       const dir = join(this.#backupsDir, slug);
       const id = url.searchParams.get('id');
       if (id !== null) {
-        if (!backupPattern.test(id))
+        if (!backupPattern.test(id)) {
           return jsonResponse({ error: 'Invalid backup.' }, 400);
+        }
         const file = await open(join(dir, id), 'r').catch(() => null);
-        if (!file)
+        if (!file) {
           return jsonResponse({ error: 'Backup no longer available.' }, 404);
+        }
         return new Response(
           Readable.toWeb(file.createReadStream()) as ReadableStream,
           {
@@ -2196,7 +2419,9 @@ export class WorldManager {
         );
       }
       const files = await readdir(dir).catch((error) => {
-        if (error.code === 'ENOENT') return [];
+        if (error.code === 'ENOENT') {
+          return [];
+        }
         throw error;
       });
       const backups = files
@@ -2290,6 +2515,8 @@ export class WorldManager {
 
       const force =
         url.searchParams.get('force') === '1' || body?.force === true;
+      const handoff =
+        url.searchParams.get('handoff') === '1' || body?.handoff === true;
       const deviceId =
         typeof body?.deviceId === 'string' && body.deviceId.trim().length > 0
           ? body.deviceId.trim().slice(0, 128)
@@ -2305,8 +2532,12 @@ export class WorldManager {
           ...(deviceId ? { deviceId } : {}),
           ...(deviceName ? { deviceName } : {}),
           force,
+          handoff,
         });
         return jsonResponse({
+          ...(result.handedOffFrom
+            ? { handedOffFrom: result.handedOffFrom }
+            : {}),
           ...(result.lease ? { lease: result.lease } : {}),
           ...(result.leaseId ? { leaseId: result.leaseId } : {}),
           server: result.server,
@@ -2362,12 +2593,14 @@ export class WorldManager {
           ? body.deviceName.trim().slice(0, 80)
           : 'Browser';
       const force = body.force === true;
+      const handoff = body.handoff === true;
 
       try {
         const result = await this.checkoutWorld(slug, {
           deviceId,
           deviceName,
           force,
+          handoff,
         });
         if (result.conflict) {
           return jsonResponse(
@@ -2381,6 +2614,9 @@ export class WorldManager {
           );
         }
         return jsonResponse({
+          ...(result.handedOffFrom
+            ? { handedOffFrom: result.handedOffFrom }
+            : {}),
           lease: result.lease,
           leaseId: result.leaseId,
           server: result.server,

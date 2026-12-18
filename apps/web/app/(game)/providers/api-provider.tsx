@@ -31,6 +31,7 @@ export const ApiProvider = ({
     createFetcher,
     exportLocalBackup,
     playMode,
+    resumeSession,
     subscribeToApiWorkerNotifications,
     subscribeToResync,
     syncNow,
@@ -207,6 +208,7 @@ export const ApiProvider = ({
       apiClient: createTypedApiClient(fetcher),
       exportLocalBackup,
       playMode,
+      resumeSession,
       serverSlug,
       syncNow,
     };
@@ -215,6 +217,7 @@ export const ApiProvider = ({
     createFetcher,
     exportLocalBackup,
     playMode,
+    resumeSession,
     serverSlug,
     syncNow,
   ]);

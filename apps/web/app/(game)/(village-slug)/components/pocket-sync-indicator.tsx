@@ -249,9 +249,10 @@ const PocketSyncSettingsSectionInner = () => {
   const handleReloadFromServer = async () => {
     if (
       isBusy ||
-      !window.confirm(
-        'Replace this device’s local save with the Pocket server copy? Unsynced edits will be lost.',
-      )
+      (syncState.hasUnsyncedLocalChanges &&
+        !window.confirm(
+          'Replace this device’s local save with the Pocket server copy? Unsynced edits will be lost.',
+        ))
     ) {
       return;
     }
@@ -429,9 +430,10 @@ const PocketSyncSettingsSectionInner = () => {
 
       <Text className="text-sm text-muted-foreground">
         {syncState.mode === 'local'
-          ? `Playing locally on this device and syncing snapshots to your Pocket ~10s after actions and every 2 minutes (last synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}).`
+          ? `Playing locally on this device and syncing snapshots to your Pocket a few seconds after actions and every 2 minutes (last synced ${formatRelativeSyncTime(syncState.lastSyncedAt, now)}).`
           : 'Playing directly on your Pocket server.'}{' '}
-        Use Save &amp; switch device before continuing on another device.
+        Switching devices syncs automatically; use Save &amp; switch device
+        anytime to hand off manually.
         {syncState.latencyMs !== null && (
           <>
             {' '}

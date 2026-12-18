@@ -25,6 +25,16 @@ export type LeaseChangeEvent = {
   version: number;
 };
 
+export type HandoffRequestEvent = {
+  leaseId: string;
+  requestedByDeviceId: string;
+  requestedByDeviceName: string;
+  serverTime: number;
+  type: 'handoff-requested';
+};
+
+export type LeaseStreamEvent = LeaseChangeEvent | HandoffRequestEvent;
+
 export class PocketNetworkError extends Error {
   public constructor(
     message = 'Unable to reach Pocket server.',
@@ -249,15 +259,28 @@ export const fetchServerWorldExists = async (
 
 export const openServerWorld = async (
   slug: string,
-  options?: { deviceId?: string; deviceName?: string; force?: boolean },
+  options?: {
+    deviceId?: string;
+    deviceName?: string;
+    force?: boolean;
+    handoff?: boolean;
+  },
 ): Promise<{
+  handedOffFrom?: string;
   lease?: PublicWorldLease;
   leaseId?: string;
   server: GameWorldListingEntry;
   serverTime?: number;
   version: number;
 }> => {
-  const query = options?.force ? '?force=1' : '';
+  const params = new URLSearchParams();
+  if (options?.force) {
+    params.set('force', '1');
+  }
+  if (options?.handoff) {
+    params.set('handoff', '1');
+  }
+  const query = params.size > 0 ? `?${params.toString()}` : '';
   const hasDeviceBody = Boolean(options?.deviceId);
   const response = await fetchWithTimeout(
     `/api/worlds/${encodeURIComponent(slug)}/open${query}`,
@@ -269,6 +292,7 @@ export const openServerWorld = async (
               deviceId: options?.deviceId,
               deviceName: options?.deviceName,
               force: options?.force === true,
+              handoff: options?.handoff === true,
             }),
             headers: {
               'Content-Type': 'application/json',
@@ -306,6 +330,7 @@ export const openServerWorld = async (
   }
 
   const payload = (await response.json()) as {
+    handedOffFrom?: string;
     lease?: PublicWorldLease;
     leaseId?: string;
     server: GameWorldListingEntry;
@@ -313,6 +338,7 @@ export const openServerWorld = async (
     version?: number;
   };
   return {
+    ...(payload.handedOffFrom ? { handedOffFrom: payload.handedOffFrom } : {}),
     lease: payload.lease,
     leaseId: payload.leaseId,
     server: payload.server,
@@ -327,9 +353,11 @@ export const checkoutServerWorld = async (
     deviceId: string;
     deviceName: string;
     force?: boolean;
+    handoff?: boolean;
     timeoutMs?: number;
   },
 ): Promise<{
+  handedOffFrom?: string;
   lease: PublicWorldLease;
   leaseId: string;
   server: GameWorldListingEntry;
@@ -342,6 +370,7 @@ export const checkoutServerWorld = async (
         deviceId: options.deviceId,
         deviceName: options.deviceName,
         force: options.force,
+        handoff: options.handoff,
       }),
       cache: 'no-store',
       headers: {
@@ -374,6 +403,7 @@ export const checkoutServerWorld = async (
   }
 
   return (await response.json()) as {
+    handedOffFrom?: string;
     lease: PublicWorldLease;
     leaseId: string;
     server: GameWorldListingEntry;
@@ -457,7 +487,7 @@ export const checkinServerWorld = async (
   const response = await fetchWithTimeout(
     `/api/worlds/${encodeURIComponent(slug)}/checkin`,
     {
-      timeoutMs: 12_000,
+      ...(options?.keepalive ? {} : { timeoutMs: 12_000 }),
       body: JSON.stringify({ leaseId }),
       cache: 'no-store',
       headers: {

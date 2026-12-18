@@ -8,6 +8,7 @@ export type ApiContextReturn = {
   apiClient: ApiClient;
   exportLocalBackup?: () => Promise<Uint8Array>;
   playMode: EffectivePlayMode;
+  resumeSession?: () => Promise<boolean>;
   serverSlug: Server['slug'];
   syncNow?: (options?: {
     force?: boolean;

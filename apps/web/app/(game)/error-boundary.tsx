@@ -83,17 +83,16 @@ export const ErrorBoundary = () => {
                   onClick={() => {
                     setPendingWorldOpenAction(error.slug, {
                       forceCheckout: true,
-                      resolution: 'use-server',
                     });
                     window.location.reload();
                   }}
                 >
                   <LuLaptop className="size-4" />
-                  Play on this device
+                  Resume on this device
                 </Button>
                 <p className="text-center text-xs text-muted-foreground">
-                  Locks the session on {error.lease.deviceName} and loads the
-                  latest save from your Pocket server.
+                  Pauses {error.lease.deviceName} and loads the latest save from
+                  your Pocket server.
                 </p>
                 <Link
                   to="/game-worlds"
@@ -192,13 +191,6 @@ export const ErrorBoundary = () => {
                   className="w-full"
                   disabled={isExportingLocal}
                   onClick={() => {
-                    if (
-                      !window.confirm(
-                        'Replace this device’s local save with the Pocket server copy? Unsynced edits will be lost.',
-                      )
-                    ) {
-                      return;
-                    }
                     setPendingWorldOpenAction(error.slug, {
                       forceCheckout: true,
                       expectedVersion: error.serverVersion,
@@ -209,7 +201,7 @@ export const ErrorBoundary = () => {
                   }}
                 >
                   <LuLaptop className="size-4" />
-                  Play here with latest from server
+                  Use latest from server
                 </Button>
                 <p className="text-center text-xs text-muted-foreground">
                   Loads the latest save from your Pocket server and replaces
@@ -229,29 +221,28 @@ export const ErrorBoundary = () => {
                       : 'Download local backup'}
                   </Button>
                   {!error.identityMismatch && (
-                    <Button
-                      className="w-full"
-                      disabled={isExportingLocal}
-                      variant="destructive"
-                      onClick={() => {
-                        if (
-                          !window.confirm(
-                            'Overwrite the Pocket server save and take over this world?',
-                          )
-                        ) {
-                          return;
-                        }
-                        setPendingWorldOpenAction(error.slug, {
-                          forceCheckout: true,
-                          expectedVersion: error.serverVersion,
-                          preferMode: 'local',
-                          resolution: 'keep-local',
-                        });
-                        window.location.reload();
-                      }}
-                    >
-                      Overwrite server with this device
-                    </Button>
+                    <>
+                      <Button
+                        className="w-full"
+                        disabled={isExportingLocal}
+                        variant="destructive"
+                        onClick={() => {
+                          setPendingWorldOpenAction(error.slug, {
+                            forceCheckout: true,
+                            expectedVersion: error.serverVersion,
+                            preferMode: 'local',
+                            resolution: 'keep-local',
+                          });
+                          window.location.reload();
+                        }}
+                      >
+                        Keep this device’s save
+                      </Button>
+                      <p className="text-center text-xs text-muted-foreground">
+                        Pocket automatically keeps a rolling backup before
+                        replacing the server save.
+                      </p>
+                    </>
                   )}
                 </div>
 
