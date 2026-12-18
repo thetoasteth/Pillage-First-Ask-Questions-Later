@@ -586,10 +586,10 @@ const VillagePage = (props: Route.ComponentProps) => {
       />
       <main
         className={clsx(
-          'relative mx-auto flex flex-col lg:flex-1 lg:w-full lg:items-center lg:justify-center lg:px-4 lg:pt-19 lg:pb-2 lg:mt-0 lg:mb-0 lg:h-auto lg:max-h-none',
+          'relative mx-auto flex w-full flex-col lg:flex-1 lg:items-center lg:justify-center lg:px-4 lg:pt-19 lg:pb-2 lg:mt-0 lg:mb-0 lg:h-auto lg:max-h-none',
           isZoomedMobileView
-            ? 'h-[calc(100dvh-10.25rem)] standalone:h-[calc(100dvh-12rem)] w-full overflow-hidden'
-            : 'items-center justify-center px-safe h-[calc(100dvh-10.25rem)] standalone:h-[calc(100dvh-12rem)] overflow-x-hidden',
+            ? 'h-[calc(100dvh-10.25rem)] standalone:h-[calc(100dvh-12rem)] overflow-hidden'
+            : 'items-center justify-center px-safe h-[calc(100dvh-10.25rem)] standalone:h-[calc(100dvh-12rem)] overflow-hidden',
         )}
       >
         <VillageMapContext value={villageMapContextValue}>
@@ -603,7 +603,7 @@ const VillagePage = (props: Route.ComponentProps) => {
             className={clsx(
               isZoomedMobileView
                 ? 'flex size-full overflow-auto scrollbar-hidden touch-pan-x touch-pan-y select-none'
-                : 'flex w-full items-center justify-center',
+                : 'flex w-full items-center justify-center px-2 lg:px-0',
             )}
           >
             <div
@@ -612,7 +612,7 @@ const VillagePage = (props: Route.ComponentProps) => {
                 '@container relative isolate z-0 aspect-16/10 shrink-0',
                 isZoomedMobileView
                   ? 'h-full min-h-[540px] w-auto'
-                  : 'w-full max-w-5xl lg:max-w-none lg:w-[min(calc(100vw_-_8.5rem),calc((100dvh_-_15rem)_*_1.6),1536px)]',
+                  : 'w-[min(100%,max(160px,calc((100dvh_-_11rem)_*_1.6)))] max-w-5xl lg:max-w-none lg:w-[min(calc(100vw_-_8.5rem),calc((100dvh_-_15rem)_*_1.6),1536px)]',
               )}
             >
               {isResourcesPageOpen ? (

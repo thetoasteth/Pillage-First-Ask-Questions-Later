@@ -179,3 +179,4 @@
 - Fix mobile and LAN HTTP white screen by replacing secure-context-only crypto.randomUUID and browser API calls with safe fallbacks and adding a root error boundary
 - Add automatic cross-device sync handoff, auto-yield on background/close, IndexedDB sync metadata mirroring, and remove chained device-switch confirmation dialogs
 - Sync upstream/master SQLite statement caching and query performance optimizations while preserving Pockets navigation and branding
+- Fix mobile fit-whole-scene toggle collapsing the Resources and Village map to zero width
