@@ -16,6 +16,7 @@ export const PUBLIC_PATHS = [
   '/frequently-asked-questions',
   '/getting-started',
   '/get-involved',
+  '/self-hosting',
   '/latest-updates',
 ] as const;
 
@@ -24,6 +25,7 @@ const routeDirectories = new Map<string, readonly string[]>([
   ['(frequently-asked-questions)', ['/frequently-asked-questions']],
   ['(getting-started)', ['/getting-started']],
   ['(get-involved)', ['/get-involved']],
+  ['(self-hosting)', ['/self-hosting']],
   ['(latest-updates)', ['/latest-updates']],
   ['(game-worlds)/(index)', ['/game-worlds']],
   ['(game-worlds)/(create)', ['/game-worlds/create']],

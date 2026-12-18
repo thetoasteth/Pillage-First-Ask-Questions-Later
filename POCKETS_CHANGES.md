@@ -178,3 +178,4 @@
 - Auto-collapse Construction and Training queues on outside click with a lock-open toggle, and fix click/tap outside detail screens to return to the active main view (Resources, Village, or Map)
 - Fix mobile and LAN HTTP white screen by replacing secure-context-only crypto.randomUUID and browser API calls with safe fallbacks and adding a root error boundary
 - Add automatic cross-device sync handoff, auto-yield on background/close, IndexedDB sync metadata mirroring, and remove chained device-switch confirmation dialogs
+- Sync upstream/master SQLite statement caching and query performance optimizations while preserving Pockets navigation and branding
