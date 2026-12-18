@@ -1,17 +1,52 @@
-import {
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  useCallback,
-  useRef,
-} from 'react';
+import { useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
 
-export type MainScreenTarget = 'resources' | 'village';
+export type MainScreenTarget = 'resources' | 'village' | 'map';
 
 const LAST_MAIN_SCREEN_STORAGE_KEY = 'pillage-first:last-main-screen';
 const MAX_BACKDROP_DRAG_DISTANCE_PX = 8;
 
-let lastMainScreenMemory: MainScreenTarget = 'village';
+const NON_BACKDROP_ANCESTOR_SELECTOR = [
+  'header',
+  'aside',
+  'a',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'label',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[role="tooltip"]',
+  '[data-slot="dialog-content"]',
+  '[data-slot="dialog-overlay"]',
+  '[data-slot="popover-content"]',
+  '[data-slot="dropdown-menu-content"]',
+  '[data-radix-popper-content-wrapper]',
+  '[data-sonner-toaster]',
+  '#general-tooltip',
+].join(', ');
+
+const OPEN_OVERLAY_SELECTOR = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[data-slot="dialog-content"]',
+  '[data-slot="popover-content"]',
+  '[data-slot="dropdown-menu-content"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[data-radix-popper-content-wrapper]',
+  '[data-dismissible-hud-open="true"]',
+].join(', ');
+
+let lastMainScreenMemory: MainScreenTarget | null = null;
+
+const isMainScreenTarget = (value: string | null): value is MainScreenTarget =>
+  value === 'resources' || value === 'village' || value === 'map';
 
 export const recordLastMainScreen = (target: MainScreenTarget): void => {
   lastMainScreenMemory = target;
@@ -25,14 +60,15 @@ export const recordLastMainScreen = (target: MainScreenTarget): void => {
   }
 };
 
-export const getLastMainScreen = (): MainScreenTarget => {
+export const getLastMainScreen = (): MainScreenTarget | null => {
   if (typeof window !== 'undefined') {
     try {
       const saved = window.sessionStorage.getItem(LAST_MAIN_SCREEN_STORAGE_KEY);
-      if (saved === 'resources' || saved === 'village') {
+      if (isMainScreenTarget(saved)) {
         lastMainScreenMemory = saved;
         return saved;
       }
+      return null;
     } catch {
       // Ignore storage access errors in restricted environments
     }
@@ -42,52 +78,63 @@ export const getLastMainScreen = (): MainScreenTarget => {
 
 export const resolveFixedWidthReturnTarget = (
   pathname: string,
-  fallback: MainScreenTarget = 'village',
+  lastMainScreen: MainScreenTarget | null = null,
 ): MainScreenTarget => {
+  if (lastMainScreen !== null) {
+    return lastMainScreen;
+  }
   if (/\/resources\/[^/]+\/?$/u.test(pathname)) {
     return 'resources';
   }
   if (/\/village\/[^/]+\/?$/u.test(pathname)) {
     return 'village';
   }
-  return fallback;
+  return 'village';
 };
 
 const isAnyOverlayOpen = (): boolean => {
   if (typeof document === 'undefined') {
     return false;
   }
-  return Boolean(
-    document.querySelector(
-      '[role="dialog"], [data-slot="dialog-content"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]',
-    ),
-  );
+  return Boolean(document.querySelector(OPEN_OVERLAY_SELECTOR));
+};
+
+const isOutsideCardBackdropTarget = (
+  target: EventTarget | null,
+  cardElement: HTMLElement | null,
+): boolean => {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (cardElement?.contains(target)) {
+    return false;
+  }
+  if (target.closest(NON_BACKDROP_ANCESTOR_SELECTOR)) {
+    return false;
+  }
+  return true;
 };
 
 const FixedWidthLayout = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { serverSlug, villageSlug } = useParams();
-  const backdropRef = useRef<HTMLDivElement>(null);
-  const mainRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const pointerDownRef = useRef<{
     active: boolean;
     x: number;
     y: number;
   }>({ active: false, x: 0, y: 0 });
 
-  const isBackdropTarget = useCallback(
-    (target: EventTarget | null): boolean =>
-      target !== null &&
-      (target === backdropRef.current || target === mainRef.current),
-    [],
-  );
-
-  const handlePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
       if (
         (event.pointerType === 'mouse' && event.button !== 0) ||
-        !isBackdropTarget(event.target) ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey ||
+        !isOutsideCardBackdropTarget(event.target, cardRef.current) ||
         isAnyOverlayOpen()
       ) {
         pointerDownRef.current.active = false;
@@ -99,19 +146,20 @@ const FixedWidthLayout = () => {
         x: event.clientX,
         y: event.clientY,
       };
-    },
-    [isBackdropTarget],
-  );
+    };
 
-  const handleBackdropClick = useCallback(
-    (event: ReactMouseEvent<HTMLDivElement>) => {
-      const pointerDown = pointerDownRef.current;
+    const handleClick = (event: MouseEvent) => {
+      const pointerDown = { ...pointerDownRef.current };
       pointerDownRef.current.active = false;
 
       if (
         !pointerDown.active ||
         event.defaultPrevented ||
-        !isBackdropTarget(event.target) ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey ||
+        !isOutsideCardBackdropTarget(event.target, cardRef.current) ||
         isAnyOverlayOpen()
       ) {
         return;
@@ -141,24 +189,28 @@ const FixedWidthLayout = () => {
       } else {
         void navigate(`../${target}`);
       }
-    },
-    [isBackdropTarget, navigate, pathname, serverSlug, villageSlug],
-  );
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown, {
+      capture: true,
+    });
+    document.addEventListener('click', handleClick);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, {
+        capture: true,
+      });
+      document.removeEventListener('click', handleClick);
+    };
+  }, [navigate, pathname, serverSlug, villageSlug]);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click returns to Village/Resources without stealing focus from card content
-    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard users navigate back via browser/header shortcuts
-    <div
-      ref={backdropRef}
-      onPointerDown={handlePointerDown}
-      onClick={handleBackdropClick}
-      className="flex flex-1 flex-col pt-2 lg:pt-20 pb-safe-offset-40 lg:pb-4 px-safe lg:px-0"
-    >
-      <main
-        ref={mainRef}
-        className="mx-auto w-full max-w-xl xl:max-w-3xl"
-      >
-        <div className="flex flex-col gap-4 p-2.5 bg-card lg:rounded-xl lg:border lg:border-border lg:shadow-xs relative transition-colors">
+    <div className="flex flex-1 flex-col pt-2 lg:pt-20 pb-safe-offset-40 lg:pb-4 px-safe lg:px-0">
+      <main className="mx-auto w-full max-w-xl xl:max-w-3xl">
+        <div
+          ref={cardRef}
+          className="flex flex-col gap-4 p-2.5 bg-card lg:rounded-xl lg:border lg:border-border lg:shadow-xs relative transition-colors"
+        >
           <Outlet />
         </div>
       </main>

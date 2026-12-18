@@ -213,7 +213,7 @@ export const HeroAttributes = () => {
       case 'defenceBonus':
         return `+${(delta * 0.2).toFixed(1)}%`;
       case 'resourceProduction':
-        return `+${formatNumber(delta * currentProductionPerPoint * gameWorldSpeed)} / h`;
+        return `+${formatNumber(delta * currentProductionPerPoint * gameWorldSpeed)}/h`;
     }
   };
 
@@ -440,7 +440,7 @@ export const HeroAttributes = () => {
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 mt-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 mt-2">
               {(
                 Object.keys(selectableAttributes) as Array<
                   keyof typeof selectableAttributes
@@ -452,20 +452,20 @@ export const HeroAttributes = () => {
                 return (
                   <div
                     key={key}
-                    className="flex flex-col gap-2"
+                    className="flex flex-col justify-between gap-2"
                   >
-                    <div className="flex justify-between items-center gap-2">
-                      <Text className="text-xs font-medium text-muted-foreground uppercase">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <Text className="min-w-0 text-xs font-medium text-muted-foreground uppercase">
                         {label}
                       </Text>
-                      <div className="inline-flex items-baseline gap-2 tabular-nums">
+                      <div className="inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap tabular-nums">
                         {deltaLabel && (
-                          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                          <span className="whitespace-nowrap text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                             {deltaLabel}
                           </span>
                         )}
-                        <Text className="font-bold text-sm">
-                          {attributes[key]} / 100
+                        <Text className="whitespace-nowrap font-bold text-sm">
+                          {attributes[key]}/100
                         </Text>
                       </div>
                     </div>

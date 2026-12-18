@@ -169,3 +169,10 @@
 - Top-anchor the Tavern modal with a subtle background blur so header, tabs, and game switcher stay locked in place while height adapts to each game
 - Switch dark mode palette to Pockets neutral charcoal surfaces (#161616/#1e1e1e/#262626) with mint-emerald accent (#6bcb8a)
 - Replace Pockets Edition pill badge with a dark-backed Pockets icon tile and inline text beside it
+- Add slightly more spacing between the Pillage First! header logo and Pockets Edition badge
+- Redesign Tavern modal with custom illustrated candlelit header, single-row underline game tabs, airy scoreboards, and stitched green felt mat for Tavern Dice
+- Allow the T keyboard shortcut to toggle the Tavern modal closed as well as open
+- Prevent wrapping and slider misalignment on Hero ability point headers when previewing point deltas
+- Sync upstream/master scheduler sleep recovery, centralized troop movement classification, and light-mode tooltip fixes
+- Only show the top-bar Adventures badge when the hero is stationed at home and can start an adventure
+- Auto-collapse Construction and Training queues on outside click with a lock-open toggle, and fix click/tap outside detail screens to return to the active main view (Resources, Village, or Map)

@@ -174,6 +174,12 @@ const ReportsCounter = () => {
 
 const AdventurePointsCounter = () => {
   const { available } = useHeroAdventures();
+  const { hero } = useHero();
+
+  if (hero.status.type !== 'stationed') {
+    return null;
+  }
+
   return <Counter counter={available} />;
 };
 
@@ -1070,7 +1076,7 @@ const TopNavigation = ({
         <div className="flex-col hidden lg:flex bg-card">
           <div className="hidden lg:flex w-full bg-muted/65 border-b border-border/70 py-1.5">
             <nav className="hidden lg:flex justify-between items-center w-full px-3 lg:px-4">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3.5">
                 <Link
                   to="resources"
                   aria-label="Pillage First!"
@@ -1492,14 +1498,16 @@ const isAnyDialogOpen = () => {
 
 type GameKeyboardShortcutsProps = {
   isShortcutsDialogOpen: boolean;
+  isTavernOpen: boolean;
   onOpenShortcutsDialog: () => void;
-  onOpenTavern: () => void;
+  onToggleTavern: () => void;
 };
 
 const GameKeyboardShortcuts = ({
   isShortcutsDialogOpen,
+  isTavernOpen,
   onOpenShortcutsDialog,
-  onOpenTavern,
+  onToggleTavern,
 }: GameKeyboardShortcutsProps) => {
   const navigate = useNavigate();
   const { navigateToVillage } = useVillageSwitchNavigation();
@@ -1549,16 +1557,27 @@ const GameKeyboardShortcuts = ({
       ['r', () => runIfAllowed(() => void navigate('reports'))],
       ['q', () => runIfAllowed(() => void navigate('quests'))],
       ['o', () => runIfAllowed(() => void navigate('overview'))],
-      ['t', () => runIfAllowed(onOpenTavern)],
+      [
+        't',
+        () => {
+          if (isTavernOpen && !isShortcutsDialogOpen) {
+            onToggleTavern();
+            return;
+          }
+          runIfAllowed(onToggleTavern);
+        },
+      ],
       ['[', () => runIfAllowed(() => switchVillageByOffset(-1))],
       [']', () => runIfAllowed(() => switchVillageByOffset(1))],
       ['shift+?', () => runIfAllowed(onOpenShortcutsDialog)],
       ['?', () => runIfAllowed(onOpenShortcutsDialog)],
     ],
     [
+      isShortcutsDialogOpen,
+      isTavernOpen,
       navigate,
       onOpenShortcutsDialog,
-      onOpenTavern,
+      onToggleTavern,
       runIfAllowed,
       switchVillageByOffset,
     ],
@@ -1695,8 +1714,9 @@ const GameLayout = memo<Route.ComponentProps>(
                   <Suspense fallback={null}>
                     <GameKeyboardShortcuts
                       isShortcutsDialogOpen={isShortcutsDialogOpen}
+                      isTavernOpen={isTavernOpen}
                       onOpenShortcutsDialog={openShortcutsDialog}
-                      onOpenTavern={openTavern}
+                      onToggleTavern={toggleTavern}
                     />
                   </Suspense>
                   <Suspense fallback={null}>

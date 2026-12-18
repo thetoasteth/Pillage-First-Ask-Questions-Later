@@ -8,11 +8,11 @@ import {
   LuLock,
   LuRotateCcw,
   LuSparkles,
+  LuTarget,
   LuTrophy,
 } from 'react-icons/lu';
 import { formatNumber } from '@pillage-first/utils/format';
 import { Button } from 'app/components/ui/button';
-import { Progress } from 'app/components/ui/progress';
 import {
   acknowledgeTavernDiceBust,
   bankTavernDiceTurn,
@@ -265,89 +265,55 @@ export const TavernDiceGame = ({ isActive }: TavernDiceGameProps) => {
         : t('Roll {{count}} left', { count: remainingAfterSelection });
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {/* Match scoreboard & controls */}
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5">
-          <div className="flex min-w-0 flex-col gap-0.5 rounded-md border border-border bg-muted/60 px-2 py-1 dark:border-[#3C3C3A] dark:bg-[#262625]">
-            <div className="flex items-baseline justify-between gap-1">
-              <span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-                {t('You')}
-              </span>
-              <span className="text-xs font-bold text-foreground tabular-nums">
-                {formatNumber(game.playerScore)}
-                <span className="font-normal text-muted-foreground">
-                  /{formatNumber(TAVERN_DICE_TARGET_SCORE)}
-                </span>
-              </span>
-            </div>
-            <Progress
-              value={playerPercent}
-              className="h-1.5"
-            />
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* Airy de-boxed scoreboard */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 pt-0.5">
+        <div className="min-w-0 space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            {!game.winner && (
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full bg-emerald-500 dark:bg-emerald-400"
+              />
+            )}
+            <span>{t('You')}</span>
           </div>
-
-          <div className="flex min-w-0 flex-col gap-0.5 rounded-md border border-border bg-muted/60 px-2 py-1 dark:border-[#3C3C3A] dark:bg-[#262625]">
-            <div className="flex items-baseline justify-between gap-1">
-              <span className="truncate text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-                {t('Innkeeper')}
-              </span>
-              <span className="text-xs font-bold text-foreground tabular-nums">
-                {formatNumber(game.innkeeperScore)}
-                <span className="font-normal text-muted-foreground">
-                  /{formatNumber(TAVERN_DICE_TARGET_SCORE)}
-                </span>
-              </span>
-            </div>
-            <Progress
-              value={innkeeperPercent}
-              className="h-1.5"
+          <div className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums leading-none">
+            {formatNumber(game.playerScore)}
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/12">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 dark:bg-emerald-400"
+              style={{ width: `${playerPercent}%` }}
             />
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            aria-expanded={showRules}
-            aria-label={t('Scoring rules')}
-            title={t('Scoring rules')}
-            onClick={() => setShowRules((current) => !current)}
-            className="px-2"
-          >
-            <LuCircleHelp className="size-4" />
-          </Button>
-          {confirmingReset ? (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={handleStartNewMatch}
-                className="px-2 text-xs"
-              >
-                {t('Reset?')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setConfirmingReset(false)}
-                className="px-1.5 text-xs"
-              >
-                {t('Cancel')}
-              </Button>
-            </div>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRequestNewMatch}
-              className="px-2 text-xs"
-            >
-              <LuRotateCcw className="size-3.5" />
-              <span className="hidden sm:inline">{t('New')}</span>
-            </Button>
-          )}
+        <div className="flex flex-col items-center gap-1 px-1 text-center">
+          <LuTarget
+            aria-hidden="true"
+            className="size-6 text-amber-600 dark:text-[#F2B84B]"
+          />
+          <span className="text-[11px] font-medium whitespace-nowrap text-muted-foreground tabular-nums">
+            {t('First to {{target}}', {
+              target: formatNumber(TAVERN_DICE_TARGET_SCORE),
+            })}
+          </span>
+        </div>
+
+        <div className="min-w-0 space-y-1.5 text-right">
+          <div className="truncate text-xs font-semibold text-muted-foreground">
+            {t('Innkeeper')}
+          </div>
+          <div className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums leading-none">
+            {formatNumber(game.innkeeperScore)}
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/12">
+            <div
+              className="h-full rounded-full bg-amber-500 transition-[width] duration-200 dark:bg-[#F2B84B]"
+              style={{ width: `${innkeeperPercent}%` }}
+            />
+          </div>
         </div>
       </div>
 
@@ -377,92 +343,82 @@ export const TavernDiceGame = ({ isActive }: TavernDiceGameProps) => {
         </div>
       )}
 
-      {/* Innkeeper last-turn summary */}
-      {game.lastInnkeeperNote && !game.winner && (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground dark:border-[#3C3C3A] dark:bg-[#222221]">
-          <span className="truncate">{game.lastInnkeeperNote}</span>
-          <span className="shrink-0 tabular-nums">
-            {t('Turn {{turn}}', { turn: game.turnCount })}
-          </span>
-        </div>
-      )}
+      {/* Stitched deep-emerald Tavern Felt Dice Mat */}
+      <div className="relative mx-auto w-full max-w-[336px] select-none rounded-2xl border border-[#2A5B40] bg-[radial-gradient(ellipse_at_50%_30%,rgba(64,142,96,0.32),transparent_72%),linear-gradient(180deg,#235038_0%,#193C29_100%)] p-2 shadow-inner dark:bg-[radial-gradient(ellipse_at_50%_30%,rgba(45,118,78,0.34),transparent_72%),linear-gradient(180deg,#163022_0%,#10241A_100%)]">
+        <div className="rounded-xl border border-dashed border-emerald-200/25 p-2.5">
+          <div className="grid w-full grid-cols-3 gap-2.5">
+            {game.dice.map((die) => {
+              const isLocked = die.status === 'locked';
+              const isSelected = die.status === 'selected';
+              const isReady = game.phase === 'ready';
+              const isBusted = game.phase === 'busted';
+              const isScorable = scorableDieIds.has(die.id);
+              const canClick =
+                game.phase === 'rolling' && !isLocked && !game.winner;
 
-      {/* 3x2 Dice Tray (Tavern Walnut in dark mode, warm parchment in light mode) */}
-      <div className="relative mx-auto w-full max-w-[316px] sm:max-w-[344px] select-none rounded-xl border border-[#CFC5AB] bg-[#E5DEC9] p-2.5 shadow-inner dark:border-[#3E3E3B] dark:bg-[#262624]">
-        <div className="grid w-full grid-cols-3 gap-2.5">
-          {game.dice.map((die) => {
-            const isLocked = die.status === 'locked';
-            const isSelected = die.status === 'selected';
-            const isReady = game.phase === 'ready';
-            const isBusted = game.phase === 'busted';
-            const isScorable = scorableDieIds.has(die.id);
-            const canClick =
-              game.phase === 'rolling' && !isLocked && !game.winner;
-
-            return (
-              <button
-                key={die.id}
-                type="button"
-                disabled={!canClick}
-                aria-pressed={isSelected}
-                aria-label={t('Die {{index}}: {{value}}', {
-                  index: die.id + 1,
-                  value: die.value,
-                })}
-                onClick={() => handleToggleDie(die.id)}
-                className={clsx(
-                  'relative aspect-square w-full min-w-0 min-h-0 flex items-center justify-center rounded-xl border p-1.5 transition-[transform,opacity,border-color,box-shadow] duration-150 motion-reduce:transition-none',
-                  isReady &&
-                    'border-[#D8CEB5]/80 bg-[#F3EEE0]/85 opacity-55 dark:border-[#444441] dark:bg-[#31312F]',
-                  isLocked &&
-                    'border-[#C8BEA4] bg-[#DBD3BC]/75 opacity-45 dark:border-[#393937] dark:bg-[#1F1F1E]',
-                  isBusted &&
-                    !isLocked &&
-                    'border-rose-500/60 bg-rose-500/15 opacity-90',
-                  !isReady &&
-                    !isLocked &&
-                    !isBusted &&
-                    isSelected &&
-                    'border-[#D49412] bg-[#D49412]/25 -translate-y-1 shadow-md ring-2 ring-amber-400/75 dark:bg-amber-500/20',
-                  !isReady &&
-                    !isLocked &&
-                    !isBusted &&
-                    !isSelected &&
-                    isScorable &&
-                    'cursor-pointer border-[#C9B996] bg-[#F3EEE0] hover:-translate-y-0.5 hover:border-amber-500/80 dark:border-[#52524E] dark:bg-[#31312F] dark:hover:border-amber-400/70',
-                  !isReady &&
-                    !isLocked &&
-                    !isBusted &&
-                    !isSelected &&
-                    !isScorable &&
-                    'cursor-pointer border-[#D8CEB5]/70 bg-[#EDE6D3]/80 opacity-65 dark:border-[#3F3F3C] dark:bg-[#2C2C2A]',
-                )}
-              >
-                <TavernDiceFace
-                  value={die.value}
+              return (
+                <button
+                  key={die.id}
+                  type="button"
+                  disabled={!canClick}
+                  aria-pressed={isSelected}
+                  aria-label={t('Die {{index}}: {{value}}', {
+                    index: die.id + 1,
+                    value: die.value,
+                  })}
+                  onClick={() => handleToggleDie(die.id)}
                   className={clsx(
-                    'size-[88%] drop-shadow-xs',
-                    isSelected && 'scale-[1.03]',
+                    'relative aspect-square w-full min-w-0 min-h-0 flex items-center justify-center rounded-xl border p-1.5 transition-[transform,opacity,border-color,box-shadow] duration-150 motion-reduce:transition-none',
+                    isReady && 'border-white/10 bg-black/20 opacity-55',
+                    isLocked && 'border-white/8 bg-black/35 opacity-45',
+                    isBusted &&
+                      !isLocked &&
+                      'border-rose-400/75 bg-rose-500/25 opacity-95',
+                    !isReady &&
+                      !isLocked &&
+                      !isBusted &&
+                      isSelected &&
+                      'border-[#F2B84B] bg-[#F2B84B]/22 -translate-y-1 shadow-md ring-2 ring-[#F2B84B]/55',
+                    !isReady &&
+                      !isLocked &&
+                      !isBusted &&
+                      !isSelected &&
+                      isScorable &&
+                      'cursor-pointer border-white/22 bg-black/20 hover:-translate-y-0.5 hover:border-[#F2B84B]/75',
+                    !isReady &&
+                      !isLocked &&
+                      !isBusted &&
+                      !isSelected &&
+                      !isScorable &&
+                      'cursor-pointer border-white/10 bg-black/25 opacity-65',
                   )}
-                />
-                {isLocked && (
-                  <span className="pointer-events-none absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-black/55 text-white">
-                    <LuLock className="size-2.5" />
-                  </span>
-                )}
-                {isSelected && (
-                  <span className="pointer-events-none absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-[#D49412] text-[10px] font-bold text-white shadow-xs">
-                    ✓
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                >
+                  <TavernDiceFace
+                    value={die.value}
+                    className={clsx(
+                      'size-[86%] drop-shadow-xs',
+                      isSelected && 'scale-[1.03]',
+                    )}
+                  />
+                  {isLocked && (
+                    <span className="pointer-events-none absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-black/65 text-white">
+                      <LuLock className="size-2.5" />
+                    </span>
+                  )}
+                  {isSelected && (
+                    <span className="pointer-events-none absolute -top-1 -right-1 flex size-4.5 items-center justify-center rounded-full bg-[#F2B84B] text-[10px] font-black text-[#1C1508] shadow-xs">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Match Finished Overlay (unblurred scrim matching Pillage 2048) */}
         {game.winner && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-black/25 p-4 dark:bg-black/35">
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-black/25 p-4 dark:bg-black/35">
             <div className="flex w-full max-w-[250px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 p-4 text-center shadow-lg dark:border-[#333331] dark:bg-[#1C1C1B]/95">
               <div
                 className={clsx(
@@ -505,57 +461,98 @@ export const TavernDiceGame = ({ isActive }: TavernDiceGameProps) => {
         )}
       </div>
 
-      {/* Turn haul & live combo feedback */}
-      <div className="flex min-h-7 flex-wrap items-center justify-between gap-1.5 rounded-lg border border-border/80 bg-muted/40 px-2.5 py-1 text-xs dark:border-[#3C3C3A] dark:bg-[#21211F]">
-        {game.phase === 'busted' ? (
-          <span className="font-semibold text-destructive">
-            {t('Bust! No scoring dice — turn haul lost.')}
-          </span>
-        ) : game.phase === 'ready' ? (
-          <span className="text-muted-foreground">
-            {t('Roll the dice to start turn {{turn}}.', {
-              turn: game.turnCount,
-            })}
-          </span>
-        ) : hasSelectedDice && !selectedEvaluation.isValidSelection ? (
-          <span className="font-medium text-amber-700 dark:text-amber-300">
-            {t(
-              'Select only scoring dice (1s, 5s, triples, straights, 3 pairs).',
-            )}
-          </span>
-        ) : (
-          <>
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-              <span>{t('Turn haul')}:</span>
-              <strong className="font-bold text-foreground tabular-nums">
-                {formatNumber(game.turnScore)}
-              </strong>
-              {selectedEvaluation.score > 0 && (
-                <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  +{formatNumber(selectedEvaluation.score)}
-                </span>
-              )}
+      {/* Turn haul, Innkeeper note & subtle utility actions */}
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-1.5 text-xs">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+          {game.phase === 'busted' ? (
+            <span className="font-semibold text-destructive">
+              {t('Bust! Turn haul lost.')}
             </span>
-            {willTriggerHotDice ? (
-              <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400">
-                <LuFlame className="size-3.5" />
-                {t('Hot Dice!')}
+          ) : game.phase === 'ready' ? (
+            <span className="truncate text-muted-foreground">
+              {game.lastInnkeeperNote
+                ? game.lastInnkeeperNote
+                : t('Roll to start turn {{turn}}.', { turn: game.turnCount })}
+            </span>
+          ) : hasSelectedDice && !selectedEvaluation.isValidSelection ? (
+            <span className="font-medium text-amber-700 dark:text-amber-300">
+              {t('Select only scoring dice.')}
+            </span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <span>{t('Turn haul')}:</span>
+                <strong className="font-bold text-foreground tabular-nums">
+                  {formatNumber(game.turnScore)}
+                </strong>
+                {selectedEvaluation.score > 0 && (
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    +{formatNumber(selectedEvaluation.score)}
+                  </span>
+                )}
               </span>
-            ) : selectedEvaluation.labels.length > 0 ? (
-              <span className="inline-flex items-center gap-1 truncate text-[11px] font-medium text-foreground/85">
-                <LuSparkles className="size-3 shrink-0 text-amber-500" />
-                {selectedEvaluation.labels.join(' + ')}
-              </span>
-            ) : (
-              <span className="text-[11px] text-muted-foreground">
-                {t('Tap glowing dice to lock points')}
-              </span>
-            )}
-          </>
-        )}
+              {willTriggerHotDice ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-[#F2B84B]">
+                  <LuFlame className="size-3.5" />
+                  {t('Hot Dice!')}
+                </span>
+              ) : selectedEvaluation.labels.length > 0 ? (
+                <span className="inline-flex items-center gap-1 truncate text-[11px] font-medium text-foreground/85">
+                  <LuSparkles className="size-3 shrink-0 text-amber-500" />
+                  {selectedEvaluation.labels.join(' + ')}
+                </span>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={showRules}
+            aria-label={t('Scoring rules')}
+            title={t('Scoring rules')}
+            onClick={() => setShowRules((current) => !current)}
+            className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+          >
+            <LuCircleHelp className="size-4" />
+          </Button>
+          {confirmingReset ? (
+            <div className="flex items-center gap-1">
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleStartNewMatch}
+                className="h-7 px-2 text-xs"
+              >
+                {t('Reset?')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmingReset(false)}
+                className="h-7 px-1.5 text-xs"
+              >
+                {t('Cancel')}
+              </Button>
+            </div>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('New match')}
+              title={t('New match')}
+              onClick={handleRequestNewMatch}
+              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+            >
+              <LuRotateCcw className="size-3.5" />
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Action buttons */}
+      {/* Primary Action Buttons */}
       {!game.winner && (
         <div className="grid grid-cols-2 gap-2">
           {game.phase === 'busted' ? (
@@ -563,7 +560,7 @@ export const TavernDiceGame = ({ isActive }: TavernDiceGameProps) => {
               variant="outline"
               size="sm"
               onClick={handleAcknowledgeBust}
-              className="col-span-2"
+              className="col-span-2 h-10 rounded-xl font-semibold"
             >
               <LuDices className="size-4" />
               <span>{t("End turn (Innkeeper's roll)")}</span>
@@ -571,10 +568,11 @@ export const TavernDiceGame = ({ isActive }: TavernDiceGameProps) => {
           ) : (
             <>
               <Button
-                variant={willTriggerHotDice ? 'confirm' : 'default'}
+                variant="default"
                 size="sm"
                 disabled={!canRoll}
                 onClick={handleRoll}
+                className="h-10 rounded-xl bg-[#E5A734] font-bold text-[#1D1506] hover:bg-[#D99B26] dark:bg-[#F2B84B] dark:text-[#1D1506] dark:hover:bg-[#E5AA3B]"
               >
                 {willTriggerHotDice ? (
                   <LuFlame className="size-4" />
@@ -588,6 +586,7 @@ export const TavernDiceGame = ({ isActive }: TavernDiceGameProps) => {
                 size="sm"
                 disabled={!canBank}
                 onClick={handleBank}
+                className="h-10 rounded-xl font-bold"
               >
                 <span>
                   {canBank

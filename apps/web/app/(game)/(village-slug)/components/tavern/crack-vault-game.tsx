@@ -89,7 +89,7 @@ const FeedbackPegs = ({ exact, misplaced, hasFeedback }: FeedbackPegsProps) => {
             })
           : undefined
       }
-      className="grid shrink-0 grid-cols-2 gap-1 rounded-md border border-[#CFC5AB]/80 bg-[#DBD3BC]/70 p-1 dark:border-[#4A3E33] dark:bg-[#231D17]"
+      className="grid shrink-0 grid-cols-2 gap-1 rounded-md border border-[#CFC5AB]/80 bg-[#DBD3BC]/70 p-1 dark:border-[#393937] dark:bg-[#1F1F1E]"
     >
       {pegs.map((peg) => (
         <span
@@ -100,7 +100,7 @@ const FeedbackPegs = ({ exact, misplaced, hasFeedback }: FeedbackPegsProps) => {
               'bg-emerald-500 ring-1 ring-emerald-300/80 shadow-2xs',
             peg.kind === 'misplaced' &&
               'border-2 border-amber-500 bg-amber-100/90 dark:border-amber-400 dark:bg-amber-950/60',
-            peg.kind === 'empty' && 'bg-[#C6BBA0]/75 dark:bg-[#3A3027]',
+            peg.kind === 'empty' && 'bg-[#C6BBA0]/75 dark:bg-[#3A3A37]',
           )}
         />
       ))}
@@ -300,7 +300,7 @@ export const CrackVaultGame = ({ isActive }: CrackVaultGameProps) => {
                     'flex size-6 items-center justify-center rounded border',
                     isRevealed
                       ? meta.tileClassName
-                      : 'border-dashed border-border bg-background/70 text-muted-foreground dark:border-[#4A586E] dark:bg-[#1B222C]',
+                      : 'border-dashed border-border bg-background/70 text-muted-foreground dark:border-[#444441] dark:bg-[#1F1F1E]',
                   )}
                 >
                   {isRevealed ? (
@@ -416,8 +416,8 @@ export const CrackVaultGame = ({ isActive }: CrackVaultGameProps) => {
         </div>
       )}
 
-      {/* 8-Row Deduction Board (Tavern Walnut dark mode / warm parchment light mode) */}
-      <div className="mx-auto w-full max-w-[336px] select-none rounded-xl border border-[#CFC5AB] bg-[#E5DEC9] p-2 shadow-inner dark:border-[#4D4034] dark:bg-[#2D251E]">
+      {/* 8-Row Deduction Board (matches Pillage 2048 graphite/parchment play area) */}
+      <div className="mx-auto w-full max-w-[336px] select-none rounded-xl border border-[#CFC5AB] bg-[#E5DEC9] p-2 shadow-inner dark:border-[#3E3E3B] dark:bg-[#262624]">
         <div className="flex flex-col gap-1">
           {ROW_INDICES.map((rowIndex) => {
             const pastGuess = game.guesses[rowIndex];
@@ -435,10 +435,10 @@ export const CrackVaultGame = ({ isActive }: CrackVaultGameProps) => {
                 className={clsx(
                   'flex items-center justify-between gap-2 rounded-lg border px-2 py-1 transition-colors',
                   isActiveRow
-                    ? 'border-[#D49412]/80 bg-[#F3EEE0] shadow-2xs dark:border-amber-400/60 dark:bg-[#3A3027]'
+                    ? 'border-[#D49412]/80 bg-[#F3EEE0] shadow-2xs dark:border-amber-400/60 dark:bg-[#31312F]'
                     : pastGuess
-                      ? 'border-[#D8CEB5]/70 bg-[#EDE6D3]/75 dark:border-[#483C31] dark:bg-[#332A22]/85'
-                      : 'border-transparent bg-[#ECE5D3]/45 opacity-60 dark:bg-[#27201A]/70',
+                      ? 'border-[#D8CEB5]/70 bg-[#EDE6D3]/75 dark:border-[#3E3E3B] dark:bg-[#2B2B29]/90'
+                      : 'border-transparent bg-[#ECE5D3]/45 opacity-60 dark:bg-[#222220]/75',
                 )}
               >
                 <span className="w-4 shrink-0 text-center text-[11px] font-bold text-muted-foreground tabular-nums">
@@ -484,8 +484,8 @@ export const CrackVaultGame = ({ isActive }: CrackVaultGameProps) => {
                           meta
                             ? clsx(meta.tileClassName, 'shadow-2xs')
                             : isActiveRow && slotIndex === game.draft.length
-                              ? 'border-dashed border-[#B89B5E] bg-background/70 dark:border-amber-400/50 dark:bg-[#2C241D]'
-                              : 'border-[#D8CEB5]/75 bg-[#F3EEE0]/65 dark:border-[#4A3E33] dark:bg-[#2B231C]',
+                              ? 'border-dashed border-[#B89B5E] bg-background/70 dark:border-amber-400/50 dark:bg-[#262624]'
+                              : 'border-[#D8CEB5]/75 bg-[#F3EEE0]/65 dark:border-[#444441] dark:bg-[#2B2B29]',
                         )}
                       >
                         {meta && (

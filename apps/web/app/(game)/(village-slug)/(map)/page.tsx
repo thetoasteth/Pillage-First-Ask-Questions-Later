@@ -50,6 +50,7 @@ import { useMapFilters } from 'app/(game)/(village-slug)/(map)/hooks/use-map-fil
 import { useMapMarkers } from 'app/(game)/(village-slug)/(map)/hooks/use-map-markers';
 import { MapContext } from 'app/(game)/(village-slug)/(map)/providers/map-context';
 import { MapProvider } from 'app/(game)/(village-slug)/(map)/providers/map-provider';
+import { recordLastMainScreen } from 'app/(game)/(village-slug)/fixed-width-layout';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
@@ -1146,6 +1147,10 @@ const MapPage = () => {
   const pageTitleSuffix = useGamePageTitleSuffix();
 
   const { t } = useTranslation();
+
+  useEffect(() => {
+    recordLastMainScreen('map');
+  }, []);
 
   const title = `${t('Map')} | ${pageTitleSuffix}`;
 

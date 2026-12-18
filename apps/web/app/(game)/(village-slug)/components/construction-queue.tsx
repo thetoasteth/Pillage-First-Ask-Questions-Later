@@ -13,6 +13,8 @@ import {
   LuConstruction,
   LuDices,
   LuGripVertical,
+  LuLock,
+  LuLockOpen,
 } from 'react-icons/lu';
 import { MdCancel } from 'react-icons/md';
 import {
@@ -30,6 +32,7 @@ import {
   useConstructionQueueDrag,
 } from 'app/(game)/(village-slug)/hooks/use-construction-queue-drag';
 import { useGameLayoutState } from 'app/(game)/(village-slug)/hooks/use-game-layout-state';
+import { useHudPanelLock } from 'app/(game)/(village-slug)/hooks/use-hud-panel-lock';
 import {
   type ScheduledBuildingUpgradeReadiness,
   useScheduledBuildingUpgradeReadiness,
@@ -45,6 +48,9 @@ import {
 } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { Icon } from 'app/components/icon';
 import { formatTime } from 'app/utils/time';
+
+const CONSTRUCTION_QUEUE_LOCK_STORAGE_KEY =
+  'pillage-first:construction-queue-locked';
 
 const emptySlotClassName =
   'flex size-12 items-center justify-center rounded-sm border bg-card transition-colors';
@@ -412,15 +418,19 @@ const ConstructionQueueEventSlot = ({
 
 type ConstructionQueueContentProps = {
   isExtended: boolean;
+  isLocked: boolean;
   onClose: () => void;
   onToggle: () => void;
+  onToggleLock: () => void;
   onOpenTavern?: () => void;
 };
 
 const ConstructionQueueContent = ({
   isExtended,
+  isLocked,
   onClose,
   onToggle,
+  onToggleLock,
   onOpenTavern,
 }: ConstructionQueueContentProps) => {
   const { t } = useTranslation();
@@ -495,11 +505,10 @@ const ConstructionQueueContent = ({
   const dropSourceId = draggedId;
 
   const containerRef = useClickOutside<HTMLElement>(() => {
-    if (isWiderThanLg) {
-      return;
+    if (!isLocked) {
+      onClose();
     }
 
-    onClose();
     setSelectedEventKey(null);
   });
 
@@ -601,12 +610,16 @@ const ConstructionQueueContent = ({
       ? readinessById.get(selectedEvent.id)
       : undefined;
 
+  const isDismissibleOpen =
+    (isExtended && !isLocked) || (!isExtended && Boolean(selectedEvent));
+
   return (
     <aside
       className={clsx(
         'fixed bottom-[calc(max(var(--twsa-inset-bottom),2rem)+4.5rem)] left-safe flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-start gap-1 transition-[bottom,color,left] lg:bottom-14',
         isExtended ? 'z-30 lg:z-25' : 'z-30 lg:z-10',
       )}
+      data-dismissible-hud-open={isDismissibleOpen ? 'true' : undefined}
       ref={containerRef}
     >
       {!isExtended && selectedEvent && (
@@ -622,13 +635,55 @@ const ConstructionQueueContent = ({
         <>
           {totalCost}
           <ul className="flex max-w-full flex-col items-stretch gap-1 overflow-visible rounded-r-lg border border-l-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
+            <li
+              className={clsx(
+                'flex items-center gap-2 px-1 pt-0.5',
+                orderedEvents.length > 0 ? 'justify-between' : 'justify-center',
+              )}
+            >
+              {orderedEvents.length > 0 && (
+                <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t('Construction queue')}
+                </span>
+              )}
+              <button
+                aria-label={
+                  isLocked
+                    ? t('Unlock construction queue')
+                    : t('Lock construction queue open')
+                }
+                aria-pressed={isLocked}
+                className={clsx(
+                  'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors',
+                  isLocked
+                    ? 'border-primary/50 bg-primary/15 text-primary hover:bg-primary/25'
+                    : 'border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground',
+                )}
+                data-tooltip-content={
+                  isLocked
+                    ? t('Locked open — click to auto-collapse')
+                    : t('Keep open')
+                }
+                data-tooltip-id="general-tooltip"
+                onClick={onToggleLock}
+                type="button"
+              >
+                {isLocked ? (
+                  <LuLock className="size-3.5" />
+                ) : (
+                  <LuLockOpen className="size-3.5" />
+                )}
+              </button>
+            </li>
             {slots.map((slot) => renderSlot(slot, true))}
             {orderedEvents.length > 0 && onOpenTavern && (
               <li className="pt-0.5">
                 <button
                   type="button"
                   onClick={() => {
-                    onClose();
+                    if (!isLocked) {
+                      onClose();
+                    }
                     onOpenTavern();
                   }}
                   className="flex w-full items-center justify-center gap-1.5 rounded-sm border border-border/70 bg-muted/60 px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -672,7 +727,10 @@ const ConstructionQueueContent = ({
               )}
               data-tooltip-content={atRiskTooltip}
               data-tooltip-id={atRiskTooltip ? 'general-tooltip' : undefined}
-              onClick={onToggle}
+              onClick={() => {
+                setSelectedEventKey(null);
+                onToggle();
+              }}
               type="button"
             >
               {isExtended ? (
@@ -711,6 +769,9 @@ export const ConstructionQueue = ({
 }: ConstructionQueueProps = {}) => {
   const { shouldShowSidebars } = useGameLayoutState();
   const [isExtended, setIsExtended] = useState<boolean>(false);
+  const { isLocked, toggleLock } = useHudPanelLock(
+    CONSTRUCTION_QUEUE_LOCK_STORAGE_KEY,
+  );
 
   if (!shouldShowSidebars) {
     return null;
@@ -720,9 +781,11 @@ export const ConstructionQueue = ({
     <Suspense fallback={null}>
       <ConstructionQueueContent
         isExtended={isExtended}
+        isLocked={isLocked}
         onClose={() => setIsExtended(false)}
         onOpenTavern={onOpenTavern}
         onToggle={() => setIsExtended((current) => !current)}
+        onToggleLock={toggleLock}
       />
     </Suspense>
   );

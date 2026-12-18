@@ -3,7 +3,13 @@ import { clsx } from 'clsx';
 import { Suspense, use, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GiCrossedSwords } from 'react-icons/gi';
-import { LuChevronDown, LuChevronUp, LuClock } from 'react-icons/lu';
+import {
+  LuChevronDown,
+  LuChevronUp,
+  LuClock,
+  LuLock,
+  LuLockOpen,
+} from 'react-icons/lu';
 import { Link, useMatch } from 'react-router';
 import type { Building } from '@pillage-first/types/models/building';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
@@ -15,9 +21,12 @@ import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-villa
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useEventsByType } from 'app/(game)/(village-slug)/hooks/use-events-by-type';
 import { useGameLayoutState } from 'app/(game)/(village-slug)/hooks/use-game-layout-state';
+import { useHudPanelLock } from 'app/(game)/(village-slug)/hooks/use-hud-panel-lock';
 import { GameLayoutContext } from 'app/(game)/(village-slug)/providers/game-layout-context';
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
+
+const TRAINING_QUEUE_LOCK_STORAGE_KEY = 'pillage-first:training-queue-locked';
 
 const idleButtonClassName =
   'flex size-12 cursor-pointer items-center justify-center rounded-sm border bg-card transition-colors hover:bg-accent hover:text-foreground';
@@ -470,14 +479,18 @@ type SelectedDockItem =
 
 type TrainingQueueContentProps = {
   isExtended: boolean;
+  isLocked: boolean;
   onClose: () => void;
   onToggle: () => void;
+  onToggleLock: () => void;
 };
 
 const TrainingQueueContent = ({
   isExtended,
+  isLocked,
   onClose,
   onToggle,
+  onToggleLock,
 }: TrainingQueueContentProps) => {
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
@@ -542,11 +555,10 @@ const TrainingQueueContent = ({
   );
 
   const containerRef = useClickOutside<HTMLElement>(() => {
-    if (isWiderThanLg) {
-      return;
+    if (!isLocked) {
+      onClose();
     }
 
-    onClose();
     setSelectedDockItem(null);
   });
 
@@ -560,11 +572,15 @@ const TrainingQueueContent = ({
   }
 
   const handleNavigate = () => {
-    if (!isWiderThanLg) {
+    if (!isLocked) {
       onClose();
-      setSelectedDockItem(null);
     }
+    setSelectedDockItem(null);
   };
+
+  const isDismissibleOpen =
+    (isExtended && !isLocked) ||
+    (!isExtended && Boolean(selectedBatch || selectedSmithyImprovement));
 
   return (
     <aside
@@ -572,6 +588,7 @@ const TrainingQueueContent = ({
         areMobileDetailsVisible ? 'top-44' : 'top-36',
         'fixed right-safe z-20 flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-end gap-1 transition-[top,color,right] ease-out lg:top-40',
       )}
+      data-dismissible-hud-open={isDismissibleOpen ? 'true' : undefined}
       ref={containerRef}
     >
       <ul className="flex max-w-full items-stretch gap-1 rounded-l-lg border border-r-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
@@ -695,6 +712,39 @@ const TrainingQueueContent = ({
 
       {isExtended && (
         <div className="flex max-h-[min(24rem,50dvh)] max-w-full flex-col items-stretch gap-1 overflow-y-auto rounded-l-lg border border-r-0 border-border bg-card/95 backdrop-blur-md p-1 shadow-md transition-[background-color,border-color,color]">
+          <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+            <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t('Training queue')}
+            </span>
+            <button
+              aria-label={
+                isLocked
+                  ? t('Unlock training queue')
+                  : t('Lock training queue open')
+              }
+              aria-pressed={isLocked}
+              className={clsx(
+                'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors',
+                isLocked
+                  ? 'border-primary/50 bg-primary/15 text-primary hover:bg-primary/25'
+                  : 'border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground',
+              )}
+              data-tooltip-content={
+                isLocked
+                  ? t('Locked open — click to auto-collapse')
+                  : t('Keep open')
+              }
+              data-tooltip-id="general-tooltip"
+              onClick={onToggleLock}
+              type="button"
+            >
+              {isLocked ? (
+                <LuLock className="size-3.5" />
+              ) : (
+                <LuLockOpen className="size-3.5" />
+              )}
+            </button>
+          </div>
           {hasActiveActivity ? (
             <>
               <ul className="flex flex-col items-stretch gap-1">
@@ -780,6 +830,9 @@ export const TrainingQueue = () => {
   const { shouldShowSidebars } = useGameLayoutState();
   const isMapRoute = useMatch('/game/:serverSlug/:villageSlug/map') !== null;
   const [isExtended, setIsExtended] = useState<boolean>(false);
+  const { isLocked, toggleLock } = useHudPanelLock(
+    TRAINING_QUEUE_LOCK_STORAGE_KEY,
+  );
 
   if (!shouldShowSidebars || isMapRoute) {
     return null;
@@ -789,8 +842,10 @@ export const TrainingQueue = () => {
     <Suspense fallback={null}>
       <TrainingQueueContent
         isExtended={isExtended}
+        isLocked={isLocked}
         onClose={() => setIsExtended(false)}
         onToggle={() => setIsExtended((current) => !current)}
+        onToggleLock={toggleLock}
       />
     </Suspense>
   );

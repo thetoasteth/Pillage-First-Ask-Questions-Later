@@ -250,43 +250,43 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {/* Score & controls bar */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex min-w-18 flex-col rounded-md border border-border bg-muted/60 px-2 py-0.5 dark:border-[#3C3C3A] dark:bg-[#262625]">
-            <span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+      {/* Airy de-boxed Score & Best bar */}
+      <div className="flex items-end justify-between gap-2 pt-0.5">
+        <div className="flex items-end gap-5">
+          <div className="relative flex flex-col">
+            <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
               {t('Score')}
             </span>
-            <span className="text-sm font-bold text-foreground tabular-nums leading-tight">
+            <span className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums leading-none mt-0.5">
               {formatNumber(game.score)}
             </span>
             {lastScoreGain && (
               <span
                 key={lastScoreGain.key}
-                className="pointer-events-none absolute -top-2 right-1.5 rounded bg-emerald-700 px-1 py-0.5 text-[10px] font-semibold text-white shadow-xs"
+                className="pointer-events-none absolute -top-2 -right-8 rounded bg-emerald-700 px-1 py-0.5 text-[10px] font-semibold text-white shadow-xs"
               >
                 +{formatNumber(lastScoreGain.amount)}
               </span>
             )}
           </div>
-          <div className="flex min-w-18 flex-col rounded-md border border-border bg-muted/60 px-2 py-0.5 dark:border-[#3C3C3A] dark:bg-[#262625]">
-            <span className="inline-flex items-center gap-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-              <LuTrophy className="size-3 text-amber-500" />
+          <div className="flex flex-col">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold tracking-wide text-amber-700 dark:text-[#F2B84B] uppercase">
+              <LuTrophy className="size-3" />
               {t('Best')}
             </span>
-            <span className="text-sm font-bold text-foreground tabular-nums leading-tight">
+            <span className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums leading-none mt-0.5">
               {formatNumber(Math.max(bestScore, game.score))}
             </span>
           </div>
           {gamesWon > 0 && (
             <div
-              className="hidden sm:flex flex-col rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1"
+              className="hidden sm:flex flex-col"
               title={t('Times you reached 2048')}
             >
-              <span className="text-[10px] font-medium tracking-wide text-amber-700 dark:text-amber-300 uppercase">
+              <span className="text-[11px] font-semibold tracking-wide text-amber-700 dark:text-amber-300 uppercase">
                 2048s
               </span>
-              <span className="text-sm font-bold text-amber-800 dark:text-amber-200 tabular-nums leading-tight">
+              <span className="text-2xl font-extrabold tracking-tight text-amber-800 dark:text-amber-200 tabular-nums leading-none mt-0.5">
                 {formatNumber(gamesWon)}
               </span>
             </div>

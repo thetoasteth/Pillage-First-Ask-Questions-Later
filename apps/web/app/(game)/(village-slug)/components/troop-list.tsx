@@ -102,6 +102,7 @@ const TroopListContent = () => {
 
   return (
     <aside
+      data-dismissible-hud-open={!isWiderThanLg && isOpen ? 'true' : undefined}
       ref={containerRef}
       className="fixed right-safe bottom-[calc(max(var(--twsa-inset-bottom),2rem)+4.5rem)] lg:bottom-14 z-20 flex max-w-[calc(100vw-var(--twsa-inset-left)-var(--twsa-inset-right)-1rem)] flex-col items-end gap-1 transition-[bottom,color,right]"
     >

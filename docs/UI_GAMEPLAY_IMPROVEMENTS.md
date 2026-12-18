@@ -46,9 +46,13 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - Groups active and queued `troopTraining` batches across Barracks, Great Barracks, Stable, Great Stable, Workshop, Residence/Command Center, and Hospital/Asclepeion.
   - Also surfaces active current-village `unitImprovement` events from the Smithy (with compact dock slot, upgrade arrow sub-icon, level transition `prev → next`, live countdown, and direct link to the Smithy's **Unit improvement** tab) whenever a Smithy upgrade is running.
   - Displays next-unit and total batch countdowns and links directly to each building's training, healing, or improvement tab.
+  - Both the **Construction Queue** and **Training Queue** panels auto-collapse when clicking or tapping elsewhere by default, and include a persisted lock icon toggle (`Lock` / `Unlock`) in their expanded header to stay open until explicitly collapsed.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/components/training-queue.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/construction-queue.tsx`
+  - `apps/web/app/(game)/(village-slug)/hooks/use-hud-panel-lock.ts`
   - `apps/web/app/(game)/(village-slug)/components/__tests__/training-queue.test.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/__tests__/queue-collapse-lock.test.tsx`
   - `apps/web/app/(game)/(village-slug)/layout.tsx`
 
 ### Projected Resource Readiness Warnings on Scheduled Upgrades
@@ -186,10 +190,13 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ### Desktop Hero HUD, Multi-Village Controls, Keyboard Shortcuts, Click-Outside Return & Collision-Free HUD
 
-- **What changed:** Restored the Hero indicator (avatar, HP/XP bars, dead/away badge, level-up star, rich tooltip) to the desktop top bar, added `<` / `>` Previous/Next village switcher buttons (with population counts in the village dropdown), turned Culture Points into a clickable Overview link with expansion progress tooltips, added a 1-click light/dark theme toggle, wired global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`[`/`]`/`?`), added click/tap outside the main detail card (`FixedWidthLayout`) to return straight to the **Resources** or **Village** view (matching the active building/resource route or last visited main screen while ignoring drags, text selections, HUD panels, and open modals/menus), made `TroopList` collapsible/accessible, and hid `TrainingQueue` on `/map` so map controls never collide.
+- **What changed:** Restored the Hero indicator (avatar, HP/XP bars, dead/away badge, level-up star, rich tooltip) to the desktop top bar, added `<` / `>` Previous/Next village switcher buttons (with population counts in the village dropdown), turned Culture Points into a clickable Overview link with expansion progress tooltips, added a 1-click light/dark theme toggle, wired global keyboard shortcuts (`1`/`2`/`3`/`h`/`r`/`q`/`o`/`[`/`]`/`?`), added click/tap outside any detail screen container (`FixedWidthLayout`) to return straight to whichever main view was active (**Resources**, **Village**, or **Map**, while ignoring drags, text selections, header/HUD controls, open modals/menus, and letting a first outside click collapse an unlocked open queue before navigating), made `TroopList` collapsible/accessible, and hid `TrainingQueue` on `/map` so map controls never collide.
 - **Why it helps:** Gives desktop players immediate visibility into Hero status and village expansion while making multi-village navigation instantaneous and eliminating overlapping floating HUD panels across desktop, tablet, and mobile viewports.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/layout.tsx`
+  - `apps/web/app/(game)/(village-slug)/fixed-width-layout.tsx`
+  - `apps/web/app/(game)/(village-slug)/__tests__/fixed-width-layout.test.tsx`
+  - `apps/web/app/(game)/(village-slug)/(map)/page.tsx`
   - `apps/web/app/(game)/(village-slug)/components/troop-list.tsx`
   - `apps/web/app/(game)/(village-slug)/components/training-queue.tsx`
   - `apps/web/app/(game)/(village-slug)/components/construction-queue.tsx`
@@ -295,7 +302,7 @@ The header sync icon opens **Preferences → Pocket sync & local play**. On desk
 
 ### Achievement-Unlocked Tavern, Pillage 2048, Tavern Dice & Crack the Vault
 
-- **What changed:** Added an optional **Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) featuring an extensible **Achievements** & **Games** hub with **Pillage 2048**, **Tavern Dice** (push-your-luck Farkle vs. the Innkeeper), and **Crack the Vault** (medieval Mastermind).
+- **What changed:** Added an optional top-anchored **Tavern** modal (top-bar dice button, mobile **More** menu, `T` keyboard shortcut, expanded Construction Queue link, and a dedicated **Quests → Tavern** tab) with a custom candlelit tavern header illustration, single-row golden-underline game tabs, header trophy achievements toggle (`🏆 X/16`), airy scoreboards, and three playable mini-games: **Pillage 2048**, **Tavern Dice** (push-your-luck Farkle on a stitched green felt mat vs. the Innkeeper), and **Crack the Vault** (medieval Mastermind).
 - **Why it helps:** Gives players completely optional, zero-balance-impact mini-games while waiting on building timers—and surfaces unlockable mini-games and milestones right alongside Village and Global quests—without cluttering the illustrated Resources or Village views or touching core game mechanics / `.sqlite` saves.
 - **How it works:**
   - Tracks Pocket-wide **Village Milestones** and **Tavern Mastery** achievements in `localStorage` (`pillage-first:tavern:v1`) with debounced background sync to `/data/tavern.json` (`GET`/`PUT /api/tavern`) and revision-checked writes and server-side merging of achievements, discovered tiles, high scores, and saved games. Competing boards/matches use timestamps (`boardUpdatedAt` / `gameUpdatedAt`) to select one save. An illustrated toast and an unseen dot flag new unlocks.

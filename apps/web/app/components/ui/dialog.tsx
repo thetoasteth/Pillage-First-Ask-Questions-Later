@@ -67,6 +67,7 @@ export const DialogOverlay = ({
 
 type DialogContentProps = ComponentProps<typeof DialogPrimitive.Popup> & {
   closeDisabled?: boolean;
+  hideCloseButton?: boolean;
   overlayClassName?: string;
   position?: 'center' | 'top';
 };
@@ -76,6 +77,7 @@ export const DialogContent = ({
   overlayClassName,
   children,
   closeDisabled = false,
+  hideCloseButton = false,
   position = 'center',
   ...props
 }: DialogContentProps) => {
@@ -96,14 +98,16 @@ export const DialogContent = ({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
-          disabled={closeDisabled}
-          aria-label={t('Close')}
-          className="ring-offset-background focus-visible:ring-ring absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-70 transition-[opacity,background-color] hover:bg-accent hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
-        >
-          <span className="sr-only">{t('Close')}</span>
-          <LuX className="size-4" />
-        </DialogPrimitive.Close>
+        {!hideCloseButton && (
+          <DialogPrimitive.Close
+            disabled={closeDisabled}
+            aria-label={t('Close')}
+            className="ring-offset-background focus-visible:ring-ring absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-70 transition-[opacity,background-color] hover:bg-accent hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+          >
+            <span className="sr-only">{t('Close')}</span>
+            <LuX className="size-4" />
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Popup>
     </DialogPortal>
   );
