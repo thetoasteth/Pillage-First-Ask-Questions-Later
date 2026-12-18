@@ -60,6 +60,7 @@ import {
   PopoverTrigger,
 } from 'app/components/ui/popover';
 import { Slider } from 'app/components/ui/slider';
+import { randomUuid } from 'app/utils/random-uuid';
 import { formatTime } from 'app/utils/time';
 
 const defaultTroopTrainingDurationEffect = 'barracksTrainingDuration';
@@ -874,7 +875,7 @@ export const UnitRecruitment = () => {
     form.reset();
 
     createTroopTrainingEvent({
-      batchId: window.crypto.randomUUID(),
+      batchId: randomUuid(),
       buildingId,
       amount: validAmount,
       unitId,
@@ -1085,7 +1086,7 @@ export const UnitHealing = ({ woundedAmount }: UnitHealingProps) => {
     form.reset();
 
     createTroopTrainingEvent({
-      batchId: window.crypto.randomUUID(),
+      batchId: randomUuid(),
       buildingId,
       amount: validAmount,
       unitId,

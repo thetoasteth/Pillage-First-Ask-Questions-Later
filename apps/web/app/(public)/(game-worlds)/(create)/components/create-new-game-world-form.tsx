@@ -47,6 +47,7 @@ import {
 } from 'app/components/ui/select';
 import { pushGameWorldCreated } from 'app/instrumentation/product-events';
 import { reportError } from 'app/instrumentation/report-error';
+import { randomUuid } from 'app/utils/random-uuid';
 import { invalidateQueries } from 'app/utils/react-query';
 import { createServerWorld } from 'app/utils/server-worlds-api';
 
@@ -74,7 +75,7 @@ const createServerFormSchema = z.strictObject({
 });
 
 const generateSeed = (length = 10): string => {
-  return crypto.randomUUID().replaceAll('-', '').substring(0, length);
+  return randomUuid().replaceAll('-', '').substring(0, length);
 };
 
 type CreateServerFormValues = z.infer<typeof createServerFormSchema>;
@@ -126,11 +127,11 @@ const TRIBE_OVERVIEW: Record<
 };
 
 const createServerFromFormValues = (values: CreateServerFormValues) => {
-  const id = crypto.randomUUID();
+  const id = randomUuid();
   const slug = `s-${id.slice(0, 4)}`;
 
   return {
-    id: window.crypto.randomUUID(),
+    id: randomUuid(),
     slug,
     version: env.VERSION,
     createdAt: Date.now(),

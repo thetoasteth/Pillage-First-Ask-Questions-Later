@@ -29,6 +29,7 @@ import { Alert } from 'app/components/ui/alert';
 import { Button } from 'app/components/ui/button';
 import { Input } from 'app/components/ui/input';
 import { Slider } from 'app/components/ui/slider';
+import { randomUuid } from 'app/utils/random-uuid';
 import { formatTime } from 'app/utils/time';
 
 export const HuntersLodgeAnimalCages = () => {
@@ -83,7 +84,7 @@ export const HuntersLodgeAnimalCages = () => {
 
     createEvent({
       amount: validAmount,
-      batchId: globalThis.crypto.randomUUID(),
+      batchId: randomUuid(),
       cachesToClearImmediately: [[currentVillageCacheKey]],
     });
   };

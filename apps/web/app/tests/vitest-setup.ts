@@ -5,6 +5,8 @@ import { expect, vi } from 'vitest';
 expect.extend(matchers);
 
 Object.defineProperty(globalThis, 'crypto', {
+  configurable: true,
+  writable: true,
   value: {
     randomUUID: () => 'uuid',
   },

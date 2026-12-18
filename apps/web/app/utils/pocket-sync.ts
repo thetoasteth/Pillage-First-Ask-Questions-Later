@@ -4,6 +4,7 @@ import type {
   StageWorldSnapshotResponse,
 } from 'app/(game)/workers/stage-world-snapshot-worker';
 import StageWorldSnapshotWorker from 'app/(game)/workers/stage-world-snapshot-worker?worker&url';
+import { randomUuid } from 'app/utils/random-uuid';
 import {
   getCachedServerLatencyMs,
   measureServerLatencyMs,
@@ -221,7 +222,7 @@ export const getPocketDeviceIdentity = (): {
   try {
     deviceId = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
     if (!deviceId) {
-      deviceId = window.crypto?.randomUUID?.() ?? `dev-${Date.now()}`;
+      deviceId = randomUuid();
       window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, deviceId);
     }
 

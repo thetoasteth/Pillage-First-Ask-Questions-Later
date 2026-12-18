@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LuLink } from 'react-icons/lu';
+import { copyTextToClipboard } from 'app/utils/device';
 
 type CopySectionLinkButtonProps = {
   sectionId: string;
@@ -16,9 +17,13 @@ export const CopySectionLinkButton = ({
     const url = new URL(window.location.href);
     url.hash = sectionId;
 
-    await navigator.clipboard.writeText(url.toString());
-    setIsCopied(true);
-    window.setTimeout(() => setIsCopied(false), 2000);
+    try {
+      await copyTextToClipboard(url.toString());
+      setIsCopied(true);
+      window.setTimeout(() => setIsCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failures in restricted environments.
+    }
   };
 
   const label = isCopied ? 'Link copied' : `Copy link to this ${sectionType}`;

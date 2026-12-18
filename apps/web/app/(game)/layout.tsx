@@ -118,7 +118,7 @@ const LayoutContent = memo<Route.ComponentProps>(
       : 'top-right';
 
     useEffect(() => {
-      if (env.SERVER_WORLD_STORAGE) {
+      if (env.SERVER_WORLD_STORAGE || !navigator.locks?.request) {
         return;
       }
 

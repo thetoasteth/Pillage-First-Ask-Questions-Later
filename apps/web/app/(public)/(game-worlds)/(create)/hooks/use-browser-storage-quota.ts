@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { env } from '@pillage-first/utils/env';
 import { reportError } from 'app/instrumentation/report-error';
+import { randomUuid } from 'app/utils/random-uuid';
 
 const closeWritable = async (
   writable: FileSystemWritableFileStream | null,
@@ -32,7 +33,7 @@ const checkOpfsWriteAccess = async (): Promise<boolean> => {
     return false;
   }
 
-  const directoryName = `pillage-first-storage-probe-${crypto.randomUUID()}`;
+  const directoryName = `pillage-first-storage-probe-${randomUuid()}`;
   let root: FileSystemDirectoryHandle | null = null;
   let writable: FileSystemWritableFileStream | null = null;
 

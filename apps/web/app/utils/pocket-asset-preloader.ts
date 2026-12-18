@@ -270,7 +270,7 @@ const registerBlobUrl = async (
 };
 
 const openLocalAssetsCache = async (): Promise<Cache | null> => {
-  if (typeof window === 'undefined' || !('caches' in window)) {
+  if (typeof window === 'undefined' || !window.caches) {
     return null;
   }
   if (!legacyCachesPruned) {
@@ -417,7 +417,7 @@ export const clearPreloadedAssetsMarker = (): void => {
   } catch {
     // Ignore storage errors.
   }
-  if ('caches' in window) {
+  if (window.caches) {
     void window.caches.delete(POCKET_LOCAL_ASSETS_CACHE_NAME).catch(() => {});
     for (const legacyName of LEGACY_LOCAL_ASSETS_CACHE_NAMES) {
       void window.caches.delete(legacyName).catch(() => {});
@@ -500,7 +500,7 @@ const matchAnyLocalCache = async (
       return hit;
     }
   }
-  if (typeof window !== 'undefined' && 'caches' in window) {
+  if (typeof window !== 'undefined' && window.caches) {
     try {
       const anyHit = await window.caches.match(url, { ignoreSearch: true });
       if (anyHit) {

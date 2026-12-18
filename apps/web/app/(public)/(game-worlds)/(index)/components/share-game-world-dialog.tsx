@@ -17,6 +17,7 @@ import {
 } from 'app/components/ui/dialog';
 import { Input } from 'app/components/ui/input';
 import { Label } from 'app/components/ui/label';
+import { copyTextToClipboard } from 'app/utils/device';
 import {
   type PendingWorldShare,
   type TransferProgress,
@@ -192,7 +193,7 @@ export const ShareGameWorldDialog = ({
                     title="Copy link"
                     onClick={async () => {
                       try {
-                        await navigator.clipboard.writeText(shareUrl);
+                        await copyTextToClipboard(shareUrl);
                         toast.success('Link copied');
                       } catch {
                         toast.error(

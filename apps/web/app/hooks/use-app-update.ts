@@ -22,6 +22,14 @@ export const useAppUpdate = (): void => {
     queryKey: ['build-metadata'],
     queryFn: async ({ signal }) => {
       const timeoutController = new AbortController();
+      const onExternalAbort = () => timeoutController.abort();
+
+      if (signal.aborted) {
+        timeoutController.abort();
+      } else {
+        signal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+
       const timeout = window.setTimeout(
         () => timeoutController.abort(),
         requestTimeout,
@@ -30,7 +38,7 @@ export const useAppUpdate = (): void => {
       try {
         const response = await fetch('/build.json', {
           cache: 'no-store',
-          signal: AbortSignal.any([signal, timeoutController.signal]),
+          signal: timeoutController.signal,
         });
 
         if (!response.ok) {
@@ -40,6 +48,7 @@ export const useAppUpdate = (): void => {
         return buildMetadataSchema.parse(await response.json());
       } finally {
         window.clearTimeout(timeout);
+        signal.removeEventListener('abort', onExternalAbort);
       }
     },
     enabled: (query) =>

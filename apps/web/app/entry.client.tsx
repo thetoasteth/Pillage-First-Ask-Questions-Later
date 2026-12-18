@@ -65,6 +65,10 @@ const createCookies = async () => {
 
 if (import.meta.env.PROD) {
   const registerOfflineWorker = () => {
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker) {
+      return;
+    }
+
     void navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
       reportError(error, 'Service worker registration failed');
     });

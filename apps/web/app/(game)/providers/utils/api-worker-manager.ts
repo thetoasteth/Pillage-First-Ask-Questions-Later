@@ -37,6 +37,7 @@ import {
   stageSnapshotInOpfs,
   updatePocketSyncState,
 } from 'app/utils/pocket-sync';
+import { randomUuid } from 'app/utils/random-uuid';
 import {
   checkinServerWorld,
   checkoutServerWorld,
@@ -1221,7 +1222,7 @@ const createBorrowedWorldHandle = async (
             return false;
           }
           if (bytes && (options.force || hash !== lastSyncedHash)) {
-            pendingUploadId = crypto.randomUUID();
+            pendingUploadId = randomUuid();
             if (!persistMeta()) {
               throw new Error(
                 'Cannot save upload details. Download a local backup and check browser storage.',

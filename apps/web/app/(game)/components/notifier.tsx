@@ -79,7 +79,7 @@ const showBrowserNotification = async (
   }
 
   const registration =
-    'serviceWorker' in navigator && navigator.serviceWorker.controller
+    'serviceWorker' in navigator && navigator.serviceWorker?.controller
       ? await navigator.serviceWorker.getRegistration()
       : undefined;
 

@@ -4,6 +4,7 @@ import {
   serverDbSchema,
 } from '@pillage-first/types/models/server';
 import type { OpfsSahPoolOptions } from '@pillage-first/utils/facades/database';
+import { randomUuid } from 'app/utils/random-uuid';
 
 export type ImportGameWorldWorkerPayload = {
   databaseBuffer: ArrayBuffer;
@@ -34,7 +35,7 @@ globalThis.addEventListener(
     try {
       const sqlite3 = await sqlite3InitModule();
 
-      const id = crypto.randomUUID();
+      const id = randomUuid();
       const slug = `s-${id.slice(0, 4)}`;
 
       const opfsSahPoolOptions: OpfsSahPoolOptions = {

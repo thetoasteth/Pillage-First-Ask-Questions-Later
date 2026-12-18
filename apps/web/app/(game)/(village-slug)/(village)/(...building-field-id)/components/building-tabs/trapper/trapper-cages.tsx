@@ -32,6 +32,7 @@ import { Button } from 'app/components/ui/button';
 import { Input } from 'app/components/ui/input';
 import { Progress } from 'app/components/ui/progress';
 import { Slider } from 'app/components/ui/slider';
+import { randomUuid } from 'app/utils/random-uuid';
 import { formatTime } from 'app/utils/time';
 import { useTrapperCageStats } from './use-trapper-cage-stats';
 
@@ -98,7 +99,7 @@ export const TrapperCages = () => {
 
     createEvent({
       amount: validAmount,
-      batchId: globalThis.crypto.randomUUID(),
+      batchId: randomUuid(),
       cachesToClearImmediately: [[currentVillageCacheKey, currentVillage.slug]],
     });
   };

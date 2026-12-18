@@ -1,6 +1,7 @@
 import { FaRedditAlien } from 'react-icons/fa';
 import { FaDiscord } from 'react-icons/fa6';
 import { Button } from 'app/components/ui/button';
+import { copyTextToClipboard } from 'app/utils/device';
 
 type CopyReleaseButtonProps = {
   text: string;
@@ -15,7 +16,13 @@ export const CopyReleaseButton = ({
     <Button
       type="button"
       variant="secondary"
-      onClick={async () => navigator.clipboard.writeText(text)}
+      onClick={async () => {
+        try {
+          await copyTextToClipboard(text);
+        } catch {
+          // Ignore clipboard failures in restricted environments.
+        }
+      }}
       title={`Copy release markdown for ${platform}`}
       aria-label={`Copy release markdown for ${platform}`}
       className="flex items-center gap-1 p-1.5 text-xs rounded border border-black/10 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"

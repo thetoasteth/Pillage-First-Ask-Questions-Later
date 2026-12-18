@@ -9,14 +9,22 @@ const storageKeys: Record<Channel, string> = {
 const changeEvent = 'pillage-first-game-notification-preferences-change';
 
 export const isGameNotificationEnabled = (channel: Channel) => {
-  return window.localStorage.getItem(storageKeys[channel]) !== 'off';
+  try {
+    return window.localStorage.getItem(storageKeys[channel]) !== 'off';
+  } catch {
+    return true;
+  }
 };
 
 export const setGameNotificationEnabled = (
   channel: Channel,
   enabled: boolean,
 ) => {
-  window.localStorage.setItem(storageKeys[channel], enabled ? 'on' : 'off');
+  try {
+    window.localStorage.setItem(storageKeys[channel], enabled ? 'on' : 'off');
+  } catch {
+    // Ignore storage access errors in restricted browsing modes.
+  }
   window.dispatchEvent(new Event(changeEvent));
 };
 

@@ -1,5 +1,6 @@
 import { env } from '@pillage-first/utils/env';
 import { getDeviceType, isStandaloneDisplayMode } from 'app/utils/device';
+import { randomUuid } from 'app/utils/random-uuid';
 
 const allowedBranches = new Set(['master']);
 const attributionSessionStorageKey = 'pillage-first:faro-attribution';
@@ -72,7 +73,7 @@ const getVisitor = (): { isReturningVisitor: boolean; visitorId: string } => {
     };
   }
 
-  const visitorId = window.crypto.randomUUID();
+  const visitorId = randomUuid();
   setStoredVisitorId(visitorId);
 
   return {

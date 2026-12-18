@@ -65,6 +65,7 @@ import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from 'app/components/ui/toggle-group';
 import { useIntl } from 'app/hooks/use-intl';
 import { CookieContext } from 'app/providers/cookie-context';
+import { copyTextToClipboard } from 'app/utils/device';
 
 type TileModalResourcesProps = {
   tile: OccupiableTile;
@@ -336,7 +337,7 @@ const TileModalLocation = ({
 
   const handleCopyCoords = async () => {
     try {
-      await navigator.clipboard.writeText(formattedCoords);
+      await copyTextToClipboard(formattedCoords);
       setHasCopied(true);
       gameToast(
         'map-coords-copied',

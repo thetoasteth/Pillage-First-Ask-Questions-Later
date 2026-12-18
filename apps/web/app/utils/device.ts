@@ -43,7 +43,7 @@ export const setCookie = async (
     return;
   }
 
-  document.cookie = `${name}=${value}; expires=${expires.toUTCString()}`;
+  document.cookie = `${name}=${value}; expires=${expires.toUTCString()}; path=/; SameSite=Lax`;
   const event = new Event(COOKIE_UPDATE_EVENT_NAME);
   document.dispatchEvent(event);
 };
@@ -54,10 +54,11 @@ export const getCookie = async (name: CookieName): Promise<string | null> => {
     return cookie?.value || null;
   }
 
+  const prefix = `${name}=`;
   const cookie = document.cookie
     .split('; ')
-    .find((row) => row.startsWith(name));
-  return cookie?.split('=')[1] || null;
+    .find((row) => row.startsWith(prefix));
+  return cookie ? cookie.slice(prefix.length) || null : null;
 };
 
 export const subscribeToCookieChanges = (listener: () => void) => {
@@ -69,6 +70,40 @@ export const subscribeToCookieChanges = (listener: () => void) => {
     cookieStore?.removeEventListener('change', listener);
     document.removeEventListener(COOKIE_UPDATE_EVENT_NAME, listener);
   };
+};
+
+export const copyTextToClipboard = async (text: string): Promise<void> => {
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.clipboard?.writeText === 'function'
+  ) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  if (typeof document === 'undefined') {
+    throw new Error('Clipboard is unavailable.');
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+
+  try {
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+
+    if (!document.execCommand('copy')) {
+      throw new Error('Copy command failed.');
+    }
+  } finally {
+    textarea.remove();
+  }
 };
 
 export const wait = (duration: number): Promise<void> => {

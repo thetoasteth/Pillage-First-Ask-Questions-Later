@@ -23,6 +23,7 @@ import { HeadLinks } from 'app/components/head-links';
 import { ThemedDocument } from 'app/components/themed-document';
 import { Button } from 'app/components/ui/button';
 import { buttonVariants } from 'app/components/ui/cvas/button-cva';
+import { copyTextToClipboard } from 'app/utils/device';
 import {
   LocalDirtyConflictError,
   setPendingWorldOpenAction,
@@ -298,7 +299,11 @@ export const ErrorBoundary = () => {
   const details = JSON.stringify(serializeError(error), null, 2);
 
   const copyDetails = async () => {
-    await navigator.clipboard.writeText(details);
+    try {
+      await copyTextToClipboard(details);
+    } catch {
+      // Ignore clipboard failures in restricted environments.
+    }
   };
 
   return (
