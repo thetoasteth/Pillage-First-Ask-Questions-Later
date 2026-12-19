@@ -171,7 +171,12 @@ export const createPocketHandler = ({
     }
 
     if (pathname === '/api/assets-manifest' && request.method === 'GET') {
-      cachedAssetManifestPromise ??= buildAssetManifest(clientDir);
+      cachedAssetManifestPromise ??= buildAssetManifest(clientDir).catch(
+        (error) => {
+          cachedAssetManifestPromise = null;
+          throw error;
+        },
+      );
       const manifest = await cachedAssetManifestPromise;
       return new Response(JSON.stringify(manifest), {
         headers: {

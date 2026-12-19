@@ -3,10 +3,10 @@ import { Duplex } from 'node:stream';
 import { promisify } from 'node:util';
 import {
   brotliCompress,
-  constants as zlibConstants,
   createBrotliCompress,
   createGzip,
   gzip,
+  constants as zlibConstants,
 } from 'node:zlib';
 
 export type ContentEncoding = 'br' | 'gzip';
@@ -271,8 +271,11 @@ export const compressResponse = async (
   }
 
   const { headers } = response;
+  if (headers.has('content-encoding')) {
+    return response;
+  }
+
   if (
-    headers.has('content-encoding') ||
     /\bno-transform\b/iu.test(headers.get('cache-control') ?? '') ||
     /^\s*attachment\b/iu.test(headers.get('content-disposition') ?? '') ||
     !isCompressibleContentType(headers.get('content-type'))
@@ -327,12 +330,14 @@ export const compressResponse = async (
         controller.enqueue(chunk);
       }
       if (finished) {
+        reader.releaseLock();
         controller.close();
       }
     },
     async pull(controller) {
       const { done, value } = await reader.read();
       if (done) {
+        reader.releaseLock();
         controller.close();
       } else {
         controller.enqueue(value);

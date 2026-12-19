@@ -1941,3 +1941,104 @@ test('server-mode lease hands off immediately to another device when handoff is 
     await cleanup();
   }
 });
+
+test('WorldManager survives aborted gzipped snapshot uploads and disconnected creation streams', async () => {
+  const { cleanup, dataDir, root } = await createTempFixture();
+  const manager = new WorldManager({
+    dataDir,
+    workerScriptPath: await createTestEngineWorkerScript(root),
+  });
+  const slug = 's-abort-safe';
+
+  try {
+    await manager.createWorld({
+      slug,
+      id: 'abort-safe',
+      version: '1',
+      name: 'Abort Safe',
+      seed: 'seed',
+      createdAt: Date.now(),
+      configuration: {
+        mapSize: 100,
+        speed: 1,
+        culturePointsRequirementSpeed: 1,
+      },
+      playerConfiguration: { name: 'Tester', tribe: 'romans' },
+    });
+
+    const checkout = await manager.checkoutWorld(slug, {
+      deviceId: 'phone-1',
+      deviceName: 'Phone',
+    });
+    assert.equal(checkout.conflict, false);
+
+    // Simulate a client disconnecting mid-upload while streaming gzipped data.
+    const abortingBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([0x1f, 0x8b, 0x08, 0x00]));
+      },
+      pull(controller) {
+        controller.error(new Error('Client connection prematurely closed.'));
+      },
+    });
+    const uploadUrl = new URL(
+      `http://pocket.local/api/worlds/${slug}/snapshot`,
+    );
+    const uploadReq = new Request(uploadUrl, {
+      body: abortingBody,
+      duplex: 'half',
+      headers: {
+        'Content-Encoding': 'gzip',
+        'X-Base-Version': String(checkout.version),
+        'X-Lease-Id': checkout.leaseId,
+      },
+      method: 'PUT',
+    } as RequestInit);
+    const uploadRes = await manager.handleRequest(uploadReq, uploadUrl);
+    assert.equal(uploadRes.status, 400);
+
+    // Simulate a client cancelling the NDJSON world creation stream early.
+    const createUrl = new URL('http://pocket.local/api/worlds');
+    const createReq = new Request(createUrl, {
+      body: JSON.stringify({
+        configuration: {
+          culturePointsRequirementSpeed: 1,
+          mapSize: 100,
+          speed: 1,
+        },
+        createdAt: Date.now(),
+        id: 'cancel-create',
+        name: 'Cancel Create',
+        playerConfiguration: { name: 'Tester', tribe: 'gauls' },
+        seed: 'seed-2',
+        slug: 's-cancel',
+        version: '1',
+      }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+    });
+    const createRes = await manager.handleRequest(createReq, createUrl);
+    assert.equal(createRes.status, 200);
+    await createRes.body?.cancel();
+
+    // Open both SSE streams and verify closeAllStreams() terminates them cleanly.
+    const leaseEventsUrl = new URL(
+      `http://pocket.local/api/worlds/${slug}/lease-events`,
+    );
+    const leaseRes = await manager.handleRequest(
+      new Request(leaseEventsUrl),
+      leaseEventsUrl,
+    );
+    assert.equal(leaseRes.status, 200);
+    const leaseReader = leaseRes.body!.getReader();
+    const firstLeaseChunk = await leaseReader.read();
+    assert.equal(firstLeaseChunk.done, false);
+
+    manager.closeAllStreams();
+    const afterClose = await leaseReader.read();
+    assert.equal(afterClose.done, true);
+  } finally {
+    await manager.closeAll();
+    await cleanup();
+  }
+});

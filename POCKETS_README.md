@@ -178,6 +178,7 @@ Focused on planning clarity and everyday ergonomics without changing game balanc
 - **Server-Side SQLite Engine (`pocket/`):** Runs each world in a Node SQLite worker thread backed by `/data`, pushing live updates over SSE.
 - **Browser Save Migration:** One-click migration from existing browser OPFS saves into `/data` while keeping the browser copy as backup.
 - **Sleep/Wake Scheduler Hardening:** Prevents timers from stalling at `0:00:00` after laptop sleep or tab throttling by slicing long timers and resyncing on wake.
+- **Stream & Shutdown Hardening:** Guards gzipped snapshot uploads, world-creation streams, and compressed downloads against client disconnects so aborted requests cannot crash Node, closes SSE and idle keep-alive sockets promptly on `SIGTERM`/`SIGINT` so SQLite WAL checkpoints complete before container stop timeouts, and logs timestamped crash/signal diagnostics.
 
 ---
 

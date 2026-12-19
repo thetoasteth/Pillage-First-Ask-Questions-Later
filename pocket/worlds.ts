@@ -379,6 +379,7 @@ export class WorldManager {
   readonly #leaseTimeoutMs: number;
   readonly #maxSnapshotBackups: number;
   readonly #activeWorlds = new Map<string, ActiveWorld>();
+  readonly #activeStreams = new Set<() => void>();
   readonly #leaseSubscribers = new Map<
     string,
     Set<(event: LeaseStreamEvent) => void>
@@ -1889,7 +1890,19 @@ export class WorldManager {
     return active.closingPromise;
   }
 
+  public closeAllStreams(): void {
+    for (const closeStream of [...this.#activeStreams]) {
+      try {
+        closeStream();
+      } catch {
+        // Best-effort stream close during shutdown.
+      }
+    }
+    this.#activeStreams.clear();
+  }
+
   public async closeAll(): Promise<void> {
+    this.closeAllStreams();
     const slugs = [...this.#activeWorlds.keys()];
     await Promise.allSettled(slugs.map((slug) => this.closeWorld(slug)));
   }
@@ -2196,13 +2209,26 @@ export class WorldManager {
     );
 
     const writer = createWriteStream(stagedPath);
-    const sourceStream = isGzipped
-      ? Readable.fromWeb(
-          request.body as Parameters<typeof Readable.fromWeb>[0],
-        ).pipe(createGunzip())
-      : Readable.fromWeb(
-          request.body as Parameters<typeof Readable.fromWeb>[0],
+    const rawStream = Readable.fromWeb(
+      request.body as Parameters<typeof Readable.fromWeb>[0],
+    );
+    const gunzip = isGzipped ? createGunzip() : null;
+    const sourceStream: Readable = gunzip ? rawStream.pipe(gunzip) : rawStream;
+
+    let writerError: Error | null = null;
+    writer.on('error', (error) => {
+      writerError = error instanceof Error ? error : new Error(String(error));
+    });
+
+    if (gunzip) {
+      // `.pipe()` does not forward errors; without this listener an aborted
+      // client upload emits an unhandled `'error'` event and crashes Node.
+      rawStream.on('error', (error) => {
+        gunzip.destroy(
+          error instanceof Error ? error : new Error(String(error)),
         );
+      });
+    }
 
     let totalBytes = 0;
     const headerChunks: Buffer[] = [];
@@ -2210,13 +2236,23 @@ export class WorldManager {
     let exceededLimit = false;
 
     const cleanup = async () => {
-      sourceStream.destroy();
+      if (gunzip) {
+        rawStream.unpipe(gunzip);
+        gunzip.on('error', () => {});
+        gunzip.destroy();
+      } else {
+        rawStream.on('error', () => {});
+      }
+      rawStream.destroy();
       writer.destroy();
       await rm(stagedPath, { force: true });
     };
 
     try {
       for await (const chunk of sourceStream) {
+        if (writerError) {
+          throw writerError;
+        }
         const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
         totalBytes += buf.byteLength;
         if (totalBytes > this.#maxFileBytes) {
@@ -2235,6 +2271,10 @@ export class WorldManager {
         }
       }
 
+      if (writerError) {
+        throw writerError;
+      }
+
       if (exceededLimit) {
         await cleanup();
         return {
@@ -2246,8 +2286,21 @@ export class WorldManager {
       }
 
       await new Promise<void>((resolve, reject) => {
-        writer.once('error', reject);
-        writer.end(() => resolve());
+        if (writerError) {
+          reject(writerError);
+          return;
+        }
+        const onError = (error: Error) => {
+          writer.off('finish', onFinish);
+          reject(error);
+        };
+        const onFinish = () => {
+          writer.off('error', onError);
+          resolve();
+        };
+        writer.once('error', onError);
+        writer.once('finish', onFinish);
+        writer.end();
       });
     } catch {
       await cleanup();
@@ -2308,18 +2361,48 @@ export class WorldManager {
       }
 
       const encoder = new TextEncoder();
+      let streamClosed = request.signal.aborted;
       const stream = new ReadableStream<Uint8Array>({
         start: (controller) => {
-          const sendLine = (payload: unknown) => {
-            controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+          const closeStream = () => {
+            if (streamClosed) {
+              return;
+            }
+            streamClosed = true;
+            try {
+              controller.close();
+            } catch {}
           };
+
+          const sendLine = (payload: unknown) => {
+            if (streamClosed) {
+              return;
+            }
+            try {
+              controller.enqueue(
+                encoder.encode(`${JSON.stringify(payload)}\n`),
+              );
+            } catch {
+              streamClosed = true;
+            }
+          };
+
+          if (streamClosed) {
+            try {
+              controller.close();
+            } catch {}
+          } else {
+            request.signal.addEventListener('abort', closeStream, {
+              once: true,
+            });
+          }
 
           void this.createWorld(server, () => {
             sendLine({ type: 'progress' });
           })
             .then((created) => {
               sendLine({ server: created, type: 'result' });
-              controller.close();
+              closeStream();
             })
             .catch((error: unknown) => {
               const serialized =
@@ -2332,8 +2415,14 @@ export class WorldManager {
                         : 'Failed to create game world.',
                     );
               sendLine({ error: serialized, type: 'error' });
-              controller.close();
+              closeStream();
+            })
+            .finally(() => {
+              request.signal.removeEventListener('abort', closeStream);
             });
+        },
+        cancel: () => {
+          streamClosed = true;
         },
       });
 
@@ -2751,6 +2840,11 @@ export class WorldManager {
           'X-World-Version': String(snapshot.version),
         };
 
+        const destroySource = () => {
+          fileStream.destroy();
+          cleanupOnce();
+        };
+
         let bodyStream: Readable;
         if (encoding === 'br') {
           headers['Content-Encoding'] = 'br';
@@ -2760,16 +2854,22 @@ export class WorldManager {
               [zlibConstants.BROTLI_PARAM_SIZE_HINT]: snapshot.size,
             },
           });
-          fileStream.once('error', (err) => brotli.destroy(err));
-          brotli.once('close', cleanupOnce);
-          brotli.once('error', cleanupOnce);
+          fileStream.once('error', (err) => {
+            brotli.destroy(err);
+            cleanupOnce();
+          });
+          brotli.once('close', destroySource);
+          brotli.once('error', destroySource);
           bodyStream = fileStream.pipe(brotli);
         } else if (encoding === 'gzip') {
           headers['Content-Encoding'] = 'gzip';
           const gz = createGzip({ level: 6 });
-          fileStream.once('error', (err) => gz.destroy(err));
-          gz.once('close', cleanupOnce);
-          gz.once('error', cleanupOnce);
+          fileStream.once('error', (err) => {
+            gz.destroy(err);
+            cleanupOnce();
+          });
+          gz.once('close', destroySource);
+          gz.once('error', destroySource);
           bodyStream = fileStream.pipe(gz);
         } else {
           headers['Content-Length'] = String(snapshot.size);
@@ -2948,24 +3048,45 @@ export class WorldManager {
       const encoder = new TextEncoder();
       let unsubscribe: (() => void) | null = null;
       let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+      let streamController: ReadableStreamDefaultController<Uint8Array> | null =
+        null;
+      let closed = false;
+
+      const closeStream = () => {
+        if (closed) {
+          return;
+        }
+        closed = true;
+        this.#activeStreams.delete(closeStream);
+        request.signal.removeEventListener('abort', closeStream);
+        if (keepaliveTimer) {
+          clearInterval(keepaliveTimer);
+          keepaliveTimer = null;
+        }
+        if (unsubscribe) {
+          unsubscribe();
+          unsubscribe = null;
+        }
+        try {
+          streamController?.close();
+        } catch {}
+        streamController = null;
+      };
 
       const stream = new ReadableStream<Uint8Array>({
         start: (controller) => {
-          const closeStream = () => {
-            if (keepaliveTimer) {
-              clearInterval(keepaliveTimer);
-              keepaliveTimer = null;
-            }
-            if (unsubscribe) {
-              unsubscribe();
-              unsubscribe = null;
-            }
-            try {
-              controller.close();
-            } catch {}
-          };
+          streamController = controller;
+          this.#activeStreams.add(closeStream);
+
+          if (request.signal.aborted) {
+            closeStream();
+            return;
+          }
 
           const send = (chunk: string) => {
+            if (closed) {
+              return;
+            }
             try {
               controller.enqueue(encoder.encode(chunk));
             } catch {
@@ -2980,6 +3101,10 @@ export class WorldManager {
           const initial = this.#buildLeaseChangeEvent(entry);
           send(`data: ${JSON.stringify(initial)}\n\n`);
 
+          if (closed) {
+            return;
+          }
+
           keepaliveTimer = setInterval(() => {
             send(': keepalive\n\n');
           }, sseKeepaliveMs);
@@ -2988,14 +3113,7 @@ export class WorldManager {
           request.signal.addEventListener('abort', closeStream, { once: true });
         },
         cancel: () => {
-          if (keepaliveTimer) {
-            clearInterval(keepaliveTimer);
-            keepaliveTimer = null;
-          }
-          if (unsubscribe) {
-            unsubscribe();
-            unsubscribe = null;
-          }
+          closeStream();
         },
       });
 
@@ -3016,6 +3134,9 @@ export class WorldManager {
       const encoder = new TextEncoder();
       let unsubscribe: (() => void) | null = null;
       let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+      let streamController: ReadableStreamDefaultController<Uint8Array> | null =
+        null;
+      let closed = false;
       const leaseId = url.searchParams.get('leaseId')?.trim() || undefined;
 
       try {
@@ -3033,23 +3154,41 @@ export class WorldManager {
         );
       }
 
+      const closeStream = () => {
+        if (closed) {
+          return;
+        }
+        closed = true;
+        this.#activeStreams.delete(closeStream);
+        request.signal.removeEventListener('abort', closeStream);
+        if (keepaliveTimer) {
+          clearInterval(keepaliveTimer);
+          keepaliveTimer = null;
+        }
+        if (unsubscribe) {
+          unsubscribe();
+          unsubscribe = null;
+        }
+        try {
+          streamController?.close();
+        } catch {}
+        streamController = null;
+      };
+
       const stream = new ReadableStream<Uint8Array>({
         start: async (controller) => {
-          const closeStream = () => {
-            if (keepaliveTimer) {
-              clearInterval(keepaliveTimer);
-              keepaliveTimer = null;
-            }
-            if (unsubscribe) {
-              unsubscribe();
-              unsubscribe = null;
-            }
-            try {
-              controller.close();
-            } catch {}
-          };
+          streamController = controller;
+          this.#activeStreams.add(closeStream);
+
+          if (request.signal.aborted) {
+            closeStream();
+            return;
+          }
 
           const send = (chunk: string) => {
+            if (closed) {
+              return;
+            }
             try {
               controller.enqueue(encoder.encode(chunk));
             } catch {
@@ -3058,19 +3197,29 @@ export class WorldManager {
           };
 
           try {
-            unsubscribe = await this.subscribeEvents(
+            const sub = await this.subscribeEvents(
               slug,
               (event) => {
                 send(`data: ${JSON.stringify(event)}\n\n`);
               },
               leaseId,
             );
+            if (closed || request.signal.aborted) {
+              sub();
+              closeStream();
+              return;
+            }
+            unsubscribe = sub;
           } catch {
             closeStream();
             return;
           }
 
           send(': connected\n\n');
+
+          if (closed) {
+            return;
+          }
 
           keepaliveTimer = setInterval(() => {
             send(': keepalive\n\n');
@@ -3080,14 +3229,7 @@ export class WorldManager {
           request.signal.addEventListener('abort', closeStream, { once: true });
         },
         cancel: () => {
-          if (keepaliveTimer) {
-            clearInterval(keepaliveTimer);
-            keepaliveTimer = null;
-          }
-          if (unsubscribe) {
-            unsubscribe();
-            unsubscribe = null;
-          }
+          closeStream();
         },
       });
 
