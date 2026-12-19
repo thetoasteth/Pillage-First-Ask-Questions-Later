@@ -18,10 +18,11 @@ improvements), also add or update an entry in `docs/UI_GAMEPLAY_IMPROVEMENTS.md`
 Skip small cosmetic or purely visual UI tweaks (spacing, colors, icon sizing,
 minor animation polish).
 
-Also keep `POCKETS_README.md` updated whenever relevant changes are made
+Also keep `README.md` and `POCKETS_README.md` updated whenever relevant changes are made
 (meaningful gameplay or UX improvements, new artwork/visual additions, runtime
-or configuration changes, or server persistence/reliability updates), while
-keeping upstream `README.md` content intact below the top Pockets callout banner.
+or configuration changes, or server persistence/reliability updates), keeping
+`README.md` focused on Pockets Edition (without upstream Netlify hosting instructions)
+while preserving upstream attribution and license links.
 
 ## Pockets UI & Upstream Guardrails
 

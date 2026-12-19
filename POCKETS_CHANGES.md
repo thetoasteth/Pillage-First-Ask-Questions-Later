@@ -183,3 +183,4 @@
 - Fix mobile fit-whole-scene toggle collapsing the Resources and Village map to zero width
 - Auto-reset finished Tavern games when navigating away to another game or closing the Tavern
 - Preload Map route, world tile queries, and versioned map tile AVIF images in the background so switching to Map is instant without tile pop-in
+- Rewrite README.md for Pockets Edition and remove confusing upstream Netlify self-hosting instructions

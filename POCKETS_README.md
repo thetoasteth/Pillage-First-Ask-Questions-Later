@@ -2,7 +2,7 @@
 
 This branch (`pockets-integration`) packages [**Pillage First! (Ask Questions Later)**](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later) as a self-hosted [**Pockets**](https://github.com/runpockets/pockets) app with server-side `/data` persistence, illustrated village & valley artwork, and quality-of-life improvements — while keeping core game mechanics and SQLite saves compatible with upstream.
 
-> For original project info and community links, see [README.md](./README.md).  
+> For a quick overview and install guide, see [README.md](./README.md).  
 > For full UX and gameplay feature notes, see [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md).
 
 ---
@@ -187,4 +187,3 @@ This fork stays easy to merge with [jurerotar/Pillage-First-Ask-Questions-Later]
 
 - **No custom SQLite schema migrations** — world `.sqlite` files remain compatible with upstream exports/imports.
 - **No balance or core-mechanics forks** — combat, economy, and unfinished upstream systems stay untouched.
-- **Upstream `README.md` preserved** — original README content remains intact below the top Pockets callout banner.

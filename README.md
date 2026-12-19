@@ -1,9 +1,15 @@
-> [!NOTE]
-> **Pockets Edition (`pockets-integration`)** — This fork packages **Pillage First!** for [Pockets](https://github.com/runpockets/pockets) with server-side `/data` persistence, illustrated valley & village artwork (all 37 buildings across 6 tribe packs + 4 resource biomes on a unified 2:1 isometric grid), on-map **Arrange village** layout customization, and UX/HUD improvements while staying compatible with upstream saves.
->
-> **Run in Pockets:** Use **New pocket → GitHub** (`thetoasteth/Pillage-First-Ask-Questions-Later`), run `pockets add thetoasteth/Pillage-First-Ask-Questions-Later`, or clone and run `pockets link .`.
->
-> **Full details:** See [POCKETS_README.md](./POCKETS_README.md) (artwork gallery & runtime config) and [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md).
+<p align="center">
+  <picture>
+    <source media="(min-width: 768px)" srcset="./.github/assets/landing/readme-logo-desktop.svg">
+    <img src="./.github/pillage-first-logo.svg" width="70%" alt="Pillage First! (Ask Questions Later) logo">
+  </picture>
+</p>
+
+# Pillage First! (Ask Questions Later) — Pockets Edition
+
+An open-source, single-player browser strategy game inspired by Travian, packaged for [**Pockets**](https://github.com/runpockets/pockets) with server-side `/data` persistence, automatic cross-device sync, illustrated valley & village artwork, and quality-of-life HUD improvements.
+
+Build villages, manage resources, train troops, send your hero on adventures, and wage war at your own pace — with zero accounts, zero pay-to-win mechanics, and SQLite world saves that stay compatible with upstream [**Pillage First!**](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later).
 
 |                       Illustrated Resources Valley                       |                 Illustrated Village (Romans)                  |
 | :----------------------------------------------------------------------: | :-----------------------------------------------------------: |
@@ -13,96 +19,64 @@
 | :---------------------------------------------------------------: | :-----------------------------------------------------------------: | :------------------------------------------------------------: | :----------------------------------------------------------: |
 | ![Spartan Village](./docs/artwork/previews/village-spartans.webp) | ![Egyptian Village](./docs/artwork/previews/village-egyptians.webp) | ![Gaulish Village](./docs/artwork/previews/village-gauls.webp) | ![Hunnic Village](./docs/artwork/previews/village-huns.webp) |
 
+> See [POCKETS_README.md](./POCKETS_README.md) for the full 37-building & 6-tribe artwork gallery, and [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md) for the complete list of gameplay and UX improvements.
+
 ---
 
-<p align="center">
-  <a href="https://pillagefirst.com">
-    <picture>
-      <source media="(min-width: 768px)" srcset="./.github/assets/landing/readme-logo-desktop.svg">
-      <img src="./.github/pillage-first-logo.svg" width="70%" alt="Pillage First! (Ask Questions Later) logo">
-    </picture>
-  </a>
-</p>
+## Run in Pockets
 
-[**Pillage First! (Ask Questions Later)**](https://pillagefirst.com) is an open-source, single-player browser strategy game inspired by
-Travian.
+Install [**Pockets**](https://github.com/runpockets/pockets), then add this Pocket using any of the following:
 
-Build villages, manage resources, train troops, go on adventures, and wage war in persistent, offline-first worlds.
-Play in your browser without an account or download.
+- **In Pockets UI:** choose **New pocket → GitHub** and select `thetoasteth/Pillage-First-Ask-Questions-Later` (`pockets-integration`).
+- **Via Pockets CLI:**
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark) and (min-width: 1200px)" srcset="/.github/assets/landing/image-3-dark-20261130221249-720.avif">
-    <source media="(prefers-color-scheme: dark) and (min-width: 768px)" srcset="/.github/assets/landing/image-3-dark-20261130221249-480.avif">
-    <source media="(prefers-color-scheme: dark)" srcset="/.github/assets/landing/image-3-dark-20261130221249-240.avif">
-    <source media="(min-width: 1200px)" srcset="/.github/assets/landing/image-3-light-20261130221249-720.avif">
-    <source media="(min-width: 768px)" srcset="/.github/assets/landing/image-3-light-20261130221249-480.avif">
-    <img src="/.github/assets/landing/image-3-light-20261130221249-240.avif" width="32%" alt="Map view">
-  </picture><picture>
-    <source media="(prefers-color-scheme: dark) and (min-width: 1200px)" srcset="/.github/assets/landing/image-1-dark-20261130221249-720.avif">
-    <source media="(prefers-color-scheme: dark) and (min-width: 768px)" srcset="/.github/assets/landing/image-1-dark-20261130221249-480.avif">
-    <source media="(prefers-color-scheme: dark)" srcset="/.github/assets/landing/image-1-dark-20261130221249-240.avif">
-    <source media="(min-width: 1200px)" srcset="/.github/assets/landing/image-1-light-20261130221249-720.avif">
-    <source media="(min-width: 768px)" srcset="/.github/assets/landing/image-1-light-20261130221249-480.avif">
-    <img src="/.github/assets/landing/image-1-light-20261130221249-240.avif" width="32%" alt="Resources view">
-  </picture><picture>
-    <source media="(prefers-color-scheme: dark) and (min-width: 1200px)" srcset="/.github/assets/landing/image-4-dark-20261130221249-720.avif">
-    <source media="(prefers-color-scheme: dark) and (min-width: 768px)" srcset="/.github/assets/landing/image-4-dark-20261130221249-480.avif">
-    <source media="(prefers-color-scheme: dark)" srcset="/.github/assets/landing/image-4-dark-20261130221249-240.avif">
-    <source media="(min-width: 1200px)" srcset="/.github/assets/landing/image-4-light-20261130221249-720.avif">
-    <source media="(min-width: 768px)" srcset="/.github/assets/landing/image-4-light-20261130221249-480.avif">
-    <img src="/.github/assets/landing/image-4-light-20261130221249-240.avif" width="32%" alt="Village view">
-  </picture>
-</p>
+  ```sh
+  pockets add thetoasteth/Pillage-First-Ask-Questions-Later
+  ```
 
-# Make the world your own
+- **From a local clone:**
 
-Choose your tribe, game speed, and difficulty when you create a world. The game world is completely yours, forever.
+  ```sh
+  pockets link .
+  ```
 
-[Remember: pillage first, ask questions later! ⚔️🔥](https://pillagefirst.com/game-worlds/create)
+  Then click **Build & start** in Pockets.
 
-# Host your own version
+---
 
-Deploy Pillage First! to Netlify or follow the [self-hosting guide](https://pillagefirst.com/self-hosting)
-to set up a GitHub fork, transfer your saves and update your copy.
+## What Pockets Edition Adds
 
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/jurerotar/Pillage-First-Ask-Questions-Later)
+- **Server-side persistence (`/data`):** Worlds, SQLite databases, custom village layouts, Tavern progress, uploads, and auto-generated secrets persist under `DATA_DIR` (default `/data`), shared across browsers and devices.
+- **Automatic cross-device sync:** Switch between desktop, tablet, and phone with zero-click handoff — clean tabs automatically yield their lease when closed or hidden, active tabs flush pending edits automatically when you open the game elsewhere, and paused tabs resume automatically when you return. Up to five rolling server backups are kept before every snapshot replacement.
+- **Adaptive play modes:** **Auto** (default) runs local browser SQLite on high-latency HTTPS connections and direct **Server** mode on fast LAN / plain HTTP hosts (such as mobile browsers on a local IP). Switch modes or recover a backup anytime in **Preferences → Pocket sync & local play**.
+- **Illustrated artwork & Arrange village:** Walled/unwalled valley and village backdrops, all 37 village buildings across 6 tribe packs (Romans, Spartans, Egyptians, Teutons, Gauls, Huns) + 4 resource biomes, and an on-map **Arrange village** mode to drag/flip buildings inside the courtyard.
+- **HUD, Map & mobile ergonomics:** Instant Map preloading, auto-collapsing Construction and Troop Training queue HUDs with lock-open toggles, scheduled-upgrade resource shortfall warnings, zoomed pan-able mobile Resources/Village views, one-click **Open in simulator** from map oases, and full keyboard shortcuts (`?`).
+- **Optional Tavern mini-games:** Achievement-unlocked **Pillage 2048**, **Tavern Dice** (Farkle), and **Crack the Vault** (Mastermind) persisted in `/data/tavern.json` without touching game balance or world saves.
 
-# Motivation
+---
 
-I've always been a huge fan of Travian and similar browser-based strategy games. The slow, methodical village-building,
-resource management, and real-time progression made those games incredibly special.
+## Runtime & Configuration
 
-Staying competitive in Travian took more time (and gold!) than I could commit. I built **Pillage First!** to keep
-the parts I love in a game I could play at my own pace, with more room to customize the experience and no mechanics
-that encourage spending real money.
+- **Single non-root container:** Multi-stage `node:24-alpine` build serving the web app and Node SQLite game-engine workers on `0.0.0.0:8080` with `GET /health` and Brotli/gzip compression.
+- **Self-contained:** No outbound `previewApis` or external services required.
+- **Optional `runtimeVariables`** (secrets auto-generate in `DATA_DIR` when unset):
+  - `API_TOKEN` _(secret)_ — Admin token (32+ chars) for `/bugs`.
+  - `UPLOAD_URL_SECRET` _(secret)_ — Signing secret (32+ chars) for chunked world uploads.
+  - `PUBLIC_BASE_URL` _(plain)_ — External origin for signed upload URLs behind a reverse proxy.
+  - `ALLOWED_ORIGIN` _(plain)_ — Comma-separated extra origins allowed for `/api/*` CORS.
+  - `UPLOAD_LINK_TTL_MINUTES` _(plain)_ — Upload link expiry in minutes (default `1440`; `0` disables expiry).
 
-# Contributing
+### Local Verification
 
-All contributions to **Pillage First! (Ask Questions Later)** are welcome! We're always on the lookout for contributors
-in development, game design and UI/UX design. You can find a detailed list of roles you can help with
-here: [pillagefirst.com/get-involved](https://pillagefirst.com/get-involved)
+```sh
+npm test                  # Server, persistence, and two-device sync tests
+npm run test:sync:browser # Real two-browser Playwright SQLite sync test (requires built client & engine)
+```
 
-Detailed development documentation is available here: [CONTRIBUTING.md](./CONTRIBUTING.md)
+---
 
-If this project interests you, we welcome you to join our [Discord server](https://discord.gg/Ep7NKVXUZA) and say hi!
+## Upstream & License
 
-### Special thanks
+Forked from [**Pillage First! (Ask Questions Later)**](https://github.com/jurerotar/Pillage-First-Ask-Questions-Later) created by Jure Rotar and [contributors](./CONTRIBUTORS.md). Core game mechanics and SQLite world schemas remain upstream-compatible so `.sqlite3` exports can move cleanly between builds.
 
-We want to thank our [ever-increasing list of contributors](./CONTRIBUTORS.md).
-
-**Thank you to everybody who has already done their part in making this project come to life!**
-
-# License
-
-This project is licensed under the GNU Affero General Public License v3.0.
-
-See the [LICENSE.md](/LICENSE.md) or https://gnu.org/licenses/agpl-3.0 for details.
-
-# Useful links
-
-Check out these links to learn more about Pillage First!:
-
-- [Join our Discord server](https://discord.gg/Ep7NKVXUZA)
-- [FAQ](https://pillagefirst.com/frequently-asked-questions)
-- [Get involved](https://pillagefirst.com/get-involved)
+Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)**. See [LICENSE.md](./LICENSE.md) for details.
