@@ -8,6 +8,16 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ## Map & Combat Simulator
 
+### Instant Map Switching (Route, Query & Tile Image Preloading)
+
+- **What changed:** Switched the **Map** navigation link from `prefetch="intent"` to `prefetch="render"` (matching Resources and Village), added background prefetching of the Map's `/tiles`, `/me/map-filters`, `/me/map-markers`, and `/me/reputations` queries shortly after startup, appended `?v=#{$graphics-version}` consistently to oasis and border tile CSS rules, and added background caching and image pre-decoding of `/graphic-packs/<skin>/map/*` `.avif` tiles in both Local and Server modes.
+- **Why it helps:** Clicking or tapping **Map** opens immediately without waiting on `/tiles` suspension or watching village, valley, and oasis tile images pop in afterward.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/layout.tsx`
+  - `apps/web/app/(game)/providers/api-provider.tsx`
+  - `apps/web/app/utils/pocket-asset-preloader.ts`
+  - `apps/web/app/(game)/(village-slug)/(map)/components/cell.module.scss`
+
 ### Open in Simulator from Unoccupied Oases
 
 - **What changed:** Added an **Actions → Open in simulator** link to unoccupied oasis popups on the Map.

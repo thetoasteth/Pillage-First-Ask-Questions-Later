@@ -25,6 +25,7 @@ import {
 } from './crack-vault-engine';
 import {
   ensureInitialCrackVaultGame,
+  resetFinishedCrackVaultGame,
   saveCrackVaultProgress,
   useTavernState,
 } from './tavern-storage';
@@ -118,6 +119,13 @@ export const CrackVaultGame = ({ isActive }: CrackVaultGameProps) => {
 
   const [showRules, setShowRules] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
+
+  useEffect(() => {
+    ensureInitialCrackVaultGame({ resetIfFinished: true });
+    return () => {
+      resetFinishedCrackVaultGame();
+    };
+  }, []);
 
   useEffect(() => {
     if (!savedGame) {

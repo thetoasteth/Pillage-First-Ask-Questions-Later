@@ -724,10 +724,8 @@ const TrainingQueueContent = ({
               }
               aria-pressed={isLocked}
               className={clsx(
-                'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors',
-                isLocked
-                  ? 'border-primary/50 bg-primary/15 text-primary hover:bg-primary/25'
-                  : 'border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground',
+                'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-accent hover:text-foreground',
+                isLocked ? 'text-foreground' : 'text-muted-foreground',
               )}
               data-tooltip-content={
                 isLocked

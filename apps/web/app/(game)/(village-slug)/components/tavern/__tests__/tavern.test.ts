@@ -37,6 +37,9 @@ import {
   markAllTavernAchievementsSeen,
   mergeTavernStates,
   parseTavernState,
+  resetFinishedCrackVaultGame,
+  resetFinishedTavernDiceGame,
+  resetFinishedVillageMergeGame,
   resetTavernStoreCacheForTests,
   saveCrackVaultProgress,
   saveTavernDiceProgress,
@@ -662,5 +665,76 @@ describe('crack-vault-engine and unlocks', () => {
     expect(reparsed.crackVault.currentStreak).toBe(1);
     expect(reparsed.crackVault.bestStreak).toBe(1);
     expect(reparsed.crackVault.fewestGuessesWin).toBe(2);
+  });
+
+  test('resets finished Tavern games on navigate-away while preserving in-progress games', () => {
+    // 1. Pillage 2048: active game is kept, game-over board resets
+    saveVillageMergeProgress(
+      makeGame(
+        [
+          [2, 4, null, null],
+          [null, null, null, null],
+          [null, null, null, null],
+          [null, null, null, null],
+        ],
+        { score: 500, isGameOver: false },
+      ),
+    );
+    resetFinishedVillageMergeGame();
+    expect(getTavernState().villageMerge.savedGame?.score).toBe(500);
+
+    saveVillageMergeProgress(
+      makeGame(
+        [
+          [2, 4, 8, 16],
+          [32, 64, 128, 256],
+          [2, 4, 8, 16],
+          [32, 64, 128, 256],
+        ],
+        { score: 2568, isGameOver: true },
+      ),
+    );
+    resetFinishedVillageMergeGame();
+    expect(getTavernState().villageMerge.savedGame?.isGameOver).toBe(false);
+    expect(getTavernState().villageMerge.savedGame?.score).toBe(0);
+
+    // 2. Tavern Dice: mid-match kept, finished match resets
+    saveTavernDiceProgress({
+      ...createInitialTavernDiceGame(),
+      playerScore: 1450,
+      phase: 'rolling',
+    });
+    resetFinishedTavernDiceGame();
+    expect(getTavernState().tavernDice.savedGame?.playerScore).toBe(1450);
+
+    saveTavernDiceProgress({
+      ...createInitialTavernDiceGame(),
+      playerScore: 4100,
+      phase: 'finished',
+      winner: 'player',
+    });
+    resetFinishedTavernDiceGame();
+    expect(getTavernState().tavernDice.savedGame?.phase).toBe('ready');
+    expect(getTavernState().tavernDice.savedGame?.winner).toBeNull();
+
+    // 3. Crack the Vault: playing vault kept, won/lost vault resets
+    saveCrackVaultProgress({
+      secret: [0, 1, 2, 3],
+      guesses: [{ code: [0, 0, 0, 0], exact: 1, misplaced: 0 }],
+      draft: [2],
+      status: 'playing',
+    });
+    resetFinishedCrackVaultGame();
+    expect(getTavernState().crackVault.savedGame?.guesses).toHaveLength(1);
+
+    saveCrackVaultProgress({
+      secret: [0, 1, 2, 3],
+      guesses: [{ code: [0, 1, 2, 3], exact: 4, misplaced: 0 }],
+      draft: [],
+      status: 'won',
+    });
+    resetFinishedCrackVaultGame();
+    expect(getTavernState().crackVault.savedGame?.status).toBe('playing');
+    expect(getTavernState().crackVault.savedGame?.guesses).toHaveLength(0);
   });
 });

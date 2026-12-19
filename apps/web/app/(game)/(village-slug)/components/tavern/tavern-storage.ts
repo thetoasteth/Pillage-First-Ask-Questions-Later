@@ -1103,9 +1103,13 @@ export const markAllTavernAchievementsSeen = () => {
   });
 };
 
-export const ensureInitialVillageMergeGame = () => {
+export const ensureInitialVillageMergeGame = (options?: {
+  resetIfFinished?: boolean;
+}) => {
   updateTavernState((current) => {
-    if (current.villageMerge.savedGame) {
+    const existing = current.villageMerge.savedGame;
+    const isFinished = Boolean(existing?.isGameOver);
+    if (existing && !(options?.resetIfFinished && isFinished)) {
       return current;
     }
     const fresh = createInitialVillageMergeGame();
@@ -1129,6 +1133,12 @@ export const ensureInitialVillageMergeGame = () => {
       },
     };
   });
+};
+
+export const resetFinishedVillageMergeGame = () => {
+  if (getTavernState().villageMerge.savedGame?.isGameOver) {
+    ensureInitialVillageMergeGame({ resetIfFinished: true });
+  }
 };
 
 export const saveVillageMergeProgress = (
@@ -1179,9 +1189,15 @@ export const setVillageMergeShowNumbers = (showNumbers: boolean) => {
   });
 };
 
-export const ensureInitialTavernDiceGame = () => {
+export const ensureInitialTavernDiceGame = (options?: {
+  resetIfFinished?: boolean;
+}) => {
   updateTavernState((current) => {
-    if (current.tavernDice.savedGame) {
+    const existing = current.tavernDice.savedGame;
+    const isFinished =
+      existing !== null &&
+      (existing.phase === 'finished' || existing.winner !== null);
+    if (existing && !(options?.resetIfFinished && isFinished)) {
       return current;
     }
     const fresh = createInitialTavernDiceGame();
@@ -1195,6 +1211,13 @@ export const ensureInitialTavernDiceGame = () => {
       },
     };
   });
+};
+
+export const resetFinishedTavernDiceGame = () => {
+  const saved = getTavernState().tavernDice.savedGame;
+  if (saved && (saved.phase === 'finished' || saved.winner !== null)) {
+    ensureInitialTavernDiceGame({ resetIfFinished: true });
+  }
 };
 
 export const saveTavernDiceProgress = (
@@ -1239,9 +1262,13 @@ export const saveTavernDiceProgress = (
   });
 };
 
-export const ensureInitialCrackVaultGame = () => {
+export const ensureInitialCrackVaultGame = (options?: {
+  resetIfFinished?: boolean;
+}) => {
   updateTavernState((current) => {
-    if (current.crackVault.savedGame) {
+    const existing = current.crackVault.savedGame;
+    const isFinished = existing !== null && existing.status !== 'playing';
+    if (existing && !(options?.resetIfFinished && isFinished)) {
       return current;
     }
     const fresh = createInitialCrackVaultGame();
@@ -1255,6 +1282,13 @@ export const ensureInitialCrackVaultGame = () => {
       },
     };
   });
+};
+
+export const resetFinishedCrackVaultGame = () => {
+  const saved = getTavernState().crackVault.savedGame;
+  if (saved && saved.status !== 'playing') {
+    ensureInitialCrackVaultGame({ resetIfFinished: true });
+  }
 };
 
 export const saveCrackVaultProgress = (

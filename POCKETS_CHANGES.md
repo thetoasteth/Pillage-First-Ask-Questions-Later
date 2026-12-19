@@ -176,7 +176,10 @@
 - Sync upstream/master scheduler sleep recovery, centralized troop movement classification, and light-mode tooltip fixes
 - Only show the top-bar Adventures badge when the hero is stationed at home and can start an adventure
 - Auto-collapse Construction and Training queues on outside click with a lock-open toggle, and fix click/tap outside detail screens to return to the active main view (Resources, Village, or Map)
+- Simplify Construction and Training queue lock icon styling by removing its border and green highlight
 - Fix mobile and LAN HTTP white screen by replacing secure-context-only crypto.randomUUID and browser API calls with safe fallbacks and adding a root error boundary
 - Add automatic cross-device sync handoff, auto-yield on background/close, IndexedDB sync metadata mirroring, and remove chained device-switch confirmation dialogs
 - Sync upstream/master SQLite statement caching and query performance optimizations while preserving Pockets navigation and branding
 - Fix mobile fit-whole-scene toggle collapsing the Resources and Village map to zero width
+- Auto-reset finished Tavern games when navigating away to another game or closing the Tavern
+- Preload Map route, world tile queries, and versioned map tile AVIF images in the background so switching to Map is instant without tile pop-in

@@ -13,6 +13,7 @@ import { formatNumber } from '@pillage-first/utils/format';
 import { Button } from 'app/components/ui/button';
 import {
   ensureInitialVillageMergeGame,
+  resetFinishedVillageMergeGame,
   saveVillageMergeProgress,
   useTavernState,
 } from './tavern-storage';
@@ -96,6 +97,13 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
       window.clearTimeout(timeoutId);
     };
   }, [lastScoreGain]);
+
+  useEffect(() => {
+    ensureInitialVillageMergeGame({ resetIfFinished: true });
+    return () => {
+      resetFinishedVillageMergeGame();
+    };
+  }, []);
 
   useEffect(() => {
     if (!savedGame) {

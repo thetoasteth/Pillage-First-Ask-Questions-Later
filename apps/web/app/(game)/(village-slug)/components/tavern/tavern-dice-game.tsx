@@ -27,6 +27,7 @@ import {
 import { TavernDiceFace } from './tavern-dice-face';
 import {
   ensureInitialTavernDiceGame,
+  resetFinishedTavernDiceGame,
   saveTavernDiceProgress,
   useTavernState,
 } from './tavern-storage';
@@ -60,6 +61,13 @@ export const TavernDiceGame = ({ isActive }: TavernDiceGameProps) => {
 
   const [showRules, setShowRules] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
+
+  useEffect(() => {
+    ensureInitialTavernDiceGame({ resetIfFinished: true });
+    return () => {
+      resetFinishedTavernDiceGame();
+    };
+  }, []);
 
   useEffect(() => {
     if (!savedGame) {

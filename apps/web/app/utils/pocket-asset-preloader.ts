@@ -92,6 +92,9 @@ const getAssetPreloadPriority = (path: string): number => {
 // instantaneously (<1 ms) even on iOS Safari / WebViews before SW activation.
 const cachedBlobUrls = new Map<string, string>();
 const warmedBackdropImages = new Set<HTMLImageElement>();
+const warmedMapTileImages = new Set<HTMLImageElement>();
+const warmedMapTileSkins = new Set<string>();
+const inFlightMapTilePreloads = new Map<string, Promise<void>>();
 const cachedAssetListeners = new Set<() => void>();
 let cachedAssetVersion = 0;
 let hydratedDefaultFromCache = false;
@@ -425,6 +428,7 @@ export const clearPreloadedAssetsMarker = (): void => {
   }
   hydratedDefaultFromCache = false;
   hydratedTribesFromCache.clear();
+  warmedMapTileSkins.clear();
   cachedManifest = null;
 };
 
@@ -997,6 +1001,125 @@ export const preloadTribeIllustrationsIfNeeded = async (
     inFlightTribePreloads.delete(tribe);
   });
   inFlightTribePreloads.set(tribe, promise);
+
+  return promise;
+};
+
+const MAP_TILE_DECODE_CONCURRENCY = 6;
+
+const preDecodeImageUrl = (url: string): Promise<void> => {
+  if (typeof Image === 'undefined') {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    warmedMapTileImages.add(img);
+    let settled = false;
+    const done = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    };
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        void img
+          .decode()
+          .catch(() => {})
+          .finally(done);
+      } else {
+        done();
+      }
+    };
+    img.onerror = done;
+    img.src = url;
+    if (img.complete) {
+      if (typeof img.decode === 'function') {
+        void img
+          .decode()
+          .catch(() => {})
+          .finally(done);
+      } else {
+        done();
+      }
+    }
+  });
+};
+
+/**
+ * Quietly caches and pre-decodes the world map's CSS background tile `.avif`
+ * images (`/graphic-packs/<skin>/map/*`) in both Local and Server modes so
+ * opening the Map view paints all villages, valleys, and oases on frame 1
+ * without tile pop-in.
+ */
+export const preloadMapTileAssetsIfNeeded = async (
+  skinVariant = 'default',
+): Promise<void> => {
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
+    return;
+  }
+
+  const normalizedSkin = skinVariant.trim() || 'default';
+  if (warmedMapTileSkins.has(normalizedSkin)) {
+    return;
+  }
+
+  const existing = inFlightMapTilePreloads.get(normalizedSkin);
+  if (existing !== undefined) {
+    return existing;
+  }
+
+  const run = async (): Promise<void> => {
+    try {
+      const manifest = await fetchAssetManifest();
+      if (!manifest) {
+        return;
+      }
+
+      const skinPrefix = `/graphic-packs/${normalizedSkin}/map/`;
+      let mapEntries = manifest.files.filter((entry) =>
+        entry.path.startsWith(skinPrefix),
+      );
+      if (mapEntries.length === 0 && normalizedSkin !== 'default') {
+        mapEntries = manifest.files.filter((entry) =>
+          entry.path.startsWith('/graphic-packs/default/map/'),
+        );
+      }
+      if (mapEntries.length === 0) {
+        warmedMapTileSkins.add(normalizedSkin);
+        return;
+      }
+
+      if (window.caches) {
+        await downloadManifestEntries(mapEntries);
+      }
+
+      const urls = mapEntries.map((entry) => toCacheMatchingUrl(entry.path));
+      let cursor = 0;
+      const worker = async () => {
+        while (true) {
+          const index = cursor;
+          cursor += 1;
+          if (index >= urls.length) {
+            return;
+          }
+          await preDecodeImageUrl(urls[index]!);
+        }
+      };
+
+      const workerCount = Math.min(MAP_TILE_DECODE_CONCURRENCY, urls.length);
+      await Promise.all(Array.from({ length: workerCount }, () => worker()));
+      warmedMapTileSkins.add(normalizedSkin);
+    } catch {
+      // Best-effort warmup; CSS background-image loads tiles on demand as fallback.
+    }
+  };
+
+  const promise = run().finally(() => {
+    inFlightMapTilePreloads.delete(normalizedSkin);
+  });
+  inFlightMapTilePreloads.set(normalizedSkin, promise);
 
   return promise;
 };

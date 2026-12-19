@@ -4,6 +4,12 @@ import { type PropsWithChildren, useEffect, useMemo } from 'react';
 import { PLAYER_ID } from '@pillage-first/game-assets/player';
 import type { EventApiNotificationEvent } from '@pillage-first/types/api-events';
 import type { Server } from '@pillage-first/types/models/server';
+import {
+  mapFiltersCacheKey,
+  mapMarkersCacheKey,
+  reputationsCacheKey,
+  tilesCacheKey,
+} from 'app/(game)/constants/query-keys';
 import { useApiWorker } from 'app/(game)/hooks/use-api-worker';
 import { useUpdateGameWorldListing } from 'app/(game)/hooks/use-update-game-world-listing';
 import {
@@ -200,12 +206,58 @@ export const ApiProvider = ({
     };
   }, [queryClient, subscribeToResync, wakeWorld]);
 
-  const value: ApiContextReturn = useMemo(() => {
+  const apiClient = useMemo(() => {
     const fetcher = createFetcher({ playerId: PLAYER_ID });
+    return createTypedApiClient(fetcher);
+  }, [createFetcher]);
 
+  // Warm up Map queries in the background shortly after entering the game so
+  // clicking Map renders immediately instead of suspending on /tiles.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void Promise.allSettled([
+        queryClient.prefetchQuery({
+          queryKey: [tilesCacheKey],
+          queryFn: async () => {
+            const { data } = await apiClient.get('/tiles');
+            return data;
+          },
+          staleTime: 60_000,
+        }),
+        queryClient.prefetchQuery({
+          queryKey: [mapFiltersCacheKey],
+          queryFn: async () => {
+            const { data } = await apiClient.get('/me/map-filters');
+            return data;
+          },
+          staleTime: 60_000,
+        }),
+        queryClient.prefetchQuery({
+          queryKey: [mapMarkersCacheKey],
+          queryFn: async () => {
+            const { data } = await apiClient.get('/me/map-markers');
+            return data;
+          },
+          staleTime: 60_000,
+        }),
+        queryClient.prefetchQuery({
+          queryKey: [reputationsCacheKey],
+          queryFn: async () => {
+            const { data } = await apiClient.get('/me/reputations');
+            return data;
+          },
+          staleTime: 60_000,
+        }),
+      ]);
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [apiClient, queryClient]);
+
+  const value: ApiContextReturn = useMemo(() => {
     return {
       apiWorker,
-      apiClient: createTypedApiClient(fetcher),
+      apiClient,
       exportLocalBackup,
       playMode,
       resumeSession,
@@ -213,8 +265,8 @@ export const ApiProvider = ({
       syncNow,
     };
   }, [
+    apiClient,
     apiWorker,
-    createFetcher,
     exportLocalBackup,
     playMode,
     resumeSession,

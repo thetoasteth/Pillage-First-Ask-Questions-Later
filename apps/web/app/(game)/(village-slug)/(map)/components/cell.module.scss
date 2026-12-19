@@ -123,7 +123,7 @@ $variants-by-resource-and-group: (
 
 @mixin oasisBackgroundImage($base, $resourceBase, $group, $position, $variant) {
   &-#{$position}-#{$variant} {
-    background-image: url('#{$resourceBase}/#{$group}-#{$position}-#{$variant}.avif');
+    background-image: url('#{$resourceBase}/#{$group}-#{$position}-#{$variant}.avif?v=#{$graphics-version}');
   }
 }
 
@@ -153,16 +153,16 @@ $variants-by-resource-and-group: (
 
     .border-tile {
       &-1 {
-        background-image: url("#{$base}/wood/0-0-0-1.avif");
+        background-image: url("#{$base}/wood/0-0-0-1.avif?v=#{$graphics-version}");
       }
       &-2 {
-        background-image: url("#{$base}/wood/0-0-0-2.avif");
+        background-image: url("#{$base}/wood/0-0-0-2.avif?v=#{$graphics-version}");
       }
       &-3 {
-        background-image: url("#{$base}/wood/0-0-0-3.avif");
+        background-image: url("#{$base}/wood/0-0-0-3.avif?v=#{$graphics-version}");
       }
       &-4 {
-        background-image: url("#{$base}/wood/0-0-0-4.avif");
+        background-image: url("#{$base}/wood/0-0-0-4.avif?v=#{$graphics-version}");
       }
     }
   }

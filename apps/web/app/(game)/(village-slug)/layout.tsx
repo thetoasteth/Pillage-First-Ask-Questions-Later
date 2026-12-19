@@ -140,7 +140,10 @@ import { useIntl } from 'app/hooks/use-intl';
 import { CookieContext } from 'app/providers/cookie-context';
 import { setCookie, UI_COLOR_SCHEME_COOKIE_NAME } from 'app/utils/device';
 import { lazyWithRetry } from 'app/utils/imports';
-import { preloadTribeIllustrationsIfNeeded } from 'app/utils/pocket-asset-preloader';
+import {
+  preloadMapTileAssetsIfNeeded,
+  preloadTribeIllustrationsIfNeeded,
+} from 'app/utils/pocket-asset-preloader';
 import { formatDuration } from 'app/utils/time';
 
 const DeveloperToolsConsole = lazyWithRetry(async () => ({
@@ -797,7 +800,7 @@ const MapNavigationItem = () => {
       data-tooltip-delay-show={TOOLTIP_DELAY_SHOW}
       data-tooltip-content={t('Map')}
       to="map"
-      prefetch="intent"
+      prefetch="render"
     >
       <TbMap2 className="text-3xl" />
     </NavigationMainItem>
@@ -1660,10 +1663,18 @@ const DesktopAttributionFooter = () => {
 
 const TribeAssetPreloader = () => {
   const tribe = useTribe();
+  const { skinVariant } = use(CookieContext);
 
   useEffect(() => {
     void preloadTribeIllustrationsIfNeeded(tribe);
   }, [tribe]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void preloadMapTileAssetsIfNeeded(skinVariant);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [skinVariant]);
 
   return null;
 };
