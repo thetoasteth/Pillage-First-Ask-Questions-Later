@@ -15,27 +15,27 @@ export type VillagePlotFootprint = {
 export const DEFAULT_VILLAGE_SLOT_POSITIONS: Readonly<
   Record<number, VillageSlotPosition>
 > = {
-  19: { top: 43, left: 31.5 },
-  20: { top: 25, left: 34.5 },
-  21: { top: 22.5, left: 47.5 },
-  22: { top: 23, left: 58 },
-  23: { top: 29.5, left: 71.5 },
-  24: { top: 40, left: 77.5 },
-  25: { top: 51, left: 76.5 },
-  26: { top: 63, left: 64.5 },
-  27: { top: 67, left: 55.5 },
-  28: { top: 67.5, left: 45.5 },
-  29: { top: 64.5, left: 35 },
-  30: { top: 53.5, left: 24.5 },
-  31: { top: 43.5, left: 19.5 },
-  32: { top: 33.5, left: 24.5 },
-  33: { top: 34, left: 39 },
-  34: { top: 53.5, left: 35.5 },
-  35: { top: 56.5, left: 44.5 },
-  36: { top: 56, left: 57.5 },
-  37: { top: 36, left: 61.5 },
+  19: { top: 43, left: 33.5 },
+  20: { top: 24, left: 37.5 },
+  21: { top: 22.5, left: 49.5 },
+  22: { top: 24, left: 61.5 },
+  23: { top: 35, left: 73 },
+  24: { top: 43.5, left: 78.5 },
+  25: { top: 53.5, left: 73.5 },
+  26: { top: 63.5, left: 62.5 },
+  27: { top: 67.5, left: 53.5 },
+  28: { top: 67, left: 44 },
+  29: { top: 63, left: 35.5 },
+  30: { top: 56, left: 26.5 },
+  31: { top: 47.5, left: 20 },
+  32: { top: 38, left: 24.5 },
+  33: { top: 32.5, left: 40.5 },
+  34: { top: 52.5, left: 35.5 },
+  35: { top: 58, left: 49.5 },
+  36: { top: 54.5, left: 63 },
+  37: { top: 32.5, left: 59.5 },
   38: { top: 43, left: 50 },
-  39: { top: 48, left: 67.5 },
+  39: { top: 44.5, left: 65.5 },
   40: { top: 72, left: 78.5 },
 };
 
@@ -97,28 +97,28 @@ export const clampToVillageCourtyard = (
   }
 
   // 3. Enforce four diagonal corner keep-outs for the gatehouses.
-  // SE gatehouse & Egyptian pylon (keeps #26=(63, 64.5) and #25=(51, 76.5) inside):
+  // SE gatehouse & Egyptian pylon (keeps #26=(63.5, 62.5) and #25=(53.5, 73.5) inside):
   //   left + top <= 127.6
   if (top > 50 && left > 60 && left + top > 127.6) {
     const excess = (left + top - 127.6) / 2;
     left -= excess;
     top -= excess;
   }
-  // SW gatehouse (keeps #29=(64.5, 35) and #30=(53.5, 24.5) inside):
+  // SW gatehouse (keeps #29=(63, 35.5) and #30=(56, 26.5) inside):
   //   top - left <= 29.6
   if (top > 52 && left < 38 && top - left > 29.6) {
     const excess = (top - left - 29.6) / 2;
     top -= excess;
     left += excess;
   }
-  // NE gatehouse (keeps #23=(29.5, 71.5) and #22=(23, 58) inside):
+  // NE gatehouse (keeps #23=(35, 73) and #22=(24, 61.5) inside):
   //   left - top <= 42.2
   if (top < 36 && left > 62 && left - top > 42.2) {
     const excess = (left - top - 42.2) / 2;
     left -= excess;
     top += excess;
   }
-  // NW gatehouse (keeps #32=(33.5, 24.5) and #20=(25, 34.5) inside):
+  // NW gatehouse (keeps #32=(38, 24.5) and #20=(24, 37.5) inside):
   //   left + top >= 57.8
   if (top < 36 && left < 38 && left + top < 57.8) {
     const deficit = (57.8 - (left + top)) / 2;
