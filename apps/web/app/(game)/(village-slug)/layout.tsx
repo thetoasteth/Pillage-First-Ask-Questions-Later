@@ -278,8 +278,8 @@ const VillageOverviewDesktopItem = () => {
       tabIndex={0}
       className={({ isActive }) =>
         clsx(
-          'flex shrink-0 items-center justify-center shadow-xs hover:shadow-sm rounded-md p-1.5 border relative',
-          'transition-[background-color,border-color,box-shadow,transform] active:scale-95',
+          'flex shrink-0 items-center justify-center rounded-md p-1.5 border relative',
+          'transition-[background-color,border-color,transform] active:scale-95',
           isActive
             ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30'
             : 'border-border bg-card text-foreground hover:bg-accent',

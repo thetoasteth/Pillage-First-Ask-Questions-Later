@@ -1,9 +1,9 @@
 import { Fragment, type ReactNode, use, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuPencil } from 'react-icons/lu';
 import { Link } from 'react-router';
 import type { BuildingId } from '@pillage-first/types/models/building';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
-import { formatNumber } from '@pillage-first/utils/format';
 import {
   type OverviewTrainingBuildingId,
   TroopTrainingQueue,
@@ -14,7 +14,7 @@ import {
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { CageProductionTable } from 'app/(game)/(village-slug)/components/cage-production-table';
-import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
+import { CulturePoints } from 'app/(game)/(village-slug)/components/culture-points';
 import { GatherersHutGatheringExpeditionTable } from 'app/(game)/(village-slug)/components/gatherers-hut-gathering-expedition-table';
 import { HuntersLodgeHuntingPartyTable } from 'app/(game)/(village-slug)/components/hunters-lodge-hunting-party-table';
 import { MainBuildingDemolitionTable } from 'app/(game)/(village-slug)/components/main-building-demolition-table';
@@ -26,19 +26,16 @@ import { VillageConstructionTable } from 'app/(game)/(village-slug)/components/v
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useActiveCelebration } from 'app/(game)/(village-slug)/hooks/use-active-celebration';
 import { useCageProductionQueue } from 'app/(game)/(village-slug)/hooks/use-cage-production-queue';
-import { useCulturePointsProgress } from 'app/(game)/(village-slug)/hooks/use-culture-points-progress';
 import { useEventsByType } from 'app/(game)/(village-slug)/hooks/use-events-by-type';
 import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
-import { usePlayerVillageListing } from 'app/(game)/(village-slug)/hooks/use-player-village-listing';
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { InformationPopover } from 'app/(game)/components/information-popover';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
 import { Alert } from 'app/components/ui/alert';
-import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
-import { Progress } from 'app/components/ui/progress';
+import { buttonVariants } from 'app/components/ui/cvas/button-cva';
 import { Separator } from 'app/components/ui/separator';
 
 const BuildingHeading = ({
@@ -82,16 +79,6 @@ const OverviewPage = () => {
 
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
-  const { playerVillages } = usePlayerVillageListing();
-  const {
-    culturePoints,
-    dailyProduction,
-    availableCulturePoints,
-    availableVillageCount,
-    nextRequirement,
-    nextRequirementAt,
-    progress,
-  } = useCulturePointsProgress();
   const tribe = useTribe();
   const { buildingUpgradeEvents, buildingDowngradeEvents } = use(
     CurrentVillageBuildingQueueContext,
@@ -195,11 +182,6 @@ const OverviewPage = () => {
   const huntersLodgeName = t('BUILDINGS.HUNTERS_LODGE.NAME');
   const gatherersHutName = t('BUILDINGS.GATHERERS_HUT.NAME');
   const townHallName = t('BUILDINGS.TOWN_HALL.NAME');
-
-  const freeExpansionSlots = Math.max(
-    0,
-    availableVillageCount - playerVillages.length,
-  );
 
   const visibleTrainingBuildings = showActiveOnly
     ? activeTrainingBuildingIds
@@ -571,7 +553,28 @@ const OverviewPage = () => {
         </Text>
       </InformationPopover>
       <div className="flex flex-wrap items-center justify-between gap-2 pr-12">
-        <Text as="h1">{t('Village overview')}</Text>
+        <Text
+          as="h1"
+          className="flex min-w-0 items-center gap-2"
+        >
+          <span className="min-w-0 break-all [text-box:trim-both_cap_alphabetic]">
+            {currentVillage.name}
+          </span>
+          {mainBuildingField && mainBuildingField.level > 0 && (
+            <Link
+              to={`../village/${mainBuildingField.id}?tab=village-management`}
+              relative="path"
+              className={buttonVariants({
+                variant: 'ghost',
+                size: 'icon',
+                className: 'shrink-0 text-muted-foreground',
+              })}
+              aria-label={t('Rename village')}
+            >
+              <LuPencil aria-hidden="true" />
+            </Link>
+          )}
+        </Text>
         <fieldset
           aria-label={t('Filter overview sections')}
           className="m-0 inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
@@ -600,65 +603,7 @@ const OverviewPage = () => {
       </div>
 
       <Section>
-        <SectionContent className="gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Text as="h2">{t('Culture points')}</Text>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge
-                variant={freeExpansionSlots > 0 ? 'successive' : 'secondary'}
-                className="tabular-nums"
-              >
-                {t('{{used}} / {{available}} village slots', {
-                  used: formatNumber(playerVillages.length),
-                  available: formatNumber(availableVillageCount),
-                })}
-              </Badge>
-              {freeExpansionSlots > 0 && (
-                <Badge
-                  variant="outline"
-                  className="tabular-nums"
-                >
-                  {t('{{count}} available', { count: freeExpansionSlots })}
-                </Badge>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/35 p-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm tabular-nums">
-              <span className="font-semibold">
-                {formatNumber(Math.floor(availableCulturePoints))} /{' '}
-                {formatNumber(nextRequirement)}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                +{formatNumber(dailyProduction)} / {t('day')} (
-                {t('this village: +{{amount}}', {
-                  amount: formatNumber(
-                    culturePoints.currentVillageCulturePointsProduction,
-                  ),
-                })}
-                )
-              </span>
-            </div>
-            <Progress
-              value={progress}
-              className="h-2"
-            />
-            {nextRequirementAt !== null && (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>
-                  {t('Next village slot (#{{slot}})', {
-                    slot: availableVillageCount + 1,
-                  })}
-                </span>
-                <Countdown
-                  className="font-medium text-foreground"
-                  endsAt={nextRequirementAt}
-                />
-              </div>
-            )}
-          </div>
-        </SectionContent>
+        <CulturePoints />
 
         {queueSections.length === 0 ? (
           <>

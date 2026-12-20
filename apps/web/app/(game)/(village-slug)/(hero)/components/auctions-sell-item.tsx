@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { silverItem } from '@pillage-first/game-assets/items';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
 import { formatNumber } from '@pillage-first/utils/format';
 import { AuctionFilters } from 'app/(game)/(village-slug)/(hero)/components/auction-filters';
+import { AuctionPrice } from 'app/(game)/(village-slug)/(hero)/components/auction-price';
 import { useAuctionFilters } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-auction-filters';
 import { useHeroAuctionSellListings } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-hero-auctions';
 import { ItemTooltip } from 'app/(game)/(village-slug)/(hero)/components/item-tooltip';
@@ -59,9 +59,6 @@ export const AuctionsSellItem = () => {
     useHeroAuctionSellListings();
   const [sellAmounts, setSellAmounts] = useState<Record<number, number>>({});
 
-  const silverAmount =
-    heroInventory.find(({ id }) => id === silverItem.id)?.amount ?? 0;
-
   const filteredInventory = useMemo(() => {
     return heroInventory.filter(({ id }) => {
       return (
@@ -83,12 +80,7 @@ export const AuctionsSellItem = () => {
             )}
           </Text>
         </InformationPopover>
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pr-12">
-          <Text as="h2">{t('Sell items')}</Text>
-          <span className="rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
-            {t('Silver')}: {formatNumber(silverAmount)}
-          </span>
-        </div>
+        <Text as="h2">{t('Sell items')}</Text>
       </SectionContent>
       <SectionContent>
         <AuctionFilters {...auctionFilters} />
@@ -211,7 +203,7 @@ export const AuctionsSellItem = () => {
                         />
                         <PopoverContent
                           align="end"
-                          className="w-60 rounded-lg p-2.5 shadow-xl"
+                          className="w-auto min-w-56 rounded-lg p-2.5 shadow-xl"
                         >
                           <div className="flex flex-col gap-2">
                             <PopoverClose
@@ -230,10 +222,11 @@ export const AuctionsSellItem = () => {
                                   <span className="font-semibold">
                                     {t('Auction (24h)')}
                                   </span>
-                                  <span className="text-xs font-normal opacity-90 tabular-nums">
-                                    {formatNumber(auctionPrice.minimum)}–
-                                    {formatNumber(auctionPrice.maximum)}{' '}
-                                    {t('silver')}
+                                  <span className="text-xs opacity-90 tabular-nums">
+                                    <AuctionPrice
+                                      price={auctionPrice.minimum}
+                                      maximum={auctionPrice.maximum}
+                                    />
                                   </span>
                                 </Button>
                               }
@@ -255,10 +248,11 @@ export const AuctionsSellItem = () => {
                                   <span className="font-semibold">
                                     {t('Instant (now)')}
                                   </span>
-                                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                                    {formatNumber(instantPrice.minimum)}–
-                                    {formatNumber(instantPrice.maximum)}{' '}
-                                    {t('silver')}
+                                  <span className="text-xs text-muted-foreground tabular-nums">
+                                    <AuctionPrice
+                                      price={instantPrice.minimum}
+                                      maximum={instantPrice.maximum}
+                                    />
                                   </span>
                                 </Button>
                               }
@@ -337,11 +331,11 @@ export const AuctionsSellItem = () => {
                         {t(`ITEMS.${item.name}.NAME`)}
                       </ItemTooltip>
                     </TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
+                    <TableCell className="text-right whitespace-nowrap tabular-nums">
                       {formatNumber(listing.amount)}
                     </TableCell>
-                    <TableCell className="text-right font-medium whitespace-nowrap">
-                      {formatNumber(listing.price)}
+                    <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">
+                      <AuctionPrice price={listing.price} />
                     </TableCell>
                     <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
                       <Countdown endsAt={listing.sellsAt} />

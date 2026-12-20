@@ -3,6 +3,7 @@ import { use, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
 import { formatNumber } from '@pillage-first/utils/format';
+import { AuctionPrice } from 'app/(game)/(village-slug)/(hero)/components/auction-price';
 import { useHeroAuctionHistory } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-hero-auction-history';
 import { ItemTooltip } from 'app/(game)/(village-slug)/(hero)/components/item-tooltip';
 import {
@@ -181,8 +182,10 @@ export const AuctionsTradeHistory = () => {
                           : 'text-emerald-700 dark:text-emerald-400',
                       )}
                     >
-                      {isBuy ? '−' : '+'}
-                      {formatNumber(historyEntry.price)}
+                      <span className="inline-flex items-center justify-end gap-0.5">
+                        <span>{isBuy ? '−' : '+'}</span>
+                        <AuctionPrice price={historyEntry.price} />
+                      </span>
                     </TableCell>
                     <TableCell className="hidden text-right text-xs text-muted-foreground whitespace-nowrap sm:table-cell">
                       <span

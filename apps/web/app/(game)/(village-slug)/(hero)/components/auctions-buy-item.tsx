@@ -1,10 +1,10 @@
 import { clsx } from 'clsx';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { silverItem } from '@pillage-first/game-assets/items';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
 import { formatNumber } from '@pillage-first/utils/format';
 import { AuctionFilters } from 'app/(game)/(village-slug)/(hero)/components/auction-filters';
+import { AuctionPrice } from 'app/(game)/(village-slug)/(hero)/components/auction-price';
 import { useAuctionFilters } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-auction-filters';
 import { useHeroAuctionBuyListings } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-hero-auctions';
 import { ItemTooltip } from 'app/(game)/(village-slug)/(hero)/components/item-tooltip';
@@ -57,7 +57,9 @@ import {
 
 type BuySortOption = 'default' | 'price-asc' | 'price-desc' | 'expiring-soon';
 
-export const AuctionsBuyItem = () => {
+type AuctionsBuyItemProps = { silverAmount: number };
+
+export const AuctionsBuyItem = ({ silverAmount }: AuctionsBuyItemProps) => {
   const { t } = useTranslation();
 
   const { page, handlePageChange, ...auctionFilters } = useAuctionFilters();
@@ -69,10 +71,6 @@ export const AuctionsBuyItem = () => {
   const [sortBy, setSortBy] = useState<BuySortOption>('default');
   const [affordableOnly, setAffordableOnly] = useState(false);
   const [hideOwned, setHideOwned] = useState(false);
-
-  const silverAmount =
-    heroInventory.find(({ id }) => id === silverItem.id)?.amount ?? 0;
-
   const filteredListings = useMemo(() => {
     const filtered = buyListings.filter((listing) => {
       if (
@@ -139,12 +137,7 @@ export const AuctionsBuyItem = () => {
             )}
           </Text>
         </InformationPopover>
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pr-12">
-          <Text as="h2">{t('Buy items')}</Text>
-          <span className="rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
-            {t('Silver')}: {formatNumber(silverAmount)}
-          </span>
-        </div>
+        <Text as="h2">{t('Buy items')}</Text>
       </SectionContent>
       <SectionContent>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -292,10 +285,10 @@ export const AuctionsBuyItem = () => {
                     <TableCell
                       className={clsx(
                         'px-2 text-right font-medium whitespace-nowrap tabular-nums',
-                        !canAffordListing && 'text-muted-foreground',
+                        canAffordListing ? 'text-success' : 'text-destructive',
                       )}
                     >
-                      {formatNumber(listing.price)}
+                      <AuctionPrice price={listing.price} />
                     </TableCell>
                     <TableCell className="hidden text-right text-xs text-muted-foreground whitespace-nowrap sm:table-cell">
                       <Countdown endsAt={listing.expiresAt} />

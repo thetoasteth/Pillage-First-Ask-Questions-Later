@@ -17,13 +17,15 @@ import {
 } from '@pillage-first/game-assets/utils/buildings';
 import type { Building } from '@pillage-first/types/models/building';
 import type { Effect } from '@pillage-first/types/models/effect';
-import { formatNumber, formatPercentage } from '@pillage-first/utils/format';
 import {
   type AssessedBuildingRequirement,
   assessBuildingRequirements,
 } from '@pillage-first/utils/game/building-requirements';
 import { VillageBuildingLink } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/village-building-link';
+import { buildingEffectUnits } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/constants/building-benefits';
 import { BuildingFieldContext } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/providers/building-field-context';
+import { combineDefenceEffects } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/utils/combine-defence-effects';
+import { formatBuildingEffectValue } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/utils/format-building-effect-value';
 import { useBuildingActions } from 'app/(game)/(village-slug)/(village)/hooks/use-building-actions';
 import { useResourceAffordabilityEta } from 'app/(game)/(village-slug)/(village)/hooks/use-resource-affordability-eta';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
@@ -420,18 +422,6 @@ const BuildingScheduledConstructionConfirmationDialog = ({
     </Dialog>
   );
 };
-
-const increasingPercentageBuildingEffects = new Set<Effect['id']>([
-  'buildingDurability',
-  'merchantCapacity',
-  'unitSpeedAfter20Fields',
-  'woodProduction',
-  'clayProduction',
-  'ironProduction',
-  'wheatProduction',
-  'defenceBonus',
-]);
-
 type BuildingBenefitProps = {
   effect: CalculatedCumulativeEffect;
   isMaxLevel: boolean;
@@ -509,22 +499,15 @@ const BuildingBenefitItem = ({ label, children }: BuildingBenefitItemProps) => {
 };
 
 const BuildingBenefit = ({ effect, isMaxLevel }: BuildingBenefitProps) => {
-  const { t } = useTranslation();
   const { serverEffectValueByEffectId } = use(BuildingFieldContext);
   const serverEffectValue = serverEffectValueByEffectId.get(effect.effectId);
-  const formattingFn = effect.type === 'base' ? formatNumber : formatPercentage;
   const label = useBenefitLabel(effect);
-
-  const isIncreasing = increasingPercentageBuildingEffects.has(effect.effectId);
-  const isHourlyProduction =
-    effect.type === 'base' && baseProductionEffects.has(effect.effectId);
+  const unit =
+    effect.type === 'base'
+      ? buildingEffectUnits.get(effect.effectId)
+      : undefined;
   const hasChange =
     !isMaxLevel && effect.currentLevelValue !== effect.nextLevelValue;
-
-  const effectModifier =
-    effect.type === 'base' && serverEffectValue !== undefined
-      ? serverEffectValue
-      : 1;
 
   return (
     <BuildingBenefitItem label={label}>
@@ -540,26 +523,22 @@ const BuildingBenefit = ({ effect, isMaxLevel }: BuildingBenefitProps) => {
       <span>
         {hasChange && (
           <span>
-            {formattingFn(
-              Math.abs(effect.currentLevelValue * effectModifier),
-              isIncreasing,
+            {formatBuildingEffectValue(
+              effect,
+              effect.currentLevelValue,
+              serverEffectValue,
             )}
             <span className="mx-0.5">&rarr;</span>
           </span>
         )}
         <span>
-          {formattingFn(
-            Math.abs(
-              isMaxLevel
-                ? effect.currentLevelValue * effectModifier
-                : effect.nextLevelValue * effectModifier,
-            ),
-            isIncreasing,
+          {formatBuildingEffectValue(
+            effect,
+            isMaxLevel ? effect.currentLevelValue : effect.nextLevelValue,
+            serverEffectValue,
           )}
         </span>
-        {isHourlyProduction && (
-          <span className="text-muted-foreground">{t('/h')}</span>
-        )}
+        {unit && <span className="text-muted-foreground">{unit}</span>}
       </span>
     </BuildingBenefitItem>
   );
@@ -579,54 +558,9 @@ export const BuildingBenefits = () => {
     nextLevelCulturePoints,
   } = getBuildingDataForLevel(buildingId, virtualLevel);
 
-  const cumulativeEffects = calculateBuildingEffectValues(
-    building,
-    virtualLevel,
-    tribe,
+  const effectsToShow = combineDefenceEffects(
+    calculateBuildingEffectValues(building, virtualLevel, tribe),
   );
-
-  // In case we have both infantry and cavalry defence, we show combined defence icon instead
-  const shouldCombineEffects =
-    cumulativeEffects.length > 0 &&
-    cumulativeEffects.every(
-      ({ effectId }) =>
-        effectId === 'infantryDefence' || effectId === 'cavalryDefence',
-    );
-
-  const effectsToShow = useMemo(() => {
-    if (shouldCombineEffects) {
-      const staticDefenceEffect = cumulativeEffects.find(
-        ({ effectId, type }) =>
-          type === 'base' &&
-          (effectId === 'infantryDefence' || effectId === 'cavalryDefence'),
-      );
-      const staticDefenceBonusEffect = cumulativeEffects.find(
-        ({ effectId, type }) =>
-          type === 'bonus' &&
-          (effectId === 'infantryDefence' || effectId === 'cavalryDefence'),
-      );
-
-      const effects: CalculatedCumulativeEffect[] = [];
-
-      if (staticDefenceEffect) {
-        effects.push({
-          ...staticDefenceEffect,
-          effectId: 'defence',
-        } satisfies CalculatedCumulativeEffect);
-      }
-
-      if (staticDefenceBonusEffect) {
-        effects.push({
-          ...staticDefenceBonusEffect,
-          effectId: 'defenceBonus',
-        } satisfies CalculatedCumulativeEffect);
-      }
-
-      return effects;
-    }
-
-    return cumulativeEffects;
-  }, [shouldCombineEffects, cumulativeEffects]);
 
   return (
     <section className="flex flex-col gap-2 justify-center">
@@ -674,6 +608,7 @@ export const BuildingBenefits = () => {
                 <span>{nextLevelCulturePoints}</span>
               </span>
             )}
+            {t('/day')}
           </span>
         </BuildingBenefitItem>
         {effectsToShow.map((effect) => (
