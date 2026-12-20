@@ -108,7 +108,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ### On-Map Village Arrange Mode (Free Drag, Horizontal Flip & Cross-Device Sync)
 
-- **What changed:** Added an **Arrange village** toggle next to the top-right level-badge eye button on the Village screen so you can freely drag buildings and empty `+` plots inside the courtyard, flip any building horizontally (`↔`), or reset back to defaults.
+- **What changed:** Added an **Arrange village** toggle next to the top-right level-badge eye button on the Village screen so you can freely drag buildings and empty `+` plots inside the courtyard, flip any building horizontally (`↔`), or reset back to defaults, and removed the redundant **Main Building → Village management → Rearrange buildings** tab.
 - **Why it helps:** Lets you customize how your village looks and orient entrances toward the central plaza or roads without leaving the illustrated map or breaking upstream slot mechanics.
 - **How it works:**
   - Dragging clamps automatically inside a wall-safe courtyard ellipse clear of the perimeter walls, all four gatehouses, and the central Main Building (`#38`), updating 2.5D depth sorting (`z-index`) live as you drag.
@@ -142,7 +142,6 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 - **What changed:** Enforced that the Main Building can only be built in or kept on center slot `38` on both frontend and backend, keeping village layouts anchored around the center castle.
 - **Key files:**
-  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/main-building/components/utils/building-field-rearrangement.ts`
   - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-construction-tabs.tsx`
   - `packages/api/src/utils/buildings.ts`
 
@@ -225,7 +224,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ### Live Send-Troops, Marketplace & Building Affordability Planning Aids
 
-- **What changed:** Added a live target/distance/travel-time/arrival/carry-capacity preview bar to Send Troops, live selected-resource/merchant/travel-time summary plus **Split evenly** & **Clear** buttons in Marketplace, time-to-afford countdowns on building costs and field tooltips, search + **Buildable now** filtering and thumbnails on Construction Tabs, illustrated Rearrange Buildings preview with lock badges, and Hero/village-defense prefill + stale-result notice in the Combat Simulator.
+- **What changed:** Added a live target/distance/travel-time/arrival/carry-capacity preview bar to Send Troops, live selected-resource/merchant/travel-time summary plus **Split evenly** & **Clear** buttons in Marketplace, time-to-afford countdowns on building costs and field tooltips, search + **Buildable now** filtering and thumbnails on Construction Tabs, and Hero/village-defense prefill + stale-result notice in the Combat Simulator.
 - **Why it helps:** Eliminates clicking through confirmation modals just to check travel durations, merchant usage, or when a building becomes affordable.
 - **Key files:**
   - `apps/web/app/(game)/(village-slug)/components/send-troops/components/troop-selection-form.tsx`

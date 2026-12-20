@@ -188,3 +188,4 @@
 - Sync upstream/master building benefit units, auction silver balance and price colors, village overview rename link, and shared culture points display
 - Remove enclosed white background cutouts across building and resource illustrations and thumbnails
 - Regenerate all six tribe village README preview images using current wall-safe courtyard coordinates and cleaned sprites
+- Remove redundant Rearrange buildings tab from Main Building Village management in favor of on-map Arrange village mode
