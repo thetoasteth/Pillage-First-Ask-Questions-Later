@@ -186,3 +186,4 @@
 - Rewrite README.md for Pockets Edition and remove confusing upstream Netlify self-hosting instructions
 - Harden Pocket server stream error handling, clean SIGTERM shutdown, and crash diagnostics
 - Sync upstream/master building benefit units, auction silver balance and price colors, village overview rename link, and shared culture points display
+- Remove enclosed white background cutouts across building and resource illustrations and thumbnails
