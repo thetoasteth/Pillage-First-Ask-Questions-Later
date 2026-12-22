@@ -9,7 +9,7 @@ import type {
 } from '@pillage-first/types/api-events';
 import type { Server } from '@pillage-first/types/models/server';
 import type { Tribe } from '@pillage-first/types/models/tribe';
-import type { Troop } from '@pillage-first/types/models/troop';
+import { getTroopAmount } from '@pillage-first/types/models/troop';
 import type { Village } from '@pillage-first/types/models/village';
 import { formatNumber } from '@pillage-first/utils/format';
 import {
@@ -122,16 +122,6 @@ const getTileCoordinates = (
   tileId: number,
   mapSize: Server['configuration']['mapSize'],
 ) => tileIdToCoordinates(tileId, mapSize);
-
-const getTroopAmount = (troops: Troop[]) => {
-  let troopAmount = 0;
-
-  for (const troop of troops) {
-    troopAmount += troop.amount;
-  }
-
-  return troopAmount;
-};
 
 const getGatheredResourcesText = (
   troopAmount: number,

@@ -21,8 +21,10 @@ import createBattleReportStolenItemsTable from '../schemas/battle-report-stolen-
 import createBattleReportUnitsTable from '../schemas/battle-report-units-schema.sql?raw';
 import createBattleReportsTable from '../schemas/battle-reports-schema.sql?raw';
 import createCulturePointsTable from '../schemas/culture-points-schema.sql?raw';
+import createEventsTable from '../schemas/events-schema.sql?raw';
 import createFactionReputationTable from '../schemas/faction-reputation-schema.sql?raw';
 import createFiltersTable from '../schemas/filters-schema.sql?raw';
+import createHeroAuctionBuyListingsTable from '../schemas/hero-auction-buy-listings-schema.sql?raw';
 import createEnemyCasualtyTotalsTable from '../schemas/history-tables/enemy-casualty-totals-schema.sql?raw';
 import createGatheringResourceTotalsTable from '../schemas/history-tables/gathering-resource-totals-schema.sql?raw';
 import createHuntingCaptureHistoryTable from '../schemas/history-tables/hunting-capture-history-schema.sql?raw';
@@ -31,94 +33,24 @@ import createEffectIdsTable from '../schemas/lookup-tables/effect-ids-schema.sql
 import createEffectScopeIdsTable from '../schemas/lookup-tables/effect-scope-ids-schema.sql?raw';
 import createEffectTypeIdsTable from '../schemas/lookup-tables/effect-type-ids-schema.sql?raw';
 import createOasisCaptureFailureReasonIdsTable from '../schemas/lookup-tables/oasis-capture-failure-reason-ids-schema.sql?raw';
-import createReportOutcomeIdsTable from '../schemas/lookup-tables/report-outcome-ids-schema.sql?raw';
-import createReportTypeIdsTable from '../schemas/lookup-tables/report-type-ids-schema.sql?raw';
 import createVillageConquestFailureReasonIdsTable from '../schemas/lookup-tables/village-conquest-failure-reason-ids-schema.sql?raw';
 import createMovementReportUnitsTable from '../schemas/movement-report-units-schema.sql?raw';
 import createNotificationPreferencesTable from '../schemas/notification-preferences-schema.sql?raw';
+import createOasisClearCountsTable from '../schemas/oasis-clear-counts-schema.sql?raw';
 import createQuestsTable from '../schemas/quests-schema.sql?raw';
 import createReportGenerationSettingsTable from '../schemas/report-generation-settings-schema.sql?raw';
 import createReportTagsTable from '../schemas/report-tags-schema.sql?raw';
-import createScheduledConstructionCancellationReportsTable from '../schemas/scheduled-construction-cancellation-reports-schema.sql?raw';
 import createScoutingReportAttackerUnitsTable from '../schemas/scouting-report-attacker-units-schema.sql?raw';
 import createScoutingReportStructuresTable from '../schemas/scouting-report-structures-schema.sql?raw';
 import createScoutingReportUnitsTable from '../schemas/scouting-report-units-schema.sql?raw';
 import createTradeRoutesTable from '../schemas/trade-routes-schema.sql?raw';
-import createUnitImprovementReportsTable from '../schemas/unit-improvement-reports-schema.sql?raw';
-import createUnitResearchReportsTable from '../schemas/unit-research-reports-schema.sql?raw';
-import createVillageFoundingReportsTable from '../schemas/village-founding-reports-schema.sql?raw';
 import createWoundedTroopsTable from '../schemas/wounded-troops-schema.sql?raw';
-import { filtersSeeder } from '../seeders/filters-seeder';
 import { oasisCaptureFailureReasonIdsSeeder } from '../seeders/oasis-capture-failure-reason-ids-seeder';
+import { oasisTroopSeeder } from '../seeders/troop-seeder';
 import { villageConquestFailureReasonIdsSeeder } from '../seeders/village-conquest-failure-reason-ids-seeder';
 import { setupGlobalWriteTriggers } from '../triggers/global-write-triggers';
 import createReportRetentionTriggers from '../triggers/report-retention-triggers.sql?raw';
 import { migrateTo } from './migrate-db';
-
-const indexesMissedBySingleStatementExec = [
-  'CREATE INDEX IF NOT EXISTS idx_battle_report_buildings_report ON battle_report_buildings(report_id);',
-  'CREATE INDEX IF NOT EXISTS idx_battle_report_participants_battle ON battle_report_participants(battle_id);',
-  'CREATE INDEX IF NOT EXISTS idx_bookmarks_building_id ON bookmarks(building_id);',
-  'CREATE INDEX IF NOT EXISTS idx_bookmarks_village_id ON bookmarks(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_building_ids_building ON building_ids(building);',
-  'CREATE INDEX IF NOT EXISTS idx_building_level_change_history_building_id ON building_level_change_history(building_id);',
-  'CREATE INDEX IF NOT EXISTS idx_building_level_change_history_village_id ON building_level_change_history(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_effect_ids_effect ON effect_ids(effect);',
-  'CREATE INDEX IF NOT EXISTS idx_effects_resource_site_resources ON effects(effect_id, scope_id, tile_id, source_specifier, source_id, type_id, value);',
-  'CREATE INDEX IF NOT EXISTS idx_effects_tile_effect_scope_spec ON effects(effect_id, tile_id, scope_id, source_specifier);',
-  'CREATE INDEX IF NOT EXISTS idx_effects_tile_id ON effects(tile_id);',
-  'CREATE INDEX IF NOT EXISTS idx_events_resolves_at ON events (resolves_at);',
-  'CREATE INDEX IF NOT EXISTS idx_events_type ON events (type);',
-  'CREATE INDEX IF NOT EXISTS idx_events_village_id ON events(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_faction_ids_faction ON faction_ids(faction);',
-  'CREATE INDEX IF NOT EXISTS idx_faction_reputation_source_faction_id ON faction_reputation (source_faction_id);',
-  'CREATE INDEX IF NOT EXISTS idx_faction_reputation_target_faction_id ON faction_reputation (target_faction_id);',
-  'CREATE INDEX IF NOT EXISTS idx_farm_list_tiles_farm_list_id ON farm_list_tiles(farm_list_id);',
-  'CREATE INDEX IF NOT EXISTS idx_farm_list_tiles_tile_id ON farm_list_tiles(tile_id);',
-  'CREATE INDEX IF NOT EXISTS idx_farm_lists_village_id ON farm_lists(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_hero_adventures_hero_id ON hero_adventures(hero_id);',
-  'CREATE INDEX IF NOT EXISTS idx_hero_equipped_items_hero_id ON hero_equipped_items(hero_id);',
-  'CREATE INDEX IF NOT EXISTS idx_hero_inventory_hero_id ON hero_inventory(hero_id);',
-  'CREATE INDEX IF NOT EXISTS idx_hero_selectable_attributes_hero_id ON hero_selectable_attributes(hero_id);',
-  'CREATE INDEX IF NOT EXISTS idx_heroes_player_id ON heroes(player_id);',
-  'CREATE INDEX IF NOT EXISTS idx_heroes_village_id ON heroes(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_loyalties_tile_id ON loyalties(tile_id);',
-  'CREATE INDEX IF NOT EXISTS idx_map_filters_player_id ON map_filters(player_id);',
-  'CREATE INDEX IF NOT EXISTS idx_map_markers_player_id ON map_markers (player_id);',
-  'CREATE INDEX IF NOT EXISTS idx_map_markers_tile_id ON map_markers (tile_id);',
-  'CREATE INDEX IF NOT EXISTS idx_oasis_resource_bonus ON oasis(resource_id, bonus);',
-  'CREATE INDEX IF NOT EXISTS idx_oasis_village_id ON oasis(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_players_faction_id ON players (faction_id);',
-  'CREATE INDEX IF NOT EXISTS idx_preferences_player_id ON preferences(player_id);',
-  'CREATE INDEX IF NOT EXISTS idx_quests_quest_id ON quests (quest_id);',
-  'CREATE INDEX IF NOT EXISTS idx_quests_village_id_notnull ON quests(village_id) WHERE village_id IS NOT NULL;',
-  'CREATE INDEX IF NOT EXISTS idx_report_type_ids_report_type ON report_type_ids(report_type);',
-  'CREATE INDEX IF NOT EXISTS idx_reports_village_timestamp ON reports(village_id, timestamp DESC);',
-  'CREATE INDEX IF NOT EXISTS idx_resource_ids_resource ON resource_ids(resource);',
-  'CREATE INDEX IF NOT EXISTS idx_scheduled_building_construction_cancellation_history_village_id ON scheduled_building_construction_cancellation_history(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_scheduled_building_upgrades_field_level ON scheduled_building_upgrades (village_id, building_field_id, level);',
-  'CREATE INDEX IF NOT EXISTS idx_scheduled_building_upgrades_village_order ON scheduled_building_upgrades (village_id, queue_position);',
-  'CREATE INDEX IF NOT EXISTS idx_tile_type_ids_type ON tile_type_ids(type);',
-  'CREATE INDEX IF NOT EXISTS idx_tiles_type_xy ON tiles(type_id, x, y);',
-  'CREATE INDEX IF NOT EXISTS idx_tiles_xy ON tiles(x, y);',
-  'CREATE INDEX IF NOT EXISTS idx_trapper_cages_village_id_unit_id ON trapper_cages (village_id, unit_id);',
-  'CREATE INDEX IF NOT EXISTS idx_tribe_ids_tribe ON tribe_ids(tribe);',
-  'CREATE INDEX IF NOT EXISTS idx_troops_source_tile_id ON troops (source_tile_id);',
-  'CREATE INDEX IF NOT EXISTS idx_troops_tile_id ON troops (tile_id);',
-  'CREATE INDEX IF NOT EXISTS idx_troops_tile_unit ON troops(tile_id, unit_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_improvement_history_player_id ON unit_improvement_history(player_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_improvement_history_unit_id ON unit_improvement_history(unit_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_improvements_unit_id ON unit_improvements(unit_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_research_history_unit_id ON unit_research_history(unit_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_research_history_village_id ON unit_research_history(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_research_unit_id ON unit_research(unit_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_training_history_building_id ON unit_training_history(building_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_training_history_unit_id ON unit_training_history(unit_id);',
-  'CREATE INDEX IF NOT EXISTS idx_unit_training_history_village_id ON unit_training_history(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_village_founding_history_tile_id ON village_founding_history(tile_id);',
-  'CREATE INDEX IF NOT EXISTS idx_village_founding_history_village_id ON village_founding_history(village_id);',
-  'CREATE INDEX IF NOT EXISTS idx_wounded_troops_unit_id ON wounded_troops(unit_id);',
-];
 
 // This function should only contain db upgrades between app's minor version bumps. At that point, these DB changes
 // should already be part of the new schema, so contents of this function should be deleted
@@ -147,102 +79,6 @@ export const upgradeDb = (
       databaseVersion,
     );
   };
-
-  migrate('0.4.70', (db) => {
-    db.transaction((tx) => {
-      tx.execMulti({ sql: indexesMissedBySingleStatementExec.join('\n') });
-
-      tx.exec({ sql: 'REINDEX;' });
-    });
-
-    db.exec({ sql: 'VACUUM;' });
-  });
-
-  migrate('0.4.71', (db) => {
-    db.exec({ sql: 'PRAGMA foreign_keys = OFF;' });
-    db.exec({ sql: 'PRAGMA legacy_alter_table = ON;' });
-
-    try {
-      db.transaction((tx) => {
-        tx.exec({
-          sql: 'DROP INDEX IF EXISTS idx_report_type_ids_report_type;',
-        });
-        tx.exec({
-          sql: 'ALTER TABLE report_type_ids RENAME TO report_type_ids_old;',
-        });
-        tx.execMulti({ sql: createReportTypeIdsTable });
-        tx.exec({
-          sql: `
-            INSERT INTO report_type_ids (id, report_type)
-            SELECT id, report_type
-            FROM report_type_ids_old;
-          `,
-        });
-        tx.exec({
-          sql: `
-            INSERT OR IGNORE INTO report_type_ids (report_type)
-            VALUES
-              ('unitResearch'),
-              ('unitImprovement'),
-              ('villageFounded'),
-              ('scheduledConstructionCancellation');
-          `,
-        });
-        tx.exec({ sql: 'DROP TABLE report_type_ids_old;' });
-
-        tx.exec({
-          sql: 'ALTER TABLE report_outcome_ids RENAME TO report_outcome_ids_old;',
-        });
-        tx.exec({ sql: createReportOutcomeIdsTable });
-        tx.exec({
-          sql: `
-            INSERT INTO report_outcome_ids (id, report_outcome)
-            SELECT id, report_outcome
-            FROM report_outcome_ids_old;
-          `,
-        });
-        tx.exec({
-          sql: `
-            INSERT OR IGNORE INTO report_outcome_ids (report_outcome)
-            VALUES
-              ('unitResearched'),
-              ('unitImproved'),
-              ('villageFounded'),
-              ('scheduledConstructionCancelled');
-          `,
-        });
-        tx.exec({ sql: 'DROP TABLE report_outcome_ids_old;' });
-      });
-    } finally {
-      db.exec({ sql: 'PRAGMA legacy_alter_table = OFF;' });
-      db.exec({ sql: 'PRAGMA foreign_keys = ON;' });
-    }
-
-    db.execMulti({ sql: createUnitResearchReportsTable });
-    db.execMulti({ sql: createUnitImprovementReportsTable });
-    db.execMulti({ sql: createVillageFoundingReportsTable });
-    db.execMulti({ sql: createScheduledConstructionCancellationReportsTable });
-    db.execMulti({ sql: createFiltersTable });
-
-    filtersSeeder(db);
-
-    db.execMulti({
-      sql: `
-        DROP TRIGGER IF EXISTS trg_unit_improvement_history_update;
-        DROP TRIGGER IF EXISTS trg_unit_improvement_history_insert;
-        DROP TRIGGER IF EXISTS trg_unit_research_history_insert;
-        DROP TABLE IF EXISTS unit_improvement_history;
-        DROP TABLE IF EXISTS unit_research_history;
-        DROP TABLE IF EXISTS village_founding_history;
-      `,
-    });
-
-    db.exec({
-      sql: 'DROP TRIGGER IF EXISTS reports_delete_details_before_delete;',
-    });
-
-    setupGlobalWriteTriggers(db);
-  });
 
   migrate('0.4.72', (db) => {
     db.exec({
@@ -1088,6 +924,90 @@ export const upgradeDb = (
       });
 
       tx.execMulti({ sql: createNotificationPreferencesTable });
+    });
+  });
+
+  migrate('0.4.91', (db) => {
+    db.transaction((tx) => {
+      tx.execMulti({
+        sql: `
+          DELETE FROM bookmarks WHERE tab_name = 'default';
+
+          DELETE FROM quests
+          WHERE village_id IS NULL
+            AND (
+              quest_id GLOB 'queuedTroopCountById-*_CHIEF-[0-9]*'
+              OR quest_id GLOB 'queuedTroopCountById-*_SETTLER-[0-9]*'
+            );
+
+          -- Copy the original IDs so SQLite starts the sequence above existing offers.
+          ALTER TABLE hero_auction_buy_listings RENAME TO old_hero_auction_buy_listings;
+          ${createHeroAuctionBuyListingsTable}
+          INSERT INTO hero_auction_buy_listings (id, item_id, amount, price, expires_at)
+          SELECT id, item_id, amount, price, expires_at FROM old_hero_auction_buy_listings;
+          DROP TABLE old_hero_auction_buy_listings;
+
+          ALTER TABLE events RENAME TO old_events;
+          DROP INDEX IF EXISTS idx_events_resolves_at;
+          DROP INDEX IF EXISTS idx_events_type;
+          DROP INDEX IF EXISTS idx_events_village_id;
+
+          ${createEventsTable}
+
+          INSERT INTO events (id, type, starts_at, duration, village_id, meta)
+          SELECT id, type, starts_at, duration, village_id, meta FROM old_events;
+          DROP TABLE old_events;
+
+          UPDATE events
+          SET meta = json_set(meta, '$.troops', json((
+            SELECT json_group_object(unit, amount)
+            FROM (
+              SELECT value ->> '$.unitId' AS unit, SUM(value ->> '$.amount') AS amount
+              FROM json_each(events.meta, '$.troops')
+              GROUP BY unit
+            )
+          )))
+          WHERE type IN (
+            'troopMovementReinforcements', 'troopMovementRelocation',
+            'troopMovementReturn', 'troopMovementFindNewVillage',
+            'troopMovementAttack', 'troopMovementRaid',
+            'troopMovementOasisOccupation', 'troopMovementAdventure',
+            'gatherersHutGatheringTrip'
+          ) AND json_type(meta, '$.troops') = 'array';
+        `,
+      });
+
+      tx.execMulti({ sql: createOasisClearCountsTable });
+
+      tx.exec({
+        sql: `
+          DELETE FROM troops
+          WHERE tile_id = source_tile_id
+            AND tile_id IN (SELECT tile_id FROM oasis);
+        `,
+      });
+
+      const seed = tx.selectValue({
+        sql: 'SELECT seed FROM servers',
+        schema: z.string(),
+      })!;
+
+      oasisTroopSeeder(tx, seed);
+
+      setupGlobalWriteTriggers(tx);
+    });
+  });
+
+  migrate('0.4.92', (db) => {
+    // SQLite can lose the JSON subtype across the 0.4.91 scalar subquery.
+    // Repair pending movements and gathering trips that stored a quoted map.
+    db.exec({
+      sql: `
+        UPDATE events
+        SET meta = json_set(meta, '$.troops', json(meta ->> '$.troops'))
+        WHERE json_type(meta, '$.troops') = 'text'
+          AND json_type(meta ->> '$.troops') = 'object';
+      `,
     });
   });
 

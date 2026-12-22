@@ -608,7 +608,7 @@ export const BuildingBenefits = () => {
                 <span>{nextLevelCulturePoints}</span>
               </span>
             )}
-            {t('/day')}
+            <span>{t('/day')}</span>
           </span>
         </BuildingBenefitItem>
         {effectsToShow.map((effect) => (

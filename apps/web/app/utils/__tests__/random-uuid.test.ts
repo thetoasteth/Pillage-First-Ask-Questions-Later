@@ -1,13 +1,11 @@
 // @vitest-environment happy-dom
-import { RouterContextProvider } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { sessionContext } from 'app/context/session';
-import { clientSessionMiddleware } from 'app/middleware/client-session-middleware';
 import {
   getCookie,
   setCookie,
   UI_COLOR_SCHEME_COOKIE_NAME,
 } from 'app/utils/device';
+import { acquireGameWorldLock, isGameWorldLocked } from 'app/utils/middleware';
 import { randomUuid } from 'app/utils/random-uuid';
 
 const uuidV4Pattern =
@@ -48,28 +46,12 @@ describe('non-secure HTTP context compatibility', () => {
     expect(generated).toMatch(uuidV4Pattern);
   });
 
-  test('clientSessionMiddleware assigns a sessionId without crypto.randomUUID', async () => {
-    vi.stubGlobal('crypto', {
-      getRandomValues: (bytes: Uint8Array) => {
-        bytes.fill(0xab);
-        return bytes;
-      },
-    });
+  test('game world lock helpers degrade gracefully when navigator.locks is unavailable over HTTP', async () => {
+    vi.stubGlobal('navigator', {});
 
-    const context = new RouterContextProvider();
-    await clientSessionMiddleware(
-      {
-        context,
-        params: { '*': '' },
-        pattern: '/game-worlds',
-        request: new Request('http://192.168.1.50:8080/game-worlds'),
-        url: new URL('http://192.168.1.50:8080/game-worlds'),
-      },
-      async () => ({}),
-    );
-
-    const session = context.get(sessionContext);
-    expect(session.sessionId).toMatch(uuidV4Pattern);
+    expect(await isGameWorldLocked('test-world')).toBe(false);
+    const release = await acquireGameWorldLock('test-world');
+    await expect(release()).resolves.toBeUndefined();
   });
 
   test('setCookie and getCookie work via document.cookie when cookieStore is unavailable', async () => {

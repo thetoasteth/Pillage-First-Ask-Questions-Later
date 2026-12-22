@@ -21,6 +21,7 @@ import {
   calculateDistanceBetweenTiles,
   tileIdToCoordinates,
 } from '@pillage-first/utils/map';
+import { getSelectedTroopAmounts } from 'app/(game)/(village-slug)/components/send-troops/utils/troop-form';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useEffects } from 'app/(game)/(village-slug)/hooks/use-effects';
 import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
@@ -259,31 +260,21 @@ const TroopConfirmationMovementDetails = ({
 
   const resolvedOriginTileId = originTileId ?? currentVillage.tileId;
 
-  const selectedTroops = useMemo(() => {
-    return formData.units.filter((u) => u.selected > 0);
-  }, [formData.units]);
-
   const travelDuration = useMemo(() => {
     return calculateTravelDuration({
       originTileId: resolvedOriginTileId,
       targetTileId: formData.target.tileId,
       mapSize,
-      troops: selectedTroops.map((t) => ({
-        unitId: t.unitId,
-        amount: t.selected,
-        tileId: currentVillage.tileId,
-        sourceTileId: currentVillage.tileId,
-      })),
+      troops: getSelectedTroopAmounts(formData.units),
       effects,
       heroSpeed: hero.stats.speed,
     });
   }, [
-    currentVillage,
     formData.target.tileId,
     hero.stats.speed,
     mapSize,
     resolvedOriginTileId,
-    selectedTroops,
+    formData.units,
     effects,
   ]);
 
@@ -298,12 +289,15 @@ const TroopConfirmationMovementDetails = ({
   const totalCarryCapacity = useMemo(() => {
     let total = 0;
 
-    for (const unit of selectedTroops) {
-      total += unit.selected * getUnitDefinition(unit.unitId).unitCarryCapacity;
+    for (const unit of formData.units) {
+      if (unit.selected > 0) {
+        total +=
+          unit.selected * getUnitDefinition(unit.unitId).unitCarryCapacity;
+      }
     }
 
     return total;
-  }, [selectedTroops]);
+  }, [formData.units]);
 
   const targetCoordinates = useMemo(() => {
     if (formData.target.x !== undefined && formData.target.y !== undefined) {

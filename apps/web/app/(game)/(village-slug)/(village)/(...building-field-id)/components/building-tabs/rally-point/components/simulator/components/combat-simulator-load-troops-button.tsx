@@ -3,7 +3,6 @@ import { use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GiVisoredHelm } from 'react-icons/gi';
 import { sortTroops } from '@pillage-first/game-assets/utils/troops';
-import type { HeroItem } from '@pillage-first/types/models/hero-item';
 import { useUnitImprovement } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/unit-production-buildings/components/hooks/use-unit-improvement';
 import { isWallBuilding } from 'app/(game)/(village-slug)/(village)/components/village-backdrop';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
@@ -15,13 +14,7 @@ import { trapperCagesCacheKey } from 'app/(game)/constants/query-keys';
 import { ApiContext } from 'app/(game)/providers/api-context';
 import { Button } from 'app/components/ui/button';
 import { CombatSimulatorContext } from '../providers/combat-simulator-context';
-import type { CombatSimulatorHeroItemSlot } from '../utils/combat-simulator-form';
-
-const simulatorHeroSlots = new Set<CombatSimulatorHeroItemSlot>([
-  'right-hand',
-  'left-hand',
-  'torso',
-]);
+import { getSimulatorHeroFormValues } from '../utils/combat-simulator-form';
 
 export const CombatSimulatorLoadTroopsButton = () => {
   const { t } = useTranslation();
@@ -73,27 +66,11 @@ export const CombatSimulatorLoadTroopsButton = () => {
       smithyImprovementLevel: levelByUnitId.get(troop.unitId) ?? 0,
     }));
 
-    const hasHero = troops.some(
-      ({ unitId, amount }) => unitId === 'HERO' && amount > 0,
+    const heroStats = getSimulatorHeroFormValues(
+      hero.stats.health,
+      hero.selectableAttributes,
+      heroLoadout,
     );
-
-    const itemIdsBySlot: Partial<
-      Record<CombatSimulatorHeroItemSlot, HeroItem['id']>
-    > = {};
-    for (const entry of heroLoadout) {
-      if (simulatorHeroSlots.has(entry.slot as CombatSimulatorHeroItemSlot)) {
-        itemIdsBySlot[entry.slot as CombatSimulatorHeroItemSlot] = entry.itemId;
-      }
-    }
-
-    const heroStats = {
-      hp: Math.max(1, Math.round(hero.stats.health)),
-      strength: hero.selectableAttributes.attackPower,
-      attackBonus: hero.selectableAttributes.attackBonus,
-      defenceBonus: hero.selectableAttributes.defenceBonus,
-      mounted: heroLoadout.some((entry) => entry.slot === 'horse'),
-      itemIdsBySlot,
-    };
 
     const maxBuildingLevel = (
       predicate: (
@@ -114,9 +91,7 @@ export const CombatSimulatorLoadTroopsButton = () => {
         setAttackerTribe(tribe);
       }
       setAttackerTroops(troops);
-      if (hasHero) {
-        setAttackerHeroStats(heroStats);
-      }
+      setAttackerHeroStats(heroStats);
       if (tribe === 'teutons') {
         setAttackerBreweryLevel(
           maxBuildingLevel(({ buildingId }) => buildingId === 'BREWERY'),
@@ -127,9 +102,7 @@ export const CombatSimulatorLoadTroopsButton = () => {
         setDefenderTribe(tribe);
       }
       setDefenderTroops(troops);
-      if (hasHero) {
-        setDefenderHeroStats(heroStats);
-      }
+      setDefenderHeroStats(heroStats);
       setDefenderWallLevel(
         maxBuildingLevel(({ buildingId }) => isWallBuilding(buildingId)),
       );

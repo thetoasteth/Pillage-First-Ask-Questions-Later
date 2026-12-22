@@ -37,6 +37,7 @@ import { Form } from 'app/components/ui/form';
 import { getFormErrorBag } from 'app/utils/forms';
 import { formatTime } from 'app/utils/time';
 import type { BaseTroopFormValues, UnitSelection } from '../utils/schema';
+import { getSelectedTroopAmounts } from '../utils/troop-form';
 import { ArrivalTime } from './arrival-time';
 import { CoordinateSelector, PlayerVillageSelector } from './target-selectors';
 import { UnitSelectionActions } from './unit-selection-actions';
@@ -132,12 +133,7 @@ const LiveMovementSummary = ({
       originTileId: currentVillage.tileId,
       targetTileId,
       mapSize,
-      troops: selectedUnits.map((unit) => ({
-        unitId: unit.unitId,
-        amount: unit.selected,
-        tileId: currentVillage.tileId,
-        sourceTileId: currentVillage.tileId,
-      })),
+      troops: getSelectedTroopAmounts(selectedUnits),
       effects,
       heroSpeed: hero.stats.speed,
     });

@@ -23,13 +23,11 @@ import { reportError } from 'app/instrumentation/report-error';
 
 type ApiProviderProps = {
   serverSlug: Server['slug'];
-  sessionId?: string | null;
 };
 
 export const ApiProvider = ({
   children,
   serverSlug,
-  sessionId = null,
 }: PropsWithChildren<ApiProviderProps>) => {
   const queryClient = useQueryClient();
   const {
@@ -42,7 +40,7 @@ export const ApiProvider = ({
     subscribeToResync,
     syncNow,
     wakeWorld,
-  } = useApiWorker(serverSlug, sessionId);
+  } = useApiWorker(serverSlug);
 
   useUpdateGameWorldListing(serverSlug);
 

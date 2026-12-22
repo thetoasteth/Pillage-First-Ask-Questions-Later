@@ -13,7 +13,10 @@ import {
 import type { HeroResourceToProduce } from '@pillage-first/types/models/hero';
 import { formatNumber } from '@pillage-first/utils/format';
 import { HeroRevival } from 'app/(game)/(village-slug)/(hero)/components/hero-revival';
-import { allocateHeroAttributePoints } from 'app/(game)/(village-slug)/(hero)/components/utils/hero-attribute-points';
+import {
+  allocateHeroAttributePoints,
+  getHeroAllocationStats,
+} from 'app/(game)/(village-slug)/(hero)/components/utils/hero-attribute-points';
 import {
   Section,
   SectionContent,
@@ -53,8 +56,33 @@ const RESOURCE_OPTIONS: Array<{
   { value: 'wheat', labelKey: 'Wheat', icons: ['wheat'] },
 ];
 
+type StatValueProps = {
+  value: number;
+  gain: number;
+  percentage?: boolean;
+};
+
+const StatValue = ({ value, gain, percentage = false }: StatValueProps) => {
+  const { i18n } = useTranslation();
+
+  const format = (amount: number) => {
+    return percentage
+      ? `${amount.toFixed(1)}%`
+      : amount.toLocaleString(i18n.language);
+  };
+
+  return (
+    <>
+      {format(value)}
+      {gain > 0 && (
+        <span className="text-success whitespace-nowrap">{` (+${format(gain)})`}</span>
+      )}
+    </>
+  );
+};
+
 export const HeroAttributes = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     hero,
     isHeroAlive,
@@ -94,23 +122,14 @@ export const HeroAttributes = () => {
     damageReduction,
     speed,
     natarianAttackBonus,
-    attackBonus,
-    defenceBonus,
   } = stats;
 
-  const { level, expToNextLevel, percentToNextLevel } =
+  const { level, currentLevelExp, expToNextLevel, percentToNextLevel } =
     calculateHeroLevel(experience);
+  const earnedXp = experience - currentLevelExp;
+  const requiredXp = earnedXp + expToNextLevel;
   const gameWorldSpeed = server.configuration.speed;
   const effectiveHealthRegeneration = healthRegeneration * gameWorldSpeed;
-  const sharedProduction =
-    selectableAttributes.resourceProduction *
-    sharedProductionPerPoint *
-    gameWorldSpeed;
-  const focusedProduction =
-    selectableAttributes.resourceProduction *
-    focusedProductionPerPoint *
-    gameWorldSpeed;
-
   const [attributes, setAttributes] = useState(selectableAttributes);
 
   const {
@@ -159,30 +178,23 @@ export const HeroAttributes = () => {
   const freePoints = availableAttributePoints - totalSpentPoints;
   const hasStagedChanges = totalSpentPoints !== initialSpentPoints;
 
-  const attackPowerDelta =
-    attributes.attackPower - selectableAttributes.attackPower;
-  const attackBonusDelta =
-    attributes.attackBonus - selectableAttributes.attackBonus;
-  const defenceBonusDelta =
-    attributes.defenceBonus - selectableAttributes.defenceBonus;
-  const resourceProductionDelta =
-    attributes.resourceProduction - selectableAttributes.resourceProduction;
-
-  const strengthPreviewDelta = attackPowerDelta * strengthPerPoint;
-  const attackBonusPreviewDelta = attackBonusDelta * 0.2;
-  const defenceBonusPreviewDelta = defenceBonusDelta * 0.2;
   const currentProductionPerPoint =
     resourceToProduce === 'shared'
       ? sharedProductionPerPoint
       : focusedProductionPerPoint;
-  const currentResourceBonus =
-    selectableAttributes.resourceProduction *
-    currentProductionPerPoint *
-    gameWorldSpeed;
-  const resourceBonusPreviewDelta =
-    resourceProductionDelta * currentProductionPerPoint * gameWorldSpeed;
 
-  const heroStrength = baseAttackPower;
+  const allocationStats = getHeroAllocationStats({
+    tribe,
+    savedStrength: baseAttackPower,
+    saved: selectableAttributes,
+    allocation: attributes,
+    gameWorldSpeed,
+  });
+
+  const currentProductionStat =
+    resourceToProduce === 'shared'
+      ? allocationStats.sharedProduction
+      : allocationStats.focusedProduction;
 
   const handleAttributeChange = (
     key: keyof typeof selectableAttributes,
@@ -226,6 +238,24 @@ export const HeroAttributes = () => {
               'You can improve your hero by gaining experience and leveling up, which will give you ability points to spend on different attributes.',
             )}
           </Text>
+          <Text className="mt-2">
+            <strong>{t('Strength')}</strong> -{' '}
+            {t(
+              "Your hero's starting power, allocated strength points and equipment.",
+            )}
+          </Text>
+          <Text className="mt-2">
+            <strong>{t('attackPower')}</strong> -{' '}
+            {t(
+              'Strength with the attack bonus applied. Applies during offensive battles.',
+            )}
+          </Text>
+          <Text className="mt-2">
+            <strong>{t('Defence power')}</strong> -{' '}
+            {t(
+              'Strength with the defence bonus applied. Applies during defensive battles.',
+            )}
+          </Text>
         </InformationPopover>
         <Text
           as="h2"
@@ -267,7 +297,6 @@ export const HeroAttributes = () => {
             )}
           </span>
         </div>
-
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/35 px-3 py-2.5">
             <div className="flex justify-between items-center gap-2">
@@ -300,7 +329,9 @@ export const HeroAttributes = () => {
                 {t('Experience')}
               </Text>
               <Text className="font-semibold text-sm tabular-nums">
-                {percentToNextLevel}%
+                {earnedXp.toLocaleString(i18n.language)}/
+                {requiredXp.toLocaleString(i18n.language)} ({percentToNextLevel}
+                %)
               </Text>
             </div>
             <Progress
@@ -319,64 +350,58 @@ export const HeroAttributes = () => {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <div className="flex flex-col justify-between gap-0.5 rounded-lg border border-border bg-muted/35 px-3 py-2">
             <Text className="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
+              {t('attackPower')}
+            </Text>
+            <Text className="font-semibold tabular-nums">
+              <StatValue {...allocationStats.attack} />
+            </Text>
+          </div>
+          <div className="flex flex-col justify-between gap-0.5 rounded-lg border border-border bg-muted/35 px-3 py-2">
+            <Text className="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
+              {t('Defence power')}
+            </Text>
+            <Text className="font-semibold tabular-nums">
+              <StatValue {...allocationStats.defence} />
+            </Text>
+          </div>
+          <div className="flex flex-col justify-between gap-0.5 rounded-lg border border-border bg-muted/35 px-3 py-2">
+            <Text className="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
               {t('Strength')}
             </Text>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <Text className="font-semibold tabular-nums">
-                {formatNumber(heroStrength)}
-              </Text>
-              {strengthPreviewDelta > 0 && (
-                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  +{formatNumber(strengthPreviewDelta)}
-                </span>
-              )}
-            </div>
+            <Text className="font-semibold tabular-nums">
+              <StatValue {...allocationStats.strength} />
+            </Text>
           </div>
           <div className="flex flex-col justify-between gap-0.5 rounded-lg border border-border bg-muted/35 px-3 py-2">
             <Text className="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
               {t('Attack bonus')}
             </Text>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <Text className="font-semibold tabular-nums">
-                {(attackBonus / 5).toFixed(1)}%
-              </Text>
-              {attackBonusPreviewDelta > 0 && (
-                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  +{attackBonusPreviewDelta.toFixed(1)}%
-                </span>
-              )}
-            </div>
+            <Text className="font-semibold tabular-nums">
+              <StatValue
+                {...allocationStats.attackBonus}
+                percentage
+              />
+            </Text>
           </div>
           <div className="flex flex-col justify-between gap-0.5 rounded-lg border border-border bg-muted/35 px-3 py-2">
             <Text className="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
               {t('Defence bonus')}
             </Text>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <Text className="font-semibold tabular-nums">
-                {(defenceBonus / 5).toFixed(1)}%
-              </Text>
-              {defenceBonusPreviewDelta > 0 && (
-                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  +{defenceBonusPreviewDelta.toFixed(1)}%
-                </span>
-              )}
-            </div>
+            <Text className="font-semibold tabular-nums">
+              <StatValue
+                {...allocationStats.defenceBonus}
+                percentage
+              />
+            </Text>
           </div>
           <div className="flex flex-col justify-between gap-0.5 rounded-lg border border-border bg-muted/35 px-3 py-2">
             <Text className="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
               {t('Resource production')}
             </Text>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <Text className="font-semibold tabular-nums">
-                +{formatNumber(currentResourceBonus)} / h
-                {resourceToProduce === 'shared' ? ` (${t('each')})` : ''}
-              </Text>
-              {resourceBonusPreviewDelta > 0 && (
-                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  +{formatNumber(resourceBonusPreviewDelta)}
-                </span>
-              )}
-            </div>
+            <Text className="font-semibold tabular-nums">
+              +<StatValue {...currentProductionStat} /> / h
+              {resourceToProduce === 'shared' ? ` (${t('each')})` : ''}
+            </Text>
           </div>
           <div className="flex flex-col justify-between gap-0.5 rounded-lg border border-border bg-muted/35 px-3 py-2">
             <Text className="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
@@ -569,19 +594,10 @@ export const HeroAttributes = () => {
               >
                 {RESOURCE_OPTIONS.map((option) => {
                   const isSelected = resourceToProduce === option.value;
-                  const ratePerPoint =
+                  const optionStat =
                     option.value === 'shared'
-                      ? sharedProductionPerPoint
-                      : focusedProductionPerPoint;
-                  const savedBonus =
-                    option.value === 'shared'
-                      ? sharedProduction
-                      : focusedProduction;
-                  const stagedBonus =
-                    attributes.resourceProduction *
-                    ratePerPoint *
-                    gameWorldSpeed;
-                  const stagedExtra = stagedBonus - savedBonus;
+                      ? allocationStats.sharedProduction
+                      : allocationStats.focusedProduction;
 
                   return (
                     <button
@@ -614,12 +630,7 @@ export const HeroAttributes = () => {
                         {t(option.labelKey)}
                       </span>
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        {`+${formatNumber(savedBonus)} / h`}
-                        {stagedExtra > 0 && (
-                          <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                            {`(+${formatNumber(stagedExtra)})`}
-                          </span>
-                        )}
+                        +<StatValue {...optionStat} /> / h
                       </span>
                     </button>
                   );

@@ -1,7 +1,7 @@
 import { faro } from '@grafana/faro-web-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { memo, Suspense, use, useEffect, useState } from 'react';
+import { memo, Suspense, use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Links,
@@ -11,7 +11,6 @@ import {
   type ShouldRevalidateFunction,
 } from 'react-router';
 import type { ToasterProps } from 'sonner';
-import { env } from '@pillage-first/utils/env';
 import type { Route } from '@react-router/types/app/(game)/+types/layout';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { GameStartupSplash } from 'app/(game)/components/game-startup-splash';
@@ -56,26 +55,12 @@ const addGameWorldAttributesToFaro = async (
   });
 };
 
-export const clientLoader = async ({
-  context,
-  params,
-}: Route.ClientLoaderArgs) => {
+export const clientLoader = async ({ params }: Route.ClientLoaderArgs) => {
   const { serverSlug } = params;
-
-  const locale = 'en-US';
-
-  const [sessionModule] = await Promise.all([
-    import('app/context/session'),
-    loadAppTranslations(locale),
-  ]);
-
-  const { sessionContext } = sessionModule;
-  const { sessionId } = context.get(sessionContext);
-
+  await loadAppTranslations('en-US');
   void addGameWorldAttributesToFaro(serverSlug);
 
   return {
-    sessionId,
     serverSlug,
   };
 };
@@ -89,9 +74,8 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 ];
 
 const LayoutContent = memo<Route.ComponentProps>(
-  ({ params, loaderData }) => {
+  ({ params }) => {
     const { serverSlug } = params;
-    const { sessionId } = loaderData;
 
     const { i18n } = useTranslation();
     const { skinVariant, timeOfDay } = use(CookieContext);
@@ -117,26 +101,6 @@ const LayoutContent = memo<Route.ComponentProps>(
       ? 'bottom-right'
       : 'top-right';
 
-    useEffect(() => {
-      if (env.SERVER_WORLD_STORAGE || !navigator.locks?.request) {
-        return;
-      }
-
-      let release: (() => void) | undefined;
-
-      navigator.locks.request(
-        `${serverSlug}:${sessionId}`,
-        () =>
-          new Promise<void>((resolve) => {
-            release = resolve;
-          }),
-      );
-
-      return () => {
-        release?.();
-      };
-    }, [serverSlug, sessionId]);
-
     return (
       <ThemedDocument
         lang={i18n.language}
@@ -158,10 +122,7 @@ const LayoutContent = memo<Route.ComponentProps>(
             serverSlug={serverSlug}
           >
             <Suspense fallback={null}>
-              <ApiProvider
-                serverSlug={serverSlug}
-                sessionId={sessionId}
-              >
+              <ApiProvider serverSlug={serverSlug}>
                 <Outlet />
                 <Notifier serverSlug={serverSlug} />
                 <PocketDeviceLockOverlay />
