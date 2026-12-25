@@ -797,3 +797,53 @@ test('clean laptop opening while phone is active triggers automatic handoff with
   );
   await b.closeApiWorker();
 });
+
+test('Tavern achievement checks wait for server hydration and accept weak ETags', async (t) => {
+  const f = await fixture(t);
+  const remote = tavern.createDefaultTavernState();
+  remote.unlockedAchievements['first-foundations'] = '2026-12-13T00:00:00.000Z';
+  remote.seenAchievements = ['first-foundations'];
+  await fetch('/api/tavern', { method: 'PUT', body: JSON.stringify(remote) });
+
+  // Fresh mobile session: localStorage is empty and server hasn't synced yet.
+  assert.equal(tavern.isTavernReadyForAchievementChecks(), false);
+
+  // If the initial pull fails, readiness stays false so existing progress does
+  // not re-trigger unlock notifications against empty browser storage.
+  f.before = (req) => {
+    if (req.url.endsWith('/api/tavern')) {
+      return new Response('unavailable', { status: 503 });
+    }
+  };
+  await tavern.syncTavernStateFromServer();
+  assert.equal(tavern.isTavernReadyForAchievementChecks(), false);
+  f.before = () => {};
+
+  // Once the pull succeeds, server achievements are hydrated before checks run.
+  await tavern.syncTavernStateFromServer();
+  assert.equal(tavern.isTavernReadyForAchievementChecks(), true);
+  assert.equal(
+    tavern.getTavernState().unlockedAchievements['first-foundations'],
+    '2026-12-13T00:00:00.000Z',
+  );
+
+  // Proxies that weaken ETags (W/"...") must still allow conditional PUTs.
+  const latest = await fetch('/api/tavern');
+  const weakEtag = `W/${latest.headers.get('ETag')}`;
+  const updated = {
+    ...tavern.getTavernState(),
+    unlockedAchievements: {
+      ...tavern.getTavernState().unlockedAchievements,
+      'merchant-guild': '2026-12-14T00:00:00.000Z',
+    },
+  };
+  const putRes = await fetch('/api/tavern', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'If-Match': weakEtag,
+    },
+    body: JSON.stringify(updated),
+  });
+  assert.equal(putRes.status, 200);
+});

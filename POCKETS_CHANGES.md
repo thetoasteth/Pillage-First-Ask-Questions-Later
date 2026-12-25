@@ -192,3 +192,4 @@
 - Align default in-game village courtyard slots into four road-aligned quadrants clear of gate roads, walls, and pylons
 - Remove redundant Rearrange buildings tab from Main Building Village management in favor of on-map Arrange village mode
 - Sync upstream 0.4.91 and 0.4.92 oasis animal replenishment, hero stat previews, combat loss breakdown, compact troop payloads, and tab-lock fixes
+- Wait for Tavern server sync before checking achievements to stop repeat unlock toasts on mobile

@@ -29,6 +29,7 @@ const isValidTavernPayload = (
 type State = Record<string, unknown>;
 const revision = (state: State | null) =>
   `"${createHash('sha256').update(JSON.stringify(state)).digest('hex')}"`;
+const normalizeRevision = (etag: string) => etag.trim().replace(/^W\//i, '');
 const number = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
 const array = (value: unknown): unknown[] =>
@@ -217,7 +218,10 @@ export const createTavernHandler = (dataDir: string) => {
   ): Promise<Response> => {
     const run = async () => {
       const current = await readState();
-      if (expected !== null && expected !== revision(current)) {
+      if (
+        expected !== null &&
+        normalizeRevision(expected) !== revision(current)
+      ) {
         return stateResponse(current, 409, true);
       }
       const state = current ? mergeProgress(current, incoming) : incoming;

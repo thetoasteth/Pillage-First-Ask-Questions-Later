@@ -838,12 +838,36 @@ export const mergeTavernStates = (
 const TAVERN_SYNC_DEBOUNCE_MS = 1_500;
 
 const listeners = new Set<() => void>();
+const syncStatusListeners = new Set<() => void>();
 let cachedState: TavernState | null = null;
 let hasBoundStorageListener = false;
 let pendingUploadTimer: ReturnType<typeof setTimeout> | null = null;
 let hasPendingUpload = false;
 let revision: string | null = null;
 let inFlightSync: Promise<void> | null = null;
+let hasSyncedFromServer = false;
+let activeServerPulls = 0;
+let serverSyncVersion = 0;
+
+const notifySyncStatusListeners = (): void => {
+  for (const listener of syncStatusListeners) {
+    listener();
+  }
+};
+
+const normalizeRevision = (etag: string | null): string | null => {
+  if (!etag) {
+    return null;
+  }
+  const normalized = etag.trim().replace(/^W\//i, '');
+  return normalized || null;
+};
+
+const createTimeoutSignal = (ms: number): AbortSignal | undefined =>
+  typeof AbortSignal !== 'undefined' &&
+  typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(ms)
+    : undefined;
 
 const writeStateLocally = (next: TavernState): void => {
   cachedState = next;
@@ -870,7 +894,7 @@ const reconcileTavern = async (pull: boolean, keepalive?: boolean) => {
       const response = await fetch('/api/tavern', {
         cache: 'no-store',
         keepalive,
-        signal: AbortSignal.timeout(12_000),
+        signal: keepalive ? undefined : createTimeoutSignal(12_000),
         ...(read
           ? { method: 'GET' }
           : {
@@ -885,7 +909,7 @@ const reconcileTavern = async (pull: boolean, keepalive?: boolean) => {
       if (!response.ok && response.status !== 409) {
         break;
       }
-      revision = response.headers.get('ETag');
+      revision = normalizeRevision(response.headers.get('ETag'));
       const payload = (await response.json()) as { state?: unknown };
       const local = getTavernState();
       if (!payload.state) {
@@ -899,6 +923,7 @@ const reconcileTavern = async (pull: boolean, keepalive?: boolean) => {
         }
         hasPendingUpload = serialized !== JSON.stringify(remote);
       }
+      hasSyncedFromServer = true;
       if (!hasPendingUpload) {
         return;
       }
@@ -921,19 +946,37 @@ const syncTavern = async (
   if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
     return;
   }
-  while (inFlightSync) {
-    await inFlightSync;
+  const hadSynced = hasSyncedFromServer;
+  if (pull) {
+    activeServerPulls += 1;
+    notifySyncStatusListeners();
   }
-  if (!pull && !hasPendingUpload) {
-    return;
-  }
-  const task = reconcileTavern(pull, keepalive);
-  inFlightSync = task;
   try {
-    await task;
+    while (inFlightSync) {
+      await inFlightSync;
+    }
+    if (!pull && !hasPendingUpload) {
+      return;
+    }
+    const task = reconcileTavern(pull, keepalive);
+    inFlightSync = task;
+    try {
+      await task;
+    } finally {
+      if (inFlightSync === task) {
+        inFlightSync = null;
+      }
+    }
   } finally {
-    if (inFlightSync === task) {
-      inFlightSync = null;
+    if (pull) {
+      activeServerPulls = Math.max(0, activeServerPulls - 1);
+      if (hasSyncedFromServer && activeServerPulls === 0) {
+        serverSyncVersion += 1;
+      }
+      notifySyncStatusListeners();
+    } else if (hasSyncedFromServer && !hadSynced && activeServerPulls === 0) {
+      serverSyncVersion += 1;
+      notifySyncStatusListeners();
     }
   }
 };
@@ -965,6 +1008,39 @@ export const flushPendingTavernSync = async (options?: {
 };
 
 export const syncTavernStateFromServer = () => syncTavern(true);
+
+export const isTavernReadyForAchievementChecks = (): boolean => {
+  if (typeof window === 'undefined' || !env.SERVER_WORLD_STORAGE) {
+    return true;
+  }
+  return hasSyncedFromServer && activeServerPulls === 0;
+};
+
+const getTavernSyncReadyVersion = (): number => {
+  if (typeof window === 'undefined') {
+    return 0;
+  }
+  if (!env.SERVER_WORLD_STORAGE) {
+    return 1;
+  }
+  return hasSyncedFromServer && activeServerPulls === 0 ? serverSyncVersion : 0;
+};
+
+export const subscribeToTavernSyncStatus = (
+  listener: () => void,
+): (() => void) => {
+  syncStatusListeners.add(listener);
+  return () => {
+    syncStatusListeners.delete(listener);
+  };
+};
+
+export const useTavernSyncReadyVersion = (): number =>
+  useSyncExternalStore(
+    subscribeToTavernSyncStatus,
+    getTavernSyncReadyVersion,
+    () => 0,
+  );
 
 const readStateFromStorage = (): TavernState => {
   if (typeof window === 'undefined') {
@@ -1038,6 +1114,10 @@ export const resetTavernStoreCacheForTests = () => {
   hasPendingUpload = false;
   revision = null;
   inFlightSync = null;
+  hasSyncedFromServer = false;
+  activeServerPulls = 0;
+  serverSyncVersion = 0;
+  notifySyncStatusListeners();
 };
 
 export const unlockTavernAchievements = (

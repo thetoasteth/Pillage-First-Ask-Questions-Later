@@ -14,9 +14,11 @@ import {
 } from './tavern-achievements';
 import {
   flushPendingTavernSync,
+  isTavernReadyForAchievementChecks,
   syncTavernStateFromServer,
   unlockTavernAchievements,
   useTavernState,
+  useTavernSyncReadyVersion,
 } from './tavern-storage';
 import { useTavernProgressSnapshot } from './use-tavern-progress';
 
@@ -25,6 +27,7 @@ export const TavernAchievementWatcher = () => {
   const tribe = useTribe();
   const gameToast = useGameToast();
   const tavernState = useTavernState();
+  const tavernSyncReadyVersion = useTavernSyncReadyVersion();
   const snapshot = useTavernProgressSnapshot();
 
   useEffect(() => {
@@ -50,6 +53,13 @@ export const TavernAchievementWatcher = () => {
       }
     };
 
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void syncTavernStateFromServer();
+        void syncVillageLayoutsFromServer();
+      }
+    };
+
     const handlePageHide = () => {
       void flushPendingTavernSync({ keepalive: true });
       void flushPendingVillageLayoutSync({ keepalive: true });
@@ -61,11 +71,13 @@ export const TavernAchievementWatcher = () => {
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('online', handleOnline);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('online', handleOnline);
       void flushPendingTavernSync({ keepalive: true });
@@ -74,6 +86,10 @@ export const TavernAchievementWatcher = () => {
   }, []);
 
   useEffect(() => {
+    if (tavernSyncReadyVersion === 0 || !isTavernReadyForAchievementChecks()) {
+      return;
+    }
+
     const newlyMetIds = getNewlyMetAchievementIds(tavernState, snapshot);
     if (newlyMetIds.length === 0) {
       return;
@@ -83,6 +99,8 @@ export const TavernAchievementWatcher = () => {
     if (actuallyUnlocked.length === 0) {
       return;
     }
+
+    void flushPendingTavernSync();
 
     const gameUnlockAchievement = actuallyUnlocked
       .map((id) => TAVERN_ACHIEVEMENT_BY_ID.get(id))
@@ -168,7 +186,7 @@ export const TavernAchievementWatcher = () => {
         ) : undefined,
       },
     );
-  }, [gameToast, snapshot, t, tavernState, tribe]);
+  }, [gameToast, snapshot, t, tavernState, tavernSyncReadyVersion, tribe]);
 
   return null;
 };
