@@ -8,7 +8,7 @@ import { GrHelpBook } from 'react-icons/gr';
 import { IoIosChatbubbles } from 'react-icons/io';
 import { IoCreate } from 'react-icons/io5';
 import { LuBookMarked, LuMoon, LuSun } from 'react-icons/lu';
-import { Link, type LinkProps, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { PocketsEditionBadge } from 'app/components/pockets-brand';
 import { Button } from 'app/components/ui/button';
 import { buttonVariants } from 'app/components/ui/cvas/button-cva';
@@ -68,15 +68,6 @@ const NavMenu = ({ label, children }: PropsWithChildren<NavMenuProps>) => {
         {children}
       </PopoverContent>
     </Popover>
-  );
-};
-
-const NavLink = (props: PropsWithChildren<LinkProps>) => {
-  return (
-    <Link
-      className="rounded-sm text-sm font-medium text-foreground/80 hover:text-foreground py-4 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      {...props}
-    />
   );
 };
 
@@ -198,8 +189,6 @@ const DesktopNavigationContent = () => {
                 />
               </div>
             </NavMenu>
-
-            <NavLink to="/latest-updates">{t('Latest updates')}</NavLink>
           </div>
         </div>
 

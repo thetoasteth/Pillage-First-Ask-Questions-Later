@@ -106,8 +106,37 @@
   --input: rgb(236 236 234 / 16%);
 }
 
+/* Landing, world picker and create-world pages. Applied to <body> together
+   with `.dark` so portalled menus and dialogs pick up the same colours. */
+.valley {
+  color-scheme: dark;
+  --background: #17231b;
+  --foreground: #f3f1dc;
+  --card: #24352a;
+  --card-foreground: #f3f1dc;
+  --popover: #24352a;
+  --popover-foreground: #f3f1dc;
+  --primary: #f7c548;
+  --primary-foreground: #2d1600;
+  --secondary: #33463a;
+  --secondary-foreground: #f3f1dc;
+  --muted: #2b3e31;
+  --muted-foreground: #c3cdb4;
+  --accent: #33463a;
+  --accent-foreground: #f3f1dc;
+  --border: #55675a;
+  --input: #6d7f68;
+  --ring: #f7c548;
+  --link: #f7c548;
+  font-family: "Alegreya Sans", "Gill Sans", ui-sans-serif, sans-serif;
+  font-variant-numeric: lining-nums;
+}
+
 @theme inline {
   --font-display: var(--font-display);
+  --font-grenze: "Grenze", Georgia, serif;
+  --color-meadow: #dfe6b4;
+  --color-meadow-foreground: #1c2a1f;
   --color-resource-bar-green-border: #486b15;
   --color-resource-bar-red-border: #992420;
   --default-transition-duration: 220ms;

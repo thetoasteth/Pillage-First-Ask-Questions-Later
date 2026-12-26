@@ -1,6 +1,18 @@
+import '@fontsource/alegreya-sans/latin-400.css';
+import '@fontsource/alegreya-sans/latin-500.css';
+import '@fontsource/alegreya-sans/latin-700.css';
+import '@fontsource/grenze/latin-500.css';
+import '@fontsource/grenze/latin-600.css';
 import { MDXProvider } from '@mdx-js/react';
+import { clsx } from 'clsx';
 import type { ComponentProps } from 'react';
-import { Links, Outlet, Scripts, ScrollRestoration } from 'react-router';
+import {
+  Links,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  useLocation,
+} from 'react-router';
 import type { Route } from '@react-router/types/app/(public)/+types/layout';
 import { closeAllApiWorkers } from 'app/(game)/providers/utils/api-worker-manager';
 import { DesktopNavigation } from 'app/(public)/components/desktop-navigation';
@@ -77,7 +89,13 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
   closeAllApiWorkers,
 ];
 
+// These pages bring their own header and footer, and always use the valley look.
+const valleyPages = new Set(['/', '/game-worlds', '/game-worlds/create']);
+
 const LayoutContent = () => {
+  const { pathname } = useLocation();
+  const isValleyPage = valleyPages.has(pathname.replace(/(?<=.)\/+$/u, ''));
+
   return (
     <ThemedDocument
       lang="en-US"
@@ -87,10 +105,17 @@ const LayoutContent = () => {
           <Links />
         </>
       }
-      bodyClassName="bg-background px-safe text-foreground transition-colors"
+      bodyClassName={clsx(
+        'bg-background px-safe text-foreground transition-colors',
+        isValleyPage && 'dark valley',
+      )}
     >
-      <DesktopNavigation />
-      <MobileNavigation />
+      {!isValleyPage && (
+        <>
+          <DesktopNavigation />
+          <MobileNavigation />
+        </>
+      )}
       <Tooltip
         id="public-tooltip"
         className="text-xs!"
@@ -98,7 +123,7 @@ const LayoutContent = () => {
       <MDXProvider components={mdxComponents}>
         <Outlet />
       </MDXProvider>
-      <Footer />
+      {!isValleyPage && <Footer />}
       <Toaster position="bottom-right" />
       <ScrollRestoration />
       <Scripts />

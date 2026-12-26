@@ -6,6 +6,25 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ---
 
+## Landing, World Picker & World Creation
+
+### Illustrated Landing, World Picker and Create-World Screens
+
+- **What changed:** Replaced the upstream-styled landing page, game world list and create-world form with an illustrated Pockets Edition design, and removed the upstream **Latest updates** links from the menus and footer.
+- **Why it helps:** Players see the artwork, tribes and features this edition actually has, and can pick up a world or start a new one with fewer steps.
+- **How it works:**
+  - The landing page previews each tribe's village; **Play as the …** opens world creation with that tribe already chosen (`/game-worlds/create?tribe=<tribe>`).
+  - The world picker shows the selected world's tribe village with its details, active device, **Enter world** and the share, export, duplicate and delete actions. Sorting and filters appear once there is more than one world.
+  - World creation uses illustrated tribe cards and one-tap speed and map size choices, all keyboard accessible.
+- **Key files:**
+  - `apps/web/app/(public)/(index)/page.tsx`
+  - `apps/web/app/(public)/(game-worlds)/(index)/page.tsx`
+  - `apps/web/app/(public)/(game-worlds)/(create)/components/create-new-game-world-form.tsx`
+  - `apps/web/app/(public)/components/valley-brand.tsx`
+  - `apps/web/app/(public)/utils/tribe-profiles.ts`
+
+---
+
 ## Map & Combat Simulator
 
 ### Instant Map Switching (Route, Query & Tile Image Preloading)

@@ -2,7 +2,6 @@ import { use, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BiWorld } from 'react-icons/bi';
 import { CiImport } from 'react-icons/ci';
-import { FaRegNewspaper } from 'react-icons/fa6';
 import { GrHelpBook } from 'react-icons/gr';
 import { HiOutlineMenu } from 'react-icons/hi';
 import { IoIosChatbubbles } from 'react-icons/io';
@@ -141,20 +140,6 @@ export const MobileNavigation = () => {
                 </li>
               </ul>
             </div>
-
-            <div className="border-t border-dashed border-border w-full" />
-
-            <ul className="flex flex-col gap-0.5">
-              <li>
-                <Link
-                  className={navItemClassName}
-                  to="/latest-updates"
-                >
-                  <FaRegNewspaper className="text-muted-foreground text-lg shrink-0" />
-                  <span>{t('Latest updates')}</span>
-                </Link>
-              </li>
-            </ul>
 
             <div className="border-t border-dashed border-border w-full" />
             <div className="flex flex-col gap-1">

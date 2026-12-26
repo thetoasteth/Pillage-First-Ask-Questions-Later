@@ -5,8 +5,7 @@ import { randomInt } from 'moderndash';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { LuRefreshCcw } from 'react-icons/lu';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import {
   npcVillageNameAdjectives,
@@ -15,6 +14,7 @@ import {
 import type { Server } from '@pillage-first/types/models/server';
 import {
   type PlayableTribe,
+  playableTribeSchema,
   tribeSchema,
 } from '@pillage-first/types/models/tribe';
 import { env } from '@pillage-first/utils/env';
@@ -25,10 +25,14 @@ import type {
 } from 'app/(public)/(game-worlds)/(create)/workers/create-new-game-world-worker';
 import CreateNewGameWorldWorker from 'app/(public)/(game-worlds)/(create)/workers/create-new-game-world-worker?worker&url';
 import { useGameWorldActions } from 'app/(public)/(game-worlds)/hooks/use-game-world-actions';
+import {
+  valleyButtonClassName,
+  valleyOutlineButtonClassName,
+} from 'app/(public)/components/valley-brand';
 import { availableServerCacheKey } from 'app/(public)/constants/query-keys';
+import { tribeProfiles } from 'app/(public)/utils/tribe-profiles';
 import { Text } from 'app/components/text';
 import { Alert } from 'app/components/ui/alert';
-import { Button } from 'app/components/ui/button';
 import {
   Form,
   FormControl,
@@ -38,13 +42,6 @@ import {
   FormMessage,
 } from 'app/components/ui/form';
 import { Input } from 'app/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from 'app/components/ui/select';
 import { pushGameWorldCreated } from 'app/instrumentation/product-events';
 import { reportError } from 'app/instrumentation/report-error';
 import { randomUuid } from 'app/utils/random-uuid';
@@ -80,50 +77,71 @@ const generateSeed = (length = 10): string => {
 
 type CreateServerFormValues = z.infer<typeof createServerFormSchema>;
 
-const TRIBE_OVERVIEW: Record<
-  PlayableTribe,
-  {
-    name: string;
-    playstyle: string;
-    wall: string;
-    strengths: string;
-  }
-> = {
-  gauls: {
-    name: 'Gauls',
-    playstyle: 'Defensive & beginner-friendly',
-    wall: 'Palisade (+2.5%/lvl, balanced durability)',
-    strengths:
-      '2× Cranny storage, Trapper building, and fastest merchants (24 fields/hr, 750 capacity).',
-  },
-  romans: {
-    name: 'Romans',
-    playstyle: 'Strong late-game economy & elite troops',
-    wall: 'City Wall (+3%/lvl, highest bonus, low durability)',
-    strengths:
-      'Dual construction (1 field + 1 building at once), +100 Hero strength/point, Horse Drinking Trough, and 2× Trade Office.',
-  },
-  teutons: {
-    name: 'Teutons',
-    playstyle: 'Aggressive early raiding',
-    wall: 'Earth Wall (+2%/lvl, highest durability)',
-    strengths:
-      'Cheap fast-training raiders, largest merchants (1,000 capacity), and Brewery attack boost.',
-  },
-  huns: {
-    name: 'Huns',
-    playstyle: 'Fast offensive cavalry',
-    wall: 'Makeshift Wall (+1.5%/lvl, fragile)',
-    strengths:
-      'High-speed cavalry offense, Command Center expansion slots, and swift merchants (20 fields/hr).',
-  },
-  egyptians: {
-    name: 'Egyptians',
-    playstyle: 'Booming economy & sturdy defense',
-    wall: 'Stone Wall (+2.5%/lvl, high durability)',
-    strengths:
-      '2× Hero resource production bonus, Waterworks oasis amplifier, and cost-effective defenders.',
-  },
+const tribeOrder: PlayableTribe[] = [
+  'gauls',
+  'romans',
+  'teutons',
+  'huns',
+  'egyptians',
+];
+
+const speedOptions = ['1', '2', '3', '5', '10'].map((value) => ({
+  value,
+  label: `${value}x`,
+}));
+
+const mapSizeOptions = ['100', '200'].map((value) => ({
+  value,
+  label: `${value}x${value}`,
+}));
+
+const labelClassName = 'text-[19px]! font-bold!';
+
+const inputClassName =
+  'h-12! rounded-lg! border-0! bg-[#f7f6e6]! px-3.5! text-lg! text-meadow-foreground! placeholder:text-[#5b6b5d]!';
+
+type ChoiceGroupProps = {
+  legend: string;
+  name: string;
+  options: { value: string; label: string }[];
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+  className: string;
+};
+
+const ChoiceGroup = ({
+  legend,
+  name,
+  options,
+  value,
+  disabled,
+  onChange,
+  className,
+}: ChoiceGroupProps) => {
+  return (
+    <fieldset disabled={disabled}>
+      <legend className="mb-1.5 font-bold">{legend}</legend>
+      <div className={clsx('grid gap-2', className)}>
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="flex h-12 cursor-pointer items-center justify-center rounded-lg border-2 border-input font-bold transition-colors hover:border-primary has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-default has-disabled:opacity-50"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={option.value === value}
+              onChange={() => onChange(option.value)}
+              className="sr-only"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 };
 
 const createServerFromFormValues = (values: CreateServerFormValues) => {
@@ -150,6 +168,7 @@ type MutateArgs = {
 export const CreateNewGameWorldForm = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { createGameWorld, deleteGameWorldData } = useGameWorldActions();
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(-1);
   const {
@@ -316,283 +335,227 @@ export const CreateNewGameWorldForm = () => {
     });
   }, [isPending]);
 
-  const selectedTribe = form.watch('playerConfiguration.tribe');
-  const tribeOverview =
-    TRIBE_OVERVIEW[selectedTribe as PlayableTribe] ?? TRIBE_OVERVIEW.gauls;
+  // Landing page links preselect a tribe. Applied after hydration because the
+  // page is prerendered without a query string.
+  const requestedTribe = searchParams.get('tribe');
+
+  useEffect(() => {
+    const { success, data } = playableTribeSchema.safeParse(requestedTribe);
+
+    if (success) {
+      form.setValue('playerConfiguration.tribe', data);
+    }
+  }, [form, requestedTribe]);
+
+  const tribe =
+    tribeProfiles[form.watch('playerConfiguration.tribe') as PlayableTribe];
+  const isFormDisabled = isPending || isSuccess;
 
   return (
     <div className="relative">
-      <div
-        className={clsx(
-          'flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm',
-          (isPending ||
-            (!env.SERVER_WORLD_STORAGE && hasUnavailableStorageQuota)) &&
-            'blur-sm pointer-events-none',
-        )}
-      >
-        <Text as="h2">Configuration</Text>
-
-        <Alert variant="error">
-          The game is still in development. Updates may make existing worlds
-          incompatible, so please use it for testing only until release.
-        </Alert>
-
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="flex flex-col gap-4"
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className={clsx(
+            (isPending ||
+              (!env.SERVER_WORLD_STORAGE && hasUnavailableStorageQuota)) &&
+              'blur-sm pointer-events-none',
+          )}
+        >
+          <h1
+            id="tribe-heading"
+            className="mt-8.5 mb-5.5 font-grenze text-5xl leading-none font-semibold md:text-[56px]"
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-6">
-                <div className="flex flex-col gap-4">
-                  <div className="flex flex-col">
-                    <Text as="h3">Game world</Text>
-                  </div>
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    disabled={isPending || isSuccess}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col gap-2">
-                        <FormLabel>Name</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="New World"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="seed"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col gap-2">
-                        <FormLabel>Seed</FormLabel>
-                        <div className="relative">
-                          <FormControl>
-                            <Input
-                              className="pr-9"
-                              disabled={isPending || isSuccess}
-                              placeholder="abc123"
-                              {...field}
-                            />
-                          </FormControl>
-                          <button
-                            aria-label={t('Randomize seed')}
-                            className="absolute inset-y-px right-px flex w-8 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50"
-                            disabled={isPending || isSuccess}
-                            onClick={() => {
-                              field.onChange(generateSeed());
-                            }}
-                            type="button"
-                          >
-                            <LuRefreshCcw className="size-4" />
-                          </button>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <div className="grid grid-cols-2 gap-2 sm:gap-4">
-                    <FormField
-                      control={form.control}
-                      name="configuration.mapSize"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-col gap-2">
-                          <FormLabel>Size</FormLabel>
-                          <Select
-                            disabled={isPending || isSuccess}
-                            onValueChange={field.onChange}
-                            value={field.value}
-                          >
-                            <FormControl>
-                              <SelectTrigger className="w-full">
-                                <SelectValue />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="100">100x100</SelectItem>
-                              <SelectItem value="200">200x200</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
+            Choose your tribe
+          </h1>
+          <FormField
+            control={form.control}
+            name="playerConfiguration.tribe"
+            render={({ field }) => (
+              <fieldset
+                aria-labelledby="tribe-heading"
+                disabled={isFormDisabled}
+                className="grid grid-cols-3 gap-2.5 md:grid-cols-5 md:gap-3.5"
+              >
+                {tribeOrder.map((id) => (
+                  <label
+                    key={id}
+                    className="cursor-pointer rounded-xl border-3 border-card bg-card px-1 py-3 text-center transition-colors hover:border-input has-checked:border-primary has-checked:bg-meadow has-checked:text-meadow-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-default md:px-3 md:pt-4 md:pb-3.5"
+                  >
+                    <input
+                      type="radio"
+                      name={field.name}
+                      value={id}
+                      checked={field.value === id}
+                      onChange={() => field.onChange(id)}
+                      className="sr-only"
                     />
-
-                    <FormField
-                      control={form.control}
-                      name="configuration.speed"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-col gap-2">
-                          <FormLabel>Speed</FormLabel>
-                          <Select
-                            disabled={isPending || isSuccess}
-                            onValueChange={field.onChange}
-                            value={field.value}
-                          >
-                            <FormControl>
-                              <SelectTrigger className="w-full">
-                                <SelectValue />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="1">1x</SelectItem>
-                              <SelectItem value="2">2x</SelectItem>
-                              <SelectItem value="3">3x</SelectItem>
-                              <SelectItem value="5">5x</SelectItem>
-                              <SelectItem value="10">10x</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
+                    <img
+                      src={tribeProfiles[id].mainBuildingSrc}
+                      alt=""
+                      width={320}
+                      height={320}
+                      className="block h-20 w-full object-contain md:h-37.5"
                     />
-                  </div>
-                </div>
-              </div>
+                    <span className="mt-2.5 block text-lg font-bold md:text-[22px]">
+                      {tribeProfiles[id].name}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          />
 
-              <div className="flex flex-col gap-6">
-                <div className="flex flex-col gap-4">
-                  <div className="flex flex-col">
-                    <Text as="h3">Player</Text>
-                  </div>
-                  <FormField
-                    control={form.control}
-                    name="playerConfiguration.name"
-                    disabled={isPending || isSuccess}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col gap-2">
-                        <FormLabel>Name</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="playerConfiguration.tribe"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col gap-2">
-                        <FormLabel>Tribe</FormLabel>
-                        <Select
-                          disabled={isPending || isSuccess}
-                          onValueChange={field.onChange}
-                          value={field.value}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="w-full">
-                              <SelectValue placeholder="Select a tribe" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="romans">Romans</SelectItem>
-                            <SelectItem value="gauls">Gauls</SelectItem>
-                            <SelectItem value="teutons">Teutons</SelectItem>
-                            <SelectItem value="huns">Huns</SelectItem>
-                            <SelectItem value="egyptians">Egyptians</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">
-                        {tribeOverview.name}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {tribeOverview.playstyle}
-                      </span>
-                    </div>
-                    <p className="text-muted-foreground leading-relaxed">
-                      <span className="font-medium text-foreground">Wall:</span>{' '}
-                      {tribeOverview.wall}
-                    </p>
-                    <p className="text-muted-foreground leading-relaxed">
-                      <span className="font-medium text-foreground">
-                        Strengths:
-                      </span>{' '}
-                      {tribeOverview.strengths}
-                    </p>
-                  </div>
-                </div>
-              </div>
+          <div className="mt-9 grid gap-x-14 gap-y-8 md:grid-cols-2">
+            <div aria-live="polite">
+              <h2 className="font-grenze text-[38px] leading-[1.05] font-semibold">
+                {tribe.playstyle}
+              </h2>
+              <p className="mt-3.5 max-w-[48ch]">{tribe.strengths}</p>
+              <p className="mt-2.5 max-w-[48ch]">
+                {tribe.wallName}: {tribe.wallBonus}
+              </p>
+              <img
+                src={tribe.valleySrc}
+                alt={`A walled settlement of the ${tribe.name} in a wide valley`}
+                width={1280}
+                height={800}
+                className="mt-5.5 block h-72.5 w-full rounded-xl object-cover"
+              />
             </div>
-            {/*<details>*/}
-            {/*  <summary className="py-2 underline hover:cursor-pointer">*/}
-            {/*    Advanced options*/}
-            {/*  </summary>*/}
-            {/*  <div className="flex flex-col gap-4 px-2">*/}
-            {/*    <div className="flex flex-col">*/}
-            {/*      <Text*/}
-            {/*        className="text-lg"*/}
-            {/*        as="h3"*/}
-            {/*      >*/}
-            {/*        Advanced gameplay options*/}
-            {/*      </Text>*/}
-            {/*      <Text>These options can be updated in-game at any time.</Text>*/}
-            {/*    </div>*/}
-            {/*    <FormField*/}
-            {/*      control={form.control}*/}
-            {/*      name="gameplay.areOfflineNpcAttacksEnabled"*/}
-            {/*      render={({ field }) => (*/}
-            {/*        <FormItem>*/}
-            {/*          <div className="flex">*/}
-            {/*            <div className="flex flex-4 gap-1 flex-col">*/}
-            {/*              <FormLabel className="text-base">*/}
-            {/*                Offline attacks (in development)*/}
-            {/*              </FormLabel>*/}
-            {/*              <Text>*/}
-            {/*                By keeping this option enabled, enemies may send*/}
-            {/*                attacks while you're offline.*/}
-            {/*              </Text>*/}
-            {/*            </div>*/}
-            {/*            <div className="flex flex-1 justify-end items-center">*/}
-            {/*              <FormControl>*/}
-            {/*                <Switch*/}
-            {/*                  disabled*/}
-            {/*                  checked={field.value}*/}
-            {/*                  onCheckedChange={(v: boolean) =>*/}
-            {/*                    field.onChange(v)*/}
-            {/*                  }*/}
-            {/*                />*/}
-            {/*              </FormControl>*/}
-            {/*            </div>*/}
-            {/*          </div>*/}
-            {/*        </FormItem>*/}
-            {/*      )}*/}
-            {/*    />*/}
-            {/*  </div>*/}
-            {/*</details>*/}
-            {isError && <Alert variant="error">{error.message}</Alert>}
-            <div className="flex justify-end">
-              <Button
-                size="fit"
+
+            <div className="flex flex-col gap-5">
+              <div className="grid grid-cols-2 items-start gap-4">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  disabled={isFormDisabled}
+                  render={({ field }) => (
+                    <FormItem className="flex min-w-0 flex-col gap-1.5">
+                      <FormLabel className={labelClassName}>
+                        World name
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          className={inputClassName}
+                          placeholder="New World"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="playerConfiguration.name"
+                  disabled={isFormDisabled}
+                  render={({ field }) => (
+                    <FormItem className="flex min-w-0 flex-col gap-1.5">
+                      <FormLabel className={labelClassName}>
+                        Your name
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          className={inputClassName}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="configuration.speed"
+                render={({ field }) => (
+                  <ChoiceGroup
+                    legend="Game speed"
+                    name={field.name}
+                    options={speedOptions}
+                    value={field.value}
+                    disabled={isFormDisabled}
+                    onChange={field.onChange}
+                    className="grid-cols-5"
+                  />
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="configuration.mapSize"
+                render={({ field }) => (
+                  <ChoiceGroup
+                    legend="Map size"
+                    name={field.name}
+                    options={mapSizeOptions}
+                    value={field.value}
+                    disabled={isFormDisabled}
+                    onChange={field.onChange}
+                    className="grid-cols-2"
+                  />
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="seed"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col gap-1.5">
+                    <FormLabel className={labelClassName}>Map seed</FormLabel>
+                    <div className="flex gap-2">
+                      <FormControl>
+                        <Input
+                          className={inputClassName}
+                          disabled={isFormDisabled}
+                          placeholder="abc123"
+                          {...field}
+                        />
+                      </FormControl>
+                      <button
+                        type="button"
+                        aria-label={t('Randomize seed')}
+                        disabled={isFormDisabled}
+                        onClick={() => field.onChange(generateSeed())}
+                        className={clsx(
+                          valleyOutlineButtonClassName,
+                          'h-12 shrink-0 border-2 border-input px-4.5',
+                        )}
+                      >
+                        {t('Shuffle')}
+                      </button>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {isError && <Alert variant="error">{error.message}</Alert>}
+
+              <button
+                type="submit"
                 disabled={
-                  isPending ||
-                  isSuccess ||
+                  isFormDisabled ||
                   (!env.SERVER_WORLD_STORAGE &&
                     (isCheckingStorageQuota || hasUnavailableStorageQuota))
                 }
-                type="submit"
+                className={clsx(valleyButtonClassName, 'h-14.5 text-[22px]')}
               >
                 Create world
-              </Button>
+              </button>
+              <p className="text-[17px] text-muted-foreground">
+                {env.SERVER_WORLD_STORAGE
+                  ? 'Saved to your Pocket.'
+                  : 'Saved in this browser.'}{' '}
+                The game is still in development, so an update may make existing
+                worlds incompatible.
+              </p>
             </div>
-          </form>
-        </Form>
-      </div>
+          </div>
+        </form>
+      </Form>
       {!env.SERVER_WORLD_STORAGE && hasUnavailableStorageQuota && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-xs z-10 rounded-md">
           <div className="flex flex-col gap-4 p-4 shadow-2xl rounded-lg border border-border bg-background max-w-sm w-full mx-4">

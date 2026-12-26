@@ -197,3 +197,4 @@
 - Use matching light and dark Pockets icon tiles in the Pockets Edition label
 - Align headers, boards, controls, and footers to a shared width across all Tavern games
 - Give all Tavern games a uniform modal height and center the Tavern dialog on screen
+- Redesign the landing page, world picker and create-world screen around the illustrated artwork and Pockets Edition
