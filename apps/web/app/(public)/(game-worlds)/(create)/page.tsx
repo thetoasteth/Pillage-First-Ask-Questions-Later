@@ -1,18 +1,13 @@
+import { clsx } from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
-import { env } from '@pillage-first/utils/env';
 import { CreateNewGameWorldForm } from 'app/(public)/(game-worlds)/(create)/components/create-new-game-world-form';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
-import { PageContents } from 'app/components/page-contents';
-import { Text } from 'app/components/text';
 import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbSeparator,
-} from 'app/components/ui/breadcrumb';
-import { buttonVariants } from 'app/components/ui/cvas/button-cva';
+  ValleyBrand,
+  valleyLinkClassName,
+} from 'app/(public)/components/valley-brand';
+import { PageContents } from 'app/components/page-contents';
 
 const CreateNewGameWorldPage = () => {
   const { t } = useTranslation('public');
@@ -29,57 +24,23 @@ const CreateNewGameWorldPage = () => {
         description="Create a new, customized Pillage First! game world."
         pathname={pathname}
       />
-      <div className="flex flex-col gap-4 max-w-3xl px-2 lg:px-0 mx-auto">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink to="/">{t('Home')}</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink to="/game-worlds">
-                {t('Game worlds')}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>{t('Create')}</BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <main className="flex flex-col gap-4">
-          <Text
-            as="h1"
-            className="text-3xl font-medium leading-tight lg:text-5xl"
-          >
-            {t('Create a new game world')}
-          </Text>
-          <Text>
-            {env.SERVER_WORLD_STORAGE
-              ? 'Game world states are stored in your Pocket persistent data volume (/data). You can safely close the tab or switch devices at any time.'
-              : "Game world states are stored in your browser's persistent memory. You can safely close the tab or browser at any time."}
-          </Text>
-
+      <div className="mx-auto max-w-314 px-5 pt-6.5 pb-14 text-[19px] leading-snug">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <ValleyBrand />
+          <nav aria-label="Main">
+            <Link
+              to="/game-worlds"
+              className={clsx(
+                valleyLinkClassName,
+                'inline-block py-2.5 text-lg font-bold',
+              )}
+            >
+              {t('Your game worlds')}
+            </Link>
+          </nav>
+        </header>
+        <main>
           <CreateNewGameWorldForm />
-
-          <div className="flex flex-col gap-2">
-            <Text>
-              Want to continue playing on your existing game worlds, or want to
-              import a game world?
-            </Text>
-            <div className="flex gap-2 flex-wrap">
-              <Link
-                to="/game-worlds"
-                className={buttonVariants()}
-              >
-                Your game worlds
-              </Link>
-              <Link
-                to="/game-worlds/import"
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                Import game world
-              </Link>
-            </div>
-          </div>
         </main>
       </div>
     </PageContents>

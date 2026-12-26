@@ -194,3 +194,4 @@
 - Sync upstream 0.4.91 and 0.4.92 oasis animal replenishment, hero stat previews, combat loss breakdown, compact troop payloads, and tab-lock fixes
 - Wait for Tavern server sync before checking achievements to stop repeat unlock toasts on mobile
 - Sync upstream/master occupied oasis tooltip village name, slider ResizeObserver fix, and deferred API worker controller loading
+- Redesign the landing page, world picker and create-world screen around the illustrated artwork and Pockets Edition

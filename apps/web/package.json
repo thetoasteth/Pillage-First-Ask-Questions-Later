@@ -28,6 +28,8 @@
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
+    "@fontsource/alegreya-sans": "6.0.0",
+    "@fontsource/grenze": "6.0.0",
     "@grafana/faro-react": "2.18.0",
     "@grafana/faro-web-sdk": "2.18.0",
     "@hookform/resolvers": "7.0.24",
