@@ -217,78 +217,84 @@ const TavernDialogBody = ({
 
   if (activeView === 'achievements') {
     return (
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3.5">
-        <TavernAchievementsList
-          tavernState={tavernState}
-          progressSnapshot={progressSnapshot}
-          onPlayGame={onSelectGame}
-        />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+        <div className="flex flex-[1_0_auto] flex-col px-4 py-3.5">
+          <TavernAchievementsList
+            tavernState={tavernState}
+            progressSnapshot={progressSnapshot}
+            onPlayGame={onSelectGame}
+          />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3.5">
-      {isSelectedGameUnlocked ? (
-        selectedGame.id === 'village-merge' ? (
-          <VillageMergeGame isActive={isOpen && activeView === 'games'} />
-        ) : selectedGame.id === 'tavern-dice' ? (
-          <TavernDiceGame isActive={isOpen && activeView === 'games'} />
-        ) : selectedGame.id === 'crack-vault' ? (
-          <CrackVaultGame isActive={isOpen && activeView === 'games'} />
-        ) : null
-      ) : (
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-muted/35 p-6 text-center">
-          <div className="relative flex size-20 items-center justify-center rounded-2xl border border-border bg-card p-3 shadow-xs">
-            <img
-              src={
-                getBuildingIllustrationSrc(
-                  selectedGame.illustrationBuildingId,
-                ) ?? ''
-              }
-              alt={t(selectedGame.name)}
-              className="h-full w-full object-contain opacity-65 grayscale"
-            />
-            <span className="absolute -right-1.5 -bottom-1.5 flex size-7 items-center justify-center rounded-full border border-border bg-background shadow-xs">
-              <LuLock className="size-3.5 text-muted-foreground" />
-            </span>
-          </div>
-
-          <div className="max-w-sm space-y-1">
-            <h3 className="text-base font-semibold text-foreground">
-              {t(selectedGame.name)}
-            </h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              {t(selectedGame.description)}
-            </p>
-          </div>
-
-          {unlockAchievement && unlockEvaluation && (
-            <div className="w-full max-w-xs space-y-1.5 rounded-lg border border-border bg-card p-3 text-left">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-foreground">
-                  {t('Unlock: {{title}}', {
-                    title: t(unlockAchievement.title),
-                  })}
-                </span>
-                <span className="font-medium text-muted-foreground tabular-nums">
-                  {unlockEvaluation.progressPercent}%
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex flex-[1_0_auto] flex-col px-4 py-3.5">
+        {isSelectedGameUnlocked ? (
+          selectedGame.id === 'village-merge' ? (
+            <VillageMergeGame isActive={isOpen && activeView === 'games'} />
+          ) : selectedGame.id === 'tavern-dice' ? (
+            <TavernDiceGame isActive={isOpen && activeView === 'games'} />
+          ) : selectedGame.id === 'crack-vault' ? (
+            <CrackVaultGame isActive={isOpen && activeView === 'games'} />
+          ) : null
+        ) : (
+          <div className="mx-auto flex w-full max-w-[352px] min-w-0 flex-[1_0_auto] flex-col justify-center">
+            <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-muted/35 p-6 text-center">
+              <div className="relative flex size-20 items-center justify-center rounded-2xl border border-border bg-card p-3 shadow-xs">
+                <img
+                  src={
+                    getBuildingIllustrationSrc(
+                      selectedGame.illustrationBuildingId,
+                    ) ?? ''
+                  }
+                  alt={t(selectedGame.name)}
+                  className="h-full w-full object-contain opacity-65 grayscale"
+                />
+                <span className="absolute -right-1.5 -bottom-1.5 flex size-7 items-center justify-center rounded-full border border-border bg-background shadow-xs">
+                  <LuLock className="size-3.5 text-muted-foreground" />
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                {t(unlockAchievement.description)}
-              </p>
-              <Progress
-                value={unlockEvaluation.progressPercent}
-                className="h-2"
-              />
-              <span className="block text-[11px] text-muted-foreground tabular-nums">
-                {unlockEvaluation.progressLabel}
-              </span>
+
+              <div className="max-w-sm space-y-1">
+                <h3 className="text-base font-semibold text-foreground">
+                  {t(selectedGame.name)}
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t(selectedGame.description)}
+                </p>
+              </div>
+
+              {unlockAchievement && unlockEvaluation && (
+                <div className="w-full max-w-xs space-y-1.5 rounded-lg border border-border bg-card p-3 text-left">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-foreground">
+                      {t('Unlock: {{title}}', {
+                        title: t(unlockAchievement.title),
+                      })}
+                    </span>
+                    <span className="font-medium text-muted-foreground tabular-nums">
+                      {unlockEvaluation.progressPercent}%
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {t(unlockAchievement.description)}
+                  </p>
+                  <Progress
+                    value={unlockEvaluation.progressPercent}
+                    className="h-2"
+                  />
+                  <span className="block text-[11px] text-muted-foreground tabular-nums">
+                    {unlockEvaluation.progressLabel}
+                  </span>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };
@@ -434,7 +440,7 @@ const TavernDialogContentInner = ({
       </nav>
 
       {/* Game / Achievements body */}
-      <Suspense fallback={null}>
+      <Suspense fallback={<div className="flex-1" />}>
         <TavernDialogBody
           isOpen={isOpen}
           activeView={activeView}
@@ -475,10 +481,10 @@ export const TavernDialog = ({
       <DialogContent
         ref={popupRef}
         initialFocus={popupRef}
-        position="top"
+        position="center"
         hideCloseButton
         overlayClassName="backdrop-blur-xs"
-        className="tavern-graphite flex! max-h-[calc(100dvh-2rem)]! w-[min(27.5rem,calc(100vw-1rem))] flex-col gap-0! overflow-hidden! rounded-2xl! p-0! outline-none sm:max-h-[calc(100dvh-5rem)]! sm:max-w-[27.5rem]! dark:border-[#2E2C28] dark:bg-[#181715]"
+        className="tavern-graphite flex! h-[min(43.5rem,calc(100dvh-2rem))]! max-h-[calc(100dvh-2rem)]! w-[min(27.5rem,calc(100vw-1rem))] flex-col gap-0! overflow-hidden! rounded-2xl! p-0! outline-none sm:h-[min(43.5rem,calc(100dvh-3rem))]! sm:max-h-[calc(100dvh-3rem)]! sm:max-w-[27.5rem]! dark:border-[#2E2C28] dark:bg-[#181715]"
       >
         {isOpen && (
           <TavernDialogContentInner

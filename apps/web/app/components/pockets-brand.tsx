@@ -31,7 +31,7 @@ export const PocketsIcon = ({
         className={
           tone === 'dark'
             ? 'fill-[#ECECEC]'
-            : 'fill-[#1A1A18] dark:fill-[#ECECEC]'
+            : 'fill-[#3D3C38] dark:fill-[#ECECEC]'
         }
       />
       <rect
@@ -42,7 +42,7 @@ export const PocketsIcon = ({
         className={
           tone === 'dark'
             ? 'fill-[#6BCB8B]'
-            : 'fill-[#2A7D47] dark:fill-[#6BCB8B]'
+            : 'fill-[#35A866] dark:fill-[#6BCB8B]'
         }
       />
       <rect
@@ -53,10 +53,36 @@ export const PocketsIcon = ({
         className={
           tone === 'dark'
             ? 'fill-[#7A7A76]'
-            : 'fill-[#64615B] dark:fill-[#7A7A76]'
+            : 'fill-[#B8B5AC] dark:fill-[#7A7A76]'
         }
       />
     </svg>
+  );
+};
+
+type PocketsIconTileProps = {
+  size?: 'xs' | 'sm' | 'md';
+  className?: string;
+};
+
+export const PocketsIconTile = ({
+  size = 'md',
+  className,
+}: PocketsIconTileProps) => {
+  return (
+    <span
+      className={clsx(
+        'inline-flex shrink-0 items-center justify-center border border-[#DDDAD2] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:border-white/14 dark:bg-[#181818] dark:shadow-[0_1px_2px_rgba(0,0,0,0.35)]',
+        size === 'xs'
+          ? 'size-5 rounded-[5px] p-[3px]'
+          : size === 'sm'
+            ? 'size-5.5 rounded-[5px] p-[3.5px]'
+            : 'size-6 rounded-[6px] p-1',
+        className,
+      )}
+    >
+      <PocketsIcon className="size-full" />
+    </span>
   );
 };
 
@@ -93,21 +119,7 @@ export const PocketsEditionBadge = ({
         className,
       )}
     >
-      <span
-        className={clsx(
-          'inline-flex shrink-0 items-center justify-center rounded-[5px] bg-[#111111] ring-1 ring-black/15 dark:ring-white/12',
-          size === 'xs'
-            ? 'size-5 p-1'
-            : size === 'sm'
-              ? 'size-5.5 p-1'
-              : 'size-6 p-1',
-        )}
-      >
-        <PocketsIcon
-          tone="dark"
-          className="size-full"
-        />
-      </span>
+      <PocketsIconTile size={size} />
       <span className="inline-flex items-baseline gap-1">
         <span className="font-mono font-semibold tracking-[-0.02em] text-foreground">
           Pockets

@@ -104,7 +104,7 @@ import { Icon } from 'app/components/icon';
 import {
   POCKETS_EDITION_REPO_URL,
   PocketsEditionBadge,
-  PocketsIcon,
+  PocketsIconTile,
   UPSTREAM_REPO_URL,
   UpstreamAttributionLink,
 } from 'app/components/pockets-brand';
@@ -1358,17 +1358,16 @@ const MobileMoreNavigation = ({
                 href={POCKETS_EDITION_REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mx-1 my-1 flex items-center justify-center gap-1.5 rounded-md border border-[#ECECEC]/15 bg-[#181816] px-2.5 py-1.5 text-xs text-[#ECECEC] transition-colors hover:border-[#6BCB8B]/55 hover:bg-[#222220] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BCB8B]/60"
+                className={clsx(itemClassName, 'text-xs')}
               >
-                <PocketsIcon
-                  tone="dark"
-                  className="size-3.5 shrink-0"
-                />
-                <span className="font-mono font-semibold tracking-[-0.02em]">
-                  Pockets
-                </span>
-                <span className="font-medium text-[#6BCB8B]">
-                  {t('Edition')}
+                <PocketsIconTile size="xs" />
+                <span className="inline-flex items-baseline gap-1">
+                  <span className="font-mono font-semibold tracking-[-0.02em] text-foreground">
+                    Pockets
+                  </span>
+                  <span className="font-medium text-[#2A7D47] dark:text-[#6BCB8B]">
+                    {t('Edition')}
+                  </span>
                 </span>
               </a>
             }

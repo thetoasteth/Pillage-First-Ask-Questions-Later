@@ -257,9 +257,9 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
   const boardHighestTile = getHighestTileValue(game.board);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="mx-auto flex w-full max-w-[352px] min-w-0 flex-[1_0_auto] flex-col gap-2">
       {/* Airy de-boxed Score & Best bar */}
-      <div className="flex items-end justify-between gap-2 pt-0.5">
+      <div className="flex shrink-0 items-end justify-between gap-2 pt-0.5">
         <div className="flex items-end gap-5">
           <div className="relative flex flex-col">
             <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
@@ -271,7 +271,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
             {lastScoreGain && (
               <span
                 key={lastScoreGain.key}
-                className="pointer-events-none absolute -top-2 -right-8 rounded bg-emerald-700 px-1 py-0.5 text-[10px] font-semibold text-white shadow-xs"
+                className="pointer-events-none absolute -top-2 -right-2 rounded bg-emerald-700 px-1 py-0.5 text-[10px] font-semibold text-white shadow-xs"
               >
                 +{formatNumber(lastScoreGain.amount)}
               </span>
@@ -335,140 +335,145 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
         </div>
       </div>
 
-      {/* 4x4 Game Board */}
-      <div
-        role="application"
-        aria-label={t('Pillage 2048 board')}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        className="relative mx-auto w-full max-w-[316px] sm:max-w-[344px] touch-none select-none rounded-xl border border-[#CFC5AB] bg-[#E5DEC9] p-1.5 shadow-inner dark:border-[#3E3E3B] dark:bg-[#262624]"
-      >
-        <div className="grid w-full grid-cols-4 gap-1.5">
-          {game.board.map((row, rowIndex) =>
-            row.map((tile, colIndex) => {
-              const cellKey = `${rowIndex}-${colIndex}`;
-              if (!tile) {
+      {/* 4x4 Game Board & Controls hint */}
+      <div className="my-auto flex flex-col gap-2">
+        <div
+          role="application"
+          aria-label={t('Pillage 2048 board')}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          className="relative w-full touch-none select-none rounded-xl border border-[#CFC5AB] bg-[#E5DEC9] p-1.5 shadow-inner dark:border-[#3E3E3B] dark:bg-[#262624]"
+        >
+          <div className="grid w-full grid-cols-4 gap-1.5">
+            {game.board.map((row, rowIndex) =>
+              row.map((tile, colIndex) => {
+                const cellKey = `${rowIndex}-${colIndex}`;
+                if (!tile) {
+                  return (
+                    <div
+                      key={cellKey}
+                      className="aspect-square w-full min-w-0 min-h-0 rounded-lg border border-[#D8CEB5]/80 bg-[#F3EEE0]/85 dark:border-[#444441] dark:bg-[#31312F]"
+                    />
+                  );
+                }
+
+                const meta = getVillageMergeTileMetadata(tile.value);
+
                 return (
                   <div
-                    key={cellKey}
-                    className="aspect-square w-full min-w-0 min-h-0 rounded-lg border border-[#D8CEB5]/80 bg-[#F3EEE0]/85 dark:border-[#444441] dark:bg-[#31312F]"
-                  />
-                );
-              }
-
-              const meta = getVillageMergeTileMetadata(tile.value);
-
-              return (
-                <div
-                  key={`${cellKey}-${tile.id}`}
-                  title={`${meta.label} (${tile.value})`}
-                  className={clsx(
-                    'relative aspect-square w-full min-w-0 min-h-0 flex items-center justify-center overflow-hidden rounded-lg border p-1 shadow-[inset_0_-2px_0_rgba(0,0,0,0.12),0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_-2px_0_rgba(0,0,0,0.35),0_1px_2px_rgba(0,0,0,0.28)] transition-transform duration-100 motion-reduce:transition-none',
-                    meta.tileClassName,
-                    tile.isMerged && 'scale-[1.04]',
-                  )}
-                >
-                  <VillageMergeEmblem
-                    value={tile.value}
-                    className="size-[68%] -translate-y-1.5 shrink-0 drop-shadow-xs select-none"
-                  />
-
-                  <span
+                    key={`${cellKey}-${tile.id}`}
+                    title={`${meta.label} (${tile.value})`}
                     className={clsx(
-                      'pointer-events-none absolute right-1.5 bottom-1 font-black leading-none tracking-tight tabular-nums',
-                      tile.value < 100
-                        ? 'text-[20px]'
-                        : tile.value < 1000
-                          ? 'text-[16px]'
-                          : 'text-[13.5px]',
-                      meta.badgeClassName,
+                      'relative aspect-square w-full min-w-0 min-h-0 flex items-center justify-center overflow-hidden rounded-lg border p-1 shadow-[inset_0_-2px_0_rgba(0,0,0,0.12),0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_-2px_0_rgba(0,0,0,0.35),0_1px_2px_rgba(0,0,0,0.28)] transition-transform duration-100 motion-reduce:transition-none',
+                      meta.tileClassName,
+                      tile.isMerged && 'scale-[1.04]',
                     )}
                   >
-                    {tile.value}
-                  </span>
-                </div>
-              );
-            }),
-          )}
-        </div>
+                    <VillageMergeEmblem
+                      value={tile.value}
+                      className="size-[68%] -translate-y-1.5 shrink-0 drop-shadow-xs select-none"
+                    />
 
-        {/* Victory Overlay (2048 reached) */}
-        {showVictoryOverlay && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-black/25 p-4 dark:bg-black/35">
-            <div className="flex w-full max-w-[260px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 p-4 text-center shadow-lg dark:border-[#333331] dark:bg-[#1C1C1B]/95">
-              <div className="flex size-12 items-center justify-center rounded-full border border-[#A87208] bg-[#D49412] p-2 text-[#573802] shadow-sm">
-                <VillageMergeEmblem
-                  value={VILLAGE_MERGE_WIN_VALUE}
-                  className="h-full w-full"
-                />
+                    <span
+                      className={clsx(
+                        'pointer-events-none absolute right-1.5 bottom-1 font-black leading-none tracking-tight tabular-nums',
+                        tile.value < 100
+                          ? 'text-[20px]'
+                          : tile.value < 1000
+                            ? 'text-[16px]'
+                            : 'text-[13.5px]',
+                        meta.badgeClassName,
+                      )}
+                    >
+                      {tile.value}
+                    </span>
+                  </div>
+                );
+              }),
+            )}
+          </div>
+
+          {/* Victory Overlay (2048 reached) */}
+          {showVictoryOverlay && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-black/25 p-4 dark:bg-black/35">
+              <div className="flex w-full max-w-[260px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 p-4 text-center shadow-lg dark:border-[#333331] dark:bg-[#1C1C1B]/95">
+                <div className="flex size-12 items-center justify-center rounded-full border border-[#A87208] bg-[#D49412] p-2 text-[#573802] shadow-sm">
+                  <VillageMergeEmblem
+                    value={VILLAGE_MERGE_WIN_VALUE}
+                    className="h-full w-full"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <p className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+                    <LuSparkles className="size-4 text-amber-500" />
+                    {t('2048 — Main Building Forged!')}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'Score: {{score}}. Keep going for 4096 or start fresh.',
+                      {
+                        score: formatNumber(game.score),
+                      },
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="confirm"
+                    size="sm"
+                    onClick={handleKeepPlaying}
+                  >
+                    {t('Keep playing')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleStartNewGame}
+                  >
+                    {t('New game')}
+                  </Button>
+                </div>
               </div>
-              <div className="space-y-0.5">
-                <p className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
-                  <LuSparkles className="size-4 text-amber-500" />
-                  {t('2048 — Main Building Forged!')}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('Score: {{score}}. Keep going for 4096 or start fresh.', {
-                    score: formatNumber(game.score),
-                  })}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
+            </div>
+          )}
+
+          {/* Game Over Overlay */}
+          {showGameOverOverlay && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-black/20 p-4 dark:bg-black/30">
+              <div className="flex w-full max-w-[240px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 px-4 py-3.5 text-center shadow-lg dark:border-[#333331] dark:bg-[#1C1C1B]/95">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-bold text-foreground">
+                    {t('No more moves')}
+                  </p>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {t('Final score: {{score}} · Best tile: {{tile}}', {
+                      score: formatNumber(game.score),
+                      tile: boardHighestTile,
+                    })}
+                  </p>
+                </div>
                 <Button
                   variant="confirm"
                   size="sm"
-                  onClick={handleKeepPlaying}
-                >
-                  {t('Keep playing')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
                   onClick={handleStartNewGame}
                 >
-                  {t('New game')}
+                  <LuRotateCcw className="size-3.5" />
+                  {t('Play again')}
                 </Button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Game Over Overlay */}
-        {showGameOverOverlay && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-black/20 p-4 dark:bg-black/30">
-            <div className="flex w-full max-w-[240px] flex-col items-center gap-2.5 rounded-xl border border-border bg-card/95 px-4 py-3.5 text-center shadow-lg dark:border-[#333331] dark:bg-[#1C1C1B]/95">
-              <div className="space-y-0.5">
-                <p className="text-sm font-bold text-foreground">
-                  {t('No more moves')}
-                </p>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {t('Final score: {{score}} · Best tile: {{tile}}', {
-                    score: formatNumber(game.score),
-                    tile: boardHighestTile,
-                  })}
-                </p>
-              </div>
-              <Button
-                variant="confirm"
-                size="sm"
-                onClick={handleStartNewGame}
-              >
-                <LuRotateCcw className="size-3.5" />
-                {t('Play again')}
-              </Button>
-            </div>
-          </div>
-        )}
+        {/* Controls hint */}
+        <p className="text-center text-[11px] leading-tight text-muted-foreground">
+          {t('Swipe or use Arrow keys / WASD.')}
+        </p>
       </div>
 
-      {/* Controls hint */}
-      <p className="text-center text-[11px] leading-tight text-muted-foreground">
-        {t('Swipe or use Arrow keys / WASD.')}
-      </p>
-
       {/* Discovered Progression Strip */}
-      <div className="min-w-0 overflow-hidden rounded-lg border border-border/80 bg-muted/35 p-1.5 dark:border-[#3C3C3A] dark:bg-[#21211F]">
+      <div className="min-w-0 shrink-0 overflow-hidden rounded-lg border border-border/80 bg-muted/35 p-1.5 dark:border-[#3C3C3A] dark:bg-[#21211F]">
         <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <span className="truncate font-medium text-foreground/85">
             {t('Village progression')}
@@ -482,7 +487,7 @@ export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
             })}
           </span>
         </div>
-        <div className="grid grid-cols-6 gap-1 sm:grid-cols-11">
+        <div className="grid grid-cols-6 gap-1 sm:grid-cols-11 sm:gap-0.5">
           {visibleProgression.map((tile) => {
             const isDiscovered = discoveredSet.has(tile.value);
 

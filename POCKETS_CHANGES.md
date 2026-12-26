@@ -194,3 +194,6 @@
 - Sync upstream 0.4.91 and 0.4.92 oasis animal replenishment, hero stat previews, combat loss breakdown, compact troop payloads, and tab-lock fixes
 - Wait for Tavern server sync before checking achievements to stop repeat unlock toasts on mobile
 - Sync upstream/master occupied oasis tooltip village name, slider ResizeObserver fix, and deferred API worker controller loading
+- Use matching light and dark Pockets icon tiles in the Pockets Edition label
+- Align headers, boards, controls, and footers to a shared width across all Tavern games
+- Give all Tavern games a uniform modal height and center the Tavern dialog on screen
