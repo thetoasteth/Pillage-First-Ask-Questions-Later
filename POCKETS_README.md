@@ -162,7 +162,7 @@ The [grid preview](./docs/artwork/roman-isometric/grid-preview.webp) shows a [Ma
 
 Focused on planning clarity and everyday ergonomics without changing game balance (see [docs/UI_GAMEPLAY_IMPROVEMENTS.md](./docs/UI_GAMEPLAY_IMPROVEMENTS.md) for the full list):
 
-- **Illustrated Landing, World Picker & World Creation:** Pockets Edition landing page with tribe previews, a world picker showing the selected world's village with its details and actions, and one-tap tribe, speed and map size choices when creating a world. Upstream **Latest updates** links are removed from the menus.
+- **Illustrated Landing, World Picker & World Creation:** Pockets Edition landing page with tribe previews, a world picker showing the selected world's actual village (buildings, wall and custom arrangement as last saved) with its details and actions, and one-tap tribe, speed and map size choices when creating a world. Upstream **Latest updates** links are removed from the menus.
 - **Construction & Troop Training Queue HUDs:** Expandable bottom-left Construction Queue and top-right Training Queue panels (active/queued training, healing, and Smithy improvements with live countdowns and direct building links) that auto-collapse on outside click by default and offer a persisted lock icon to stay open until explicitly collapsed.
 - **Scheduled Upgrade Resource Warnings:** Projects production, storage caps, and build times forward to flag scheduled upgrades (and chained follow-ups) that would run short of resources at start time.
 - **Map & Oasis Tools:** Floating jump-to-coordinates/recenter bar, Arrow/WASD panning, persisted zoom, active troop-movement badges, sortable Oasis Finders, and one-click **Open in simulator** on unoccupied oases.

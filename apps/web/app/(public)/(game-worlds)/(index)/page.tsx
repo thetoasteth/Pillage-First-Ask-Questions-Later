@@ -10,6 +10,7 @@ import {
   GameWorldFilters,
 } from 'app/(public)/(game-worlds)/(index)/components/game-world-filters';
 import { ServerCard } from 'app/(public)/(game-worlds)/(index)/components/server-card';
+import { WorldVillage } from 'app/(public)/(game-worlds)/(index)/components/world-village';
 import { useGameWorldListing } from 'app/(public)/(game-worlds)/hooks/use-game-world-listing';
 import type { GameWorldListingEntry } from 'app/(public)/(game-worlds)/utils/game-world-listing';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
@@ -114,8 +115,6 @@ const MyGameWorldsPage = () => {
   const selectedWorld =
     visibleWorlds.find(({ id }) => id === selectedWorldId) ?? visibleWorlds[0];
   const hasWorlds = gameWorldListing.length > 0;
-  const stageTribe =
-    tribeProfiles[selectedWorld?.playerConfiguration.tribe ?? 'gauls'];
 
   const selectWorld = (id: string) => {
     setSelectedWorldId(id);
@@ -349,15 +348,12 @@ const MyGameWorldsPage = () => {
           aria-label="Selected world"
           className="order-first min-w-0 lg:sticky lg:top-0 lg:order-0 lg:h-dvh lg:min-h-150"
         >
-          <img
-            src={stageTribe.villageSrc}
-            srcSet={stageTribe.villageSrcSet}
-            sizes="(min-width: 64rem) max(75vw, 160vh), 120vw"
-            alt={`The walled village of the ${stageTribe.name}`}
-            width={1280}
-            height={800}
-            className="block aspect-4/3 w-full object-cover lg:absolute lg:inset-0 lg:aspect-auto lg:h-full"
-          />
+          <div className="aspect-4/3 w-full overflow-hidden lg:absolute lg:inset-0 lg:aspect-auto">
+            <WorldVillage
+              key={selectedWorld?.id}
+              world={selectedWorld}
+            />
+          </div>
           {selectedWorld && (
             <div className="lg:absolute lg:inset-x-8 lg:bottom-8">
               <ServerCard

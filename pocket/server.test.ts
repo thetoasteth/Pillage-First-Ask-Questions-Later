@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { Store } from '../apps/remote-api/src/store.ts';
 import { loadPocketConfig, sameOriginPlaceholderBaseUrl } from './config.ts';
@@ -2039,6 +2040,56 @@ test('WorldManager survives aborted gzipped snapshot uploads and disconnected cr
     assert.equal(afterClose.done, true);
   } finally {
     await manager.closeAll();
+    await cleanup();
+  }
+});
+
+test('GET /api/worlds/:slug/village reads the opening village without a lease or engine', async () => {
+  const { cleanup, dataDir, root } = await createTempFixture();
+  const manager = new WorldManager({
+    dataDir,
+    workerScriptPath: join(root, 'missing-worker.mjs'),
+  });
+  const get = (slug: string, method = 'GET') => {
+    const request = new Request(
+      `http://localhost:8080/api/worlds/${slug}/village`,
+      { method },
+    );
+    return manager.handleRequest(request, new URL(request.url));
+  };
+
+  try {
+    await mkdir(join(dataDir, 'worlds'), { recursive: true });
+    const filePath = join(dataDir, 'worlds', 's-1111.sqlite3');
+    const db = new DatabaseSync(filePath);
+    db.exec(`
+      CREATE TABLE villages (id INTEGER PRIMARY KEY, name TEXT, slug TEXT);
+      CREATE TABLE building_ids (id INTEGER PRIMARY KEY, building TEXT);
+      CREATE TABLE building_fields (village_id INTEGER, field_id INTEGER, building_id INTEGER, level INTEGER);
+      INSERT INTO villages VALUES (1, 'Home', 'v-1'), (2, 'Other', NULL);
+      INSERT INTO building_ids VALUES (7, 'MAIN_BUILDING'), (8, 'GAUL_WALL');
+      INSERT INTO building_fields VALUES (1, 40, 8, 0), (1, 38, 7, 3), (2, 38, 7, 9);
+    `);
+    db.close();
+    const before = await readFile(filePath);
+
+    const response = await get('s-1111');
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      village: {
+        buildingFields: [
+          { buildingId: 'MAIN_BUILDING', id: 38, level: 3 },
+          { buildingId: 'GAUL_WALL', id: 40, level: 0 },
+        ],
+        id: 1,
+        name: 'Home',
+      },
+    });
+    assert.deepEqual(await readFile(filePath), before);
+
+    assert.equal((await get('s-2222')).status, 404);
+    assert.equal((await get('s-1111', 'POST')).status, 405);
+  } finally {
     await cleanup();
   }
 });

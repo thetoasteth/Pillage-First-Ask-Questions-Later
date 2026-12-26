@@ -306,6 +306,44 @@ const readServerMetadataFromSqlite = (
   }
 };
 
+export type WorldVillage = {
+  buildingFields: { buildingId: string; id: number; level: number }[];
+  id: number;
+  name: string;
+};
+
+/** Reads the village that a world opens on, without starting its engine. */
+const readVillageFromSqlite = (filePath: string): WorldVillage | null => {
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(filePath, { readOnly: true });
+    const village = db
+      .prepare("SELECT id, name FROM villages WHERE slug = 'v-1' LIMIT 1;")
+      .get() as { id: number; name: string } | undefined;
+    if (!village) {
+      return null;
+    }
+
+    const buildingFields = db
+      .prepare(`
+        SELECT bf.field_id AS id, bi.building AS buildingId, bf.level AS level
+        FROM building_fields bf
+          JOIN building_ids bi ON bi.id = bf.building_id
+        WHERE bf.village_id = ?
+        ORDER BY bf.field_id;
+      `)
+      .all(village.id) as WorldVillage['buildingFields'];
+
+    return { buildingFields, id: village.id, name: village.name };
+  } catch {
+    return null;
+  } finally {
+    try {
+      db?.close();
+    } catch {}
+  }
+};
+
 const makeError = (name: string, message: string): SerializedError => ({
   message,
   name,
@@ -829,6 +867,11 @@ export class WorldManager {
   }
 
   public readonly getWorld = this.#serialized(this.#getWorld);
+
+  // Queued with other operations so it never reads a file mid-replacement.
+  public readonly getWorldVillage = this.#serialized(async (slug: string) =>
+    readVillageFromSqlite(this.#worldFilePath(slug)),
+  );
 
   async #getWorld(slug: string): Promise<WorldServerMetadata | null> {
     if (!isValidSlug(slug)) {
@@ -2467,7 +2510,7 @@ export class WorldManager {
 
     // Routes with :slug
     const slugMatch =
-      /^\/api\/worlds\/([^/]+)(?:\/(open|rpc|events|lease-events|export|duplicate|checkout|heartbeat|checkin|snapshot|backups|restore))?$/u.exec(
+      /^\/api\/worlds\/([^/]+)(?:\/(open|rpc|events|lease-events|export|duplicate|checkout|heartbeat|checkin|snapshot|backups|restore|village))?$/u.exec(
         pathname,
       );
     if (!slugMatch) {
@@ -2579,6 +2622,14 @@ export class WorldManager {
         );
       }
       return jsonResponse({ exists: true, world });
+    }
+
+    // GET /api/worlds/:slug/village — read-only preview for the world picker
+    if (action === 'village' && method === 'GET') {
+      const village = await this.getWorldVillage(slug);
+      return village
+        ? jsonResponse({ village })
+        : jsonResponse({ error: 'Village not found.' }, 404);
     }
 
     // DELETE /api/worlds/:slug

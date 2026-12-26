@@ -15,7 +15,7 @@ export type TribeProfile = {
   mainBuildingSrc: string;
 };
 
-const createSrcSet = (name: string, widths: number[]): string =>
+export const createSrcSet = (name: string, widths: number[]): string =>
   widths.map((width) => `/villages/${name}-${width}.webp ${width}w`).join(', ');
 
 const createTribeProfile = (

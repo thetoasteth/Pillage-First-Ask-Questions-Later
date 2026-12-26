@@ -1,5 +1,6 @@
 import type { SerializedError } from '@pillage-first/types/api-events';
 import type { RequestContext } from '@pillage-first/types/api-request';
+import type { BuildingField } from '@pillage-first/types/models/building-field';
 import type { Server } from '@pillage-first/types/models/server';
 import { deserializeError } from '@pillage-first/utils/errors';
 import type { GameWorldListingEntry } from 'app/(public)/(game-worlds)/utils/game-world-listing';
@@ -235,6 +236,28 @@ export const fetchServerWorld = async (
     world: GameWorldListingEntry;
   };
   return payload.world;
+};
+
+export type ServerWorldVillage = {
+  buildingFields: BuildingField[];
+  id: number;
+  name: string;
+};
+
+export const fetchServerWorldVillage = async (
+  slug: string,
+): Promise<ServerWorldVillage> => {
+  const response = await fetchWithTimeout(
+    `/api/worlds/${encodeURIComponent(slug)}/village`,
+    { cache: 'no-store', method: 'GET', timeoutMs: 8_000 },
+  );
+
+  if (!response.ok) {
+    await throwResponseError(response);
+  }
+
+  const payload = (await response.json()) as { village: ServerWorldVillage };
+  return payload.village;
 };
 
 export const checkServerWorldExists = async (
