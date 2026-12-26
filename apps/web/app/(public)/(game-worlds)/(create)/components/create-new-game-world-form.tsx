@@ -417,6 +417,8 @@ export const CreateNewGameWorldForm = () => {
               </p>
               <img
                 src={tribe.valleySrc}
+                srcSet={tribe.valleySrcSet}
+                sizes="(min-width: 48rem) 50vw, 100vw"
                 alt={`A walled settlement of the ${tribe.name} in a wide valley`}
                 width={1280}
                 height={800}

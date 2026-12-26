@@ -351,9 +351,11 @@ const MyGameWorldsPage = () => {
         >
           <img
             src={stageTribe.villageSrc}
+            srcSet={stageTribe.villageSrcSet}
+            sizes="(min-width: 64rem) max(75vw, 160vh), 120vw"
             alt={`The walled village of the ${stageTribe.name}`}
-            width={1024}
-            height={640}
+            width={1280}
+            height={800}
             className="block aspect-4/3 w-full object-cover lg:absolute lg:inset-0 lg:aspect-auto lg:h-full"
           />
           {selectedWorld && (

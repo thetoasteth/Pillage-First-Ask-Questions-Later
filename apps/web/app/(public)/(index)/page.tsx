@@ -114,6 +114,8 @@ const Hero = ({ tribe }: { tribe: TribeProfile }) => {
     >
       <img
         src={tribe.valleySrc}
+        srcSet={tribe.valleySrcSet}
+        sizes="(min-width: 73.75rem) 140vw, (min-width: 48rem) 1560px, 800px"
         alt={`A walled settlement of the ${tribe.name} in a wide valley`}
         width={1280}
         height={800}
@@ -241,9 +243,11 @@ const TribesSection = ({ tribe, onTribeChange }: TribesSectionProps) => {
       <div className={clsx(twoColumnClassName, 'mt-10 items-center')}>
         <img
           src={tribe.villageSrc}
+          srcSet={tribe.villageSrcSet}
+          sizes="(min-width: 48rem) 50vw, 100vw"
           alt={`A full village of the ${tribe.name} inside its walls`}
-          width={1024}
-          height={640}
+          width={1280}
+          height={800}
           loading="lazy"
           className="block h-auto w-full rounded-xl"
         />
@@ -333,9 +337,11 @@ const PocketsSection = () => {
         <div>
           <img
             src={tribeProfiles.egyptians.villageSrc}
+            srcSet={tribeProfiles.egyptians.villageSrcSet}
+            sizes="(min-width: 48rem) 50vw, 100vw"
             alt="Illustrated Egyptian village with its buildings arranged inside the walls"
-            width={1024}
-            height={640}
+            width={1280}
+            height={800}
             loading="lazy"
             className="block h-auto w-full rounded-xl"
           />
@@ -361,7 +367,7 @@ const PocketsSection = () => {
       </div>
       <div className="relative mt-14 flex flex-col overflow-hidden rounded-xl bg-[#1d1c19]">
         <img
-          src="/illustrations/tavern-header.jpg"
+          src="/villages/tavern-1920.webp"
           alt="Candlelit tavern table beside a leaded window at night"
           width={960}
           height={291}

@@ -9,16 +9,30 @@ export type TribeProfile = {
   wallSummary: string;
   wallBonus: string;
   valleySrc: string;
+  valleySrcSet: string;
   villageSrc: string;
+  villageSrcSet: string;
   mainBuildingSrc: string;
 };
 
+const createSrcSet = (name: string, widths: number[]): string =>
+  widths.map((width) => `/villages/${name}-${width}.webp ${width}w`).join(', ');
+
 const createTribeProfile = (
-  profile: Omit<TribeProfile, 'valleySrc' | 'villageSrc' | 'mainBuildingSrc'>,
+  profile: Omit<
+    TribeProfile,
+    | 'valleySrc'
+    | 'valleySrcSet'
+    | 'villageSrc'
+    | 'villageSrcSet'
+    | 'mainBuildingSrc'
+  >,
 ): TribeProfile => ({
   ...profile,
-  valleySrc: `/illustrations/tribes/${profile.id}/valley-backdrop.jpg`,
-  villageSrc: `/villages/${profile.id}.webp`,
+  valleySrc: `/villages/valley-${profile.id}-1280.webp`,
+  valleySrcSet: createSrcSet(`valley-${profile.id}`, [1280, 2560, 3840]),
+  villageSrc: `/villages/village-${profile.id}-1280.webp`,
+  villageSrcSet: createSrcSet(`village-${profile.id}`, [1280, 2560]),
   // The default illustration set is the Teuton one.
   mainBuildingSrc:
     profile.id === 'teutons'
