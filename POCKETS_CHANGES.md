@@ -200,3 +200,4 @@
 - Redesign the landing page, world picker and create-world screen around the illustrated artwork and Pockets Edition
 - Sharpen the landing, world picker and create-world artwork on large and high-resolution screens
 - Show each world's actual village, as last saved, in the world picker
+- Redesign the Getting started guide and FAQ to match the landing page and rewrite them for Pockets Edition

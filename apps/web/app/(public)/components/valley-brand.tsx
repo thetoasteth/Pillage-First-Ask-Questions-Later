@@ -82,3 +82,126 @@ export const ValleyAttribution = ({ className }: { className?: string }) => {
     </p>
   );
 };
+
+// Keeps the hero and every section on the same 76rem column at any width.
+export const valleyContainerClassName =
+  'px-5 md:px-[max(5vw,calc((100%-76rem)/2))]';
+export const valleyHeadingClassName =
+  'font-grenze text-5xl leading-none font-semibold text-balance md:text-[56px]';
+export const valleySubheadingClassName = 'text-2xl leading-tight font-bold';
+export const valleyTwoColumnClassName = 'grid gap-x-14 gap-y-10 md:grid-cols-2';
+
+const navigationLinkClassName =
+  'rounded-md px-3 py-2.5 transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:outline-ring';
+
+export const ValleyHeader = () => {
+  return (
+    <header className="relative flex flex-wrap items-center justify-between gap-4 py-6.5">
+      <ValleyBrand />
+      <nav
+        aria-label="Main"
+        className="hidden rounded-lg bg-background px-2.5 text-lg font-bold md:flex md:gap-2"
+      >
+        <Link
+          to="/game-worlds"
+          className={navigationLinkClassName}
+        >
+          Game worlds
+        </Link>
+        <Link
+          to="/#tribes"
+          className={navigationLinkClassName}
+        >
+          Tribes
+        </Link>
+        <Link
+          to="/getting-started"
+          className={navigationLinkClassName}
+        >
+          Getting started
+        </Link>
+        <Link
+          to="/frequently-asked-questions"
+          className={navigationLinkClassName}
+        >
+          FAQ
+        </Link>
+      </nav>
+    </header>
+  );
+};
+
+/** Row of stakes along the bottom of a picture. */
+export const PalisadeEdge = () => {
+  return (
+    <svg
+      aria-hidden="true"
+      width="100%"
+      height="30"
+      className="absolute -bottom-px left-0 hidden md:block"
+    >
+      <defs>
+        <pattern
+          id="palisade"
+          width="24"
+          height="30"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            d="M1 30V11L12 0L23 11V30Z"
+            fill="#17231b"
+          />
+        </pattern>
+      </defs>
+      <rect
+        width="100%"
+        height="30"
+        fill="url(#palisade)"
+      />
+    </svg>
+  );
+};
+
+export const ValleyFooter = () => {
+  return (
+    <footer className="border-t border-[#40513f] pb-safe">
+      <div
+        className={clsx(
+          valleyContainerClassName,
+          'flex flex-wrap justify-between gap-x-10 gap-y-4 pt-7.5 pb-10 text-[17px] text-muted-foreground',
+        )}
+      >
+        <nav
+          aria-label="Footer"
+          className="flex flex-wrap gap-x-6 gap-y-1.5 text-foreground"
+        >
+          <Link
+            to="/game-worlds"
+            className={valleyLinkClassName}
+          >
+            Your game worlds
+          </Link>
+          <Link
+            to="/game-worlds/import"
+            className={valleyLinkClassName}
+          >
+            Import game world
+          </Link>
+          <Link
+            to="/getting-started"
+            className={valleyLinkClassName}
+          >
+            Getting started
+          </Link>
+          <Link
+            to="/frequently-asked-questions"
+            className={valleyLinkClassName}
+          >
+            FAQ
+          </Link>
+        </nav>
+        <ValleyAttribution className="max-w-[62ch]" />
+      </div>
+    </footer>
+  );
+};

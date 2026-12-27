@@ -90,7 +90,13 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 ];
 
 // These pages bring their own header and footer, and always use the valley look.
-const valleyPages = new Set(['/', '/game-worlds', '/game-worlds/create']);
+const valleyPages = new Set([
+  '/',
+  '/game-worlds',
+  '/game-worlds/create',
+  '/getting-started',
+  '/frequently-asked-questions',
+]);
 
 const LayoutContent = () => {
   const { pathname } = useLocation();

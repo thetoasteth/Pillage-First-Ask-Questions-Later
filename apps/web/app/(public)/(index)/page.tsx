@@ -4,11 +4,16 @@ import { Link, useLocation } from 'react-router';
 import type { PlayableTribe } from '@pillage-first/types/models/tribe';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
 import {
-  ValleyAttribution,
-  ValleyBrand,
+  PalisadeEdge,
+  ValleyFooter,
+  ValleyHeader,
   valleyButtonClassName,
+  valleyContainerClassName,
+  valleyHeadingClassName,
   valleyLinkClassName,
   valleyOutlineButtonClassName,
+  valleySubheadingClassName,
+  valleyTwoColumnClassName,
 } from 'app/(public)/components/valley-brand';
 import {
   type TribeProfile,
@@ -16,13 +21,6 @@ import {
 } from 'app/(public)/utils/tribe-profiles';
 import { PageContents } from 'app/components/page-contents';
 import { POCKETS_URL, PocketsIcon } from 'app/components/pockets-brand';
-
-// Keeps the hero and every section on the same 76rem column at any width.
-const containerClassName = 'px-5 md:px-[max(5vw,calc((100%-76rem)/2))]';
-const headingClassName =
-  'font-grenze text-5xl leading-none font-semibold text-balance md:text-[56px]';
-const subheadingClassName = 'text-2xl leading-tight font-bold';
-const twoColumnClassName = 'grid gap-x-14 gap-y-10 md:grid-cols-2';
 
 const tribeOrder: PlayableTribe[] = [
   'romans',
@@ -101,14 +99,11 @@ const principles = [
   },
 ];
 
-const navigationLinkClassName =
-  'rounded-md px-3 py-2.5 transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:outline-ring';
-
 const Hero = ({ tribe }: { tribe: TribeProfile }) => {
   return (
     <section
       className={clsx(
-        containerClassName,
+        valleyContainerClassName,
         'relative flex flex-col overflow-hidden pb-16 md:min-h-200',
       )}
     >
@@ -124,32 +119,7 @@ const Hero = ({ tribe }: { tribe: TribeProfile }) => {
       />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(17,27,20,.72)_0,rgba(17,27,20,0)_130px,rgba(17,27,20,0)_300px,#17231b_490px)] md:bg-[linear-gradient(90deg,rgba(17,27,20,.93)_0%,rgba(17,27,20,.82)_34%,rgba(17,27,20,0)_62%)]" />
 
-      <header className="relative flex flex-wrap items-center justify-between gap-4 py-6.5">
-        <ValleyBrand />
-        <nav
-          aria-label="Main"
-          className="hidden rounded-lg bg-background px-2.5 text-lg font-bold md:flex md:gap-2"
-        >
-          <Link
-            to="/game-worlds"
-            className={navigationLinkClassName}
-          >
-            Game worlds
-          </Link>
-          <a
-            href="#tribes"
-            className={navigationLinkClassName}
-          >
-            Tribes
-          </a>
-          <Link
-            to="/getting-started"
-            className={navigationLinkClassName}
-          >
-            Getting started
-          </Link>
-        </nav>
-      </header>
+      <ValleyHeader />
 
       <div className="relative max-w-140 pt-88 md:pt-24">
         <h1 className="font-grenze leading-[.9] font-semibold">
@@ -184,31 +154,7 @@ const Hero = ({ tribe }: { tribe: TribeProfile }) => {
         </div>
       </div>
 
-      <svg
-        aria-hidden="true"
-        width="100%"
-        height="30"
-        className="absolute -bottom-px left-0 hidden md:block"
-      >
-        <defs>
-          <pattern
-            id="palisade"
-            width="24"
-            height="30"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M1 30V11L12 0L23 11V30Z"
-              fill="#17231b"
-            />
-          </pattern>
-        </defs>
-        <rect
-          width="100%"
-          height="30"
-          fill="url(#palisade)"
-        />
-      </svg>
+      <PalisadeEdge />
     </section>
   );
 };
@@ -222,10 +168,10 @@ const TribesSection = ({ tribe, onTribeChange }: TribesSectionProps) => {
   return (
     <section
       id="tribes"
-      className={clsx(containerClassName, 'pt-18 pb-24')}
+      className={clsx(valleyContainerClassName, 'pt-18 pb-24')}
     >
       <div className="flex flex-wrap items-end justify-between gap-6">
-        <h2 className={headingClassName}>Choose your tribe</h2>
+        <h2 className={valleyHeadingClassName}>Choose your tribe</h2>
         <div className="flex flex-wrap gap-2">
           {tribeOrder.map((id) => (
             <button
@@ -240,7 +186,7 @@ const TribesSection = ({ tribe, onTribeChange }: TribesSectionProps) => {
           ))}
         </div>
       </div>
-      <div className={clsx(twoColumnClassName, 'mt-10 items-center')}>
+      <div className={clsx(valleyTwoColumnClassName, 'mt-10 items-center')}>
         <img
           src={tribe.villageSrc}
           srcSet={tribe.villageSrcSet}
@@ -278,8 +224,10 @@ const TribesSection = ({ tribe, onTribeChange }: TribesSectionProps) => {
 const ActivitiesSection = () => {
   return (
     <section className="bg-meadow text-meadow-foreground">
-      <div className={clsx(containerClassName, 'py-21')}>
-        <h2 className={headingClassName}>From one village to an empire</h2>
+      <div className={clsx(valleyContainerClassName, 'py-21')}>
+        <h2 className={valleyHeadingClassName}>
+          From one village to an empire
+        </h2>
         <ul className="mt-11 grid grid-cols-2 gap-x-6 gap-y-9 md:grid-cols-3 lg:grid-cols-5">
           {activities.map((activity) => (
             <li key={activity.title}>
@@ -309,10 +257,12 @@ const PocketsSection = () => {
   return (
     <section
       id="pockets"
-      className={clsx(containerClassName, 'pt-22 pb-24')}
+      className={clsx(valleyContainerClassName, 'pt-22 pb-24')}
     >
-      <div className={clsx(twoColumnClassName, 'items-end gap-y-6')}>
-        <h2 className={clsx(headingClassName, 'flex items-center gap-4.5')}>
+      <div className={clsx(valleyTwoColumnClassName, 'items-end gap-y-6')}>
+        <h2
+          className={clsx(valleyHeadingClassName, 'flex items-center gap-4.5')}
+        >
           <PocketsIcon
             tone="dark"
             className="size-11"
@@ -333,7 +283,7 @@ const PocketsSection = () => {
           extra planning tools.
         </p>
       </div>
-      <div className={clsx(twoColumnClassName, 'mt-12')}>
+      <div className={clsx(valleyTwoColumnClassName, 'mt-12')}>
         <div>
           <img
             src={tribeProfiles.egyptians.villageSrc}
@@ -345,7 +295,7 @@ const PocketsSection = () => {
             loading="lazy"
             className="block h-auto w-full rounded-xl"
           />
-          <h3 className={clsx(subheadingClassName, 'mt-5')}>
+          <h3 className={clsx(valleySubheadingClassName, 'mt-5')}>
             Villages you can arrange
           </h3>
           <p className="mt-1.5">
@@ -359,7 +309,7 @@ const PocketsSection = () => {
               key={feature.title}
               className="border-t border-border pt-4"
             >
-              <h3 className={subheadingClassName}>{feature.title}</h3>
+              <h3 className={valleySubheadingClassName}>{feature.title}</h3>
               <p className="mt-1.5">{feature.description}</p>
             </li>
           ))}
@@ -397,9 +347,15 @@ const PocketsSection = () => {
 const PrinciplesSection = () => {
   return (
     <section className="bg-card">
-      <div className={clsx(containerClassName, twoColumnClassName, 'py-21')}>
+      <div
+        className={clsx(
+          valleyContainerClassName,
+          valleyTwoColumnClassName,
+          'py-21',
+        )}
+      >
         <div>
-          <h2 className={headingClassName}>
+          <h2 className={valleyHeadingClassName}>
             A time-friendly alternative to Travian
           </h2>
           <p className="mt-5.5 max-w-[42ch] text-[22px] text-pretty">
@@ -410,57 +366,13 @@ const PrinciplesSection = () => {
         <ul className="flex flex-col gap-7">
           {principles.map((principle) => (
             <li key={principle.title}>
-              <h3 className={subheadingClassName}>{principle.title}</h3>
+              <h3 className={valleySubheadingClassName}>{principle.title}</h3>
               <p className="mt-1.5">{principle.description}</p>
             </li>
           ))}
         </ul>
       </div>
     </section>
-  );
-};
-
-const LandingFooter = () => {
-  return (
-    <footer className="border-t border-[#40513f] pb-safe">
-      <div
-        className={clsx(
-          containerClassName,
-          'flex flex-wrap justify-between gap-x-10 gap-y-4 pt-7.5 pb-10 text-[17px] text-muted-foreground',
-        )}
-      >
-        <nav
-          aria-label="Footer"
-          className="flex flex-wrap gap-x-6 gap-y-1.5 text-foreground"
-        >
-          <Link
-            to="/game-worlds"
-            className={valleyLinkClassName}
-          >
-            Your game worlds
-          </Link>
-          <Link
-            to="/game-worlds/import"
-            className={valleyLinkClassName}
-          >
-            Import game world
-          </Link>
-          <Link
-            to="/getting-started"
-            className={valleyLinkClassName}
-          >
-            Getting started
-          </Link>
-          <Link
-            to="/frequently-asked-questions"
-            className={valleyLinkClassName}
-          >
-            FAQ
-          </Link>
-        </nav>
-        <ValleyAttribution className="max-w-[62ch]" />
-      </div>
-    </footer>
   );
 };
 
@@ -487,7 +399,7 @@ const HomePage = () => {
           <PocketsSection />
           <PrinciplesSection />
         </main>
-        <LandingFooter />
+        <ValleyFooter />
       </div>
     </PageContents>
   );

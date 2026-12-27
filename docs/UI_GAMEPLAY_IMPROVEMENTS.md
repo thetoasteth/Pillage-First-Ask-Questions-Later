@@ -110,11 +110,18 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/components/resource-counter.tsx`
   - `apps/web/app/(game)/(village-slug)/components/__tests__/resource-counter.test.ts`
 
-### Getting Started Guide
+### Illustrated Getting Started Guide & FAQ
 
-- **What changed:** Added an in-game **Getting Started** guide page under Resources navigation to help new players learn early-game progression.
+- **What changed:** Rebuilt the **Getting started** guide and the **FAQ** in the same illustrated design as the landing page, and rewrote both for Pockets Edition.
+- **Why it helps:** New players get a guide that matches what they see in the game, and the answers about saves, devices, backups and updates now describe how the Pocket works instead of the upstream hosted site.
+- **How it works:**
+  - Getting started opens on the real starting village and keeps its section links in view while you scroll. **Play as the …** opens world creation with that tribe already chosen.
+  - FAQ questions are grouped and open one by one. A link to a question (`/frequently-asked-questions#<question>`) opens its answer, and all earlier question links still work.
+  - Corrected the guide: new worlds already start with a Rally Point, and the Huns have no Command Center in the current game.
 - **Key files:**
-  - `apps/web/app/(public)/(getting-started)/`
+  - `apps/web/app/(public)/(getting-started)/page.tsx`
+  - `apps/web/app/(public)/(frequently-asked-questions)/page.tsx`
+  - `apps/web/app/(public)/(frequently-asked-questions)/questions.tsx`
 
 ### Cleaner Notifications with Building & Resource Artwork
 

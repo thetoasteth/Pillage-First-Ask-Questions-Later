@@ -75,8 +75,7 @@ export const tribeProfiles: Record<PlayableTribe, TribeProfile> = {
     id: 'huns',
     name: 'Huns',
     playstyle: 'Fast offensive cavalry',
-    strengths:
-      'Has high-speed cavalry, Command Center expansion slots and swift merchants.',
+    strengths: 'Has high-speed cavalry and swift merchants.',
     wallName: 'Makeshift Wall',
     wallSummary: 'a small defence bonus, and fragile.',
     wallBonus: '+1.5% per level, fragile.',

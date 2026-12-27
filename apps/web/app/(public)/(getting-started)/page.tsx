@@ -1,147 +1,189 @@
+import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaHome } from 'react-icons/fa';
-import { GiBasket } from 'react-icons/gi';
-import { LuBookMarked, LuShield, LuWheat } from 'react-icons/lu';
-import { PiPathBold, PiPawPrint } from 'react-icons/pi';
+import type { IconType } from 'react-icons';
+import { GiWheat } from 'react-icons/gi';
+import { LuBookMarked, LuDices, LuScrollText } from 'react-icons/lu';
+import { MdFace, MdOutlineHolidayVillage } from 'react-icons/md';
+import { PiListChecks } from 'react-icons/pi';
+import { TbMap2 } from 'react-icons/tb';
 import { Link, useLocation } from 'react-router';
-import { env } from '@pillage-first/utils/env';
+import type { BuildingField } from '@pillage-first/types/models/building-field';
+import type { PlayableTribe } from '@pillage-first/types/models/tribe';
 import { CopySectionLinkButton } from 'app/(public)/components/copy-section-link-button';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
+import {
+  PalisadeEdge,
+  ValleyFooter,
+  ValleyHeader,
+  valleyButtonClassName,
+  valleyContainerClassName,
+  valleyHeadingClassName,
+  valleyLinkClassName,
+  valleyOutlineButtonClassName,
+  valleySubheadingClassName,
+  valleyTwoColumnClassName,
+} from 'app/(public)/components/valley-brand';
+import { VillageScene } from 'app/(public)/components/village-scene';
+import { tribeProfiles } from 'app/(public)/utils/tribe-profiles';
 import { PageContents } from 'app/components/page-contents';
-import { Text } from 'app/components/text';
-import { Alert } from 'app/components/ui/alert';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbSeparator,
-} from 'app/components/ui/breadcrumb';
-import { buttonVariants } from 'app/components/ui/cvas/button-cva';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-} from 'app/components/ui/table';
 
-type SectionHeadingProps = {
-  id: string;
-  children: ReactNode;
-};
+// What every new world starts with.
+const startingVillage: BuildingField[] = [
+  { id: 38, buildingId: 'MAIN_BUILDING', level: 1 },
+  { id: 39, buildingId: 'RALLY_POINT', level: 1 },
+];
 
-const SectionHeading = ({ id, children }: SectionHeadingProps) => (
-  <Text
-    as="h2"
-    className="mt-4 scroll-mt-4 border-b border-border pb-2 !text-2xl"
-  >
-    {children}
-    <CopySectionLinkButton
-      sectionId={id}
-      sectionType="section"
-    />
-  </Text>
-);
+const tableOfContents = [
+  { id: 'creating-your-world', label: 'Your world' },
+  { id: 'choosing-a-tribe', label: 'Tribes' },
+  { id: 'interface-overview', label: 'Finding your way' },
+  { id: 'first-hour', label: 'First hour' },
+  { id: 'building-prerequisites', label: 'Buildings' },
+  { id: 'unique-features', label: 'What’s different' },
+  { id: 'combat-oases-expansion', label: 'Combat and expansion' },
+  { id: 'offline-and-backups', label: 'Saves and backups' },
+];
 
 const worldSettings = [
   {
-    setting: 'Map size',
-    options: '100×100, 200×200',
-    recommended: '100×100',
+    setting: 'Tribe',
+    options: 'Gauls, Romans, Teutons, Huns or Egyptians',
+    recommended: 'Gauls or Egyptians',
   },
   {
     setting: 'Speed',
-    options: '1×, 2×, 3×, 5×, 10×',
-    recommended: '1× (classic pace) or 2× (faster builds & training)',
+    options: '1x, 2x, 3x, 5x or 10x',
+    recommended: '1x for the classic pace, 2x for faster building and training',
+  },
+  {
+    setting: 'Map size',
+    options: '100x100 or 200x200',
+    recommended: '100x100',
   },
   {
     setting: 'Seed',
-    options: 'Any string (auto-generated)',
-    recommended: 'Keep the generated seed',
-  },
-  {
-    setting: 'Tribe',
-    options: 'Gauls, Romans, Teutons, Egyptians, Huns',
-    recommended: 'Gauls or Egyptians',
+    options: 'Decides how the map is laid out',
+    recommended: 'Keep the generated one',
   },
 ];
 
-const tribes = [
+const tribes: { id: PlayableTribe; perks: string }[] = [
   {
-    name: 'Gauls (Default)',
-    playstyle: 'Defensive & balanced',
+    id: 'gauls',
     perks:
-      '2× Cranny storage, Trapper building (captures attackers), fastest merchants (24 fields/hr, 750 capacity), solid Palisade wall (+2.5%/lvl).',
+      'Crannies hide twice as much, Trappers capture attackers, and merchants are the fastest at 24 fields an hour, carrying 750 each. The Palisade adds 2.5% defence per level.',
   },
   {
-    name: 'Romans',
-    playstyle: 'Strong late-game economy & elite troops',
+    id: 'romans',
     perks:
-      'Build 1 resource field and 1 village building at the same time, strongest wall bonus (+3%/lvl, low durability), Hero gains 100 strength/point (vs. 80), Horse Drinking Trough, 2× Trade Office bonus.',
+      'Build a resource field and a village building at the same time. The City Wall gives the highest bonus, 3% per level, but breaks easily. The hero gains 100 strength per point instead of 80.',
   },
   {
-    name: 'Teutons',
-    playstyle: 'Aggressive early raiding',
+    id: 'teutons',
     perks:
-      'Cheap raiders, highest-durability Earth Wall (durability 5, +2%/lvl), largest merchants (1,000 capacity, 12 fields/hr), Brewery building.',
+      'Raiders are cheap, and merchants carry the most at 1,000 each, though they are the slowest at 12 fields an hour. The Earth Wall adds 2% per level and is the hardest to break down.',
   },
   {
-    name: 'Egyptians',
-    playstyle: 'Booming economy & defense',
+    id: 'huns',
     perks:
-      'Double Hero resource production bonus, Waterworks building (boosts oasis bonuses), sturdy Stone Wall (+2.5%/lvl, durability 4), 750-capacity merchants.',
+      'Fast cavalry, and merchants that cover 20 fields an hour with 500 each. The Makeshift Wall is the weakest, at 1.5% per level.',
   },
   {
-    name: 'Huns',
-    playstyle: 'Fast offensive cavalry',
+    id: 'egyptians',
     perks:
-      'High-speed offense, fast merchants (20 fields/hr, 500 capacity), weak Makeshift Wall (+1.5%/lvl, durability 1).',
+      'The hero produces twice the resources, and the Waterworks raises oasis bonuses. The Stone Wall adds 2.5% per level and is hard to break down. Merchants carry 750 each.',
+  },
+];
+
+const views: {
+  description: string;
+  icon: IconType;
+  name: string;
+  shortcut: string;
+}[] = [
+  {
+    name: 'Resources',
+    icon: GiWheat,
+    shortcut: '1',
+    description:
+      'Your 18 fields of wood, clay, iron and wheat. Select one to upgrade it.',
+  },
+  {
+    name: 'Village',
+    icon: MdOutlineHolidayVillage,
+    shortcut: '2',
+    description:
+      'Everything inside the walls: storage, military and special buildings.',
+  },
+  {
+    name: 'Map',
+    icon: TbMap2,
+    shortcut: '3',
+    description: 'Other villages, empty land to settle and oases.',
+  },
+  {
+    name: 'Hero',
+    icon: MdFace,
+    shortcut: 'H',
+    description: 'Attributes, equipment, adventures and auctions.',
+  },
+  {
+    name: 'Quests',
+    icon: LuBookMarked,
+    shortcut: 'Q',
+    description: 'Village and global goals, with rewards to collect.',
+  },
+  {
+    name: 'Reports',
+    icon: LuScrollText,
+    shortcut: 'R',
+    description: 'Battles, loot, adventures and deliveries.',
+  },
+  {
+    name: 'Overview',
+    icon: PiListChecks,
+    shortcut: 'O',
+    description: 'All your villages, production and culture points.',
+  },
+  {
+    name: 'Tavern',
+    icon: LuDices,
+    shortcut: 'T',
+    description: 'Mini-games to unlock and play while you wait.',
   },
 ];
 
 const firstHourSteps = [
   {
-    number: '01',
     title: 'Upgrade your resource fields',
-    meta: 'Resources view',
-    icon: <LuWheat />,
     description:
-      'Upgrade your lowest-level Woodcutters, Clay Pits, Iron Mines, and Wheat Fields to level 1–2. Every building and troop consumes Wheat upkeep per hour, so keep free crop production positive. Early upgrades mainly use Wood and Clay, with Iron ramping up once you train troops.',
+      'Take your lowest Woodcutters, Clay Pits, Iron Mines and Wheat Fields to level 1 or 2. Buildings and troops eat wheat every hour, so keep your free crop above zero.',
+    src: '/illustrations/biome-wheat.webp',
   },
   {
-    number: '02',
-    title: 'Send your Hero on an adventure',
-    meta: 'Hero → Adventures',
-    icon: <PiPathBold />,
+    title: 'Send your hero on an adventure',
     description:
-      'You start with 3 adventure points and earn more over time (scaled by world speed). Adventures take around 8–12 minutes at 1× speed and reward Hero XP plus a chance at items, silver, or troops. Spend your 4 attribute points per level on Resource Production and Fighting Strength early on.',
+      'You start with 3 adventure points and earn more over time. An adventure is 8 to 12 minutes away at 1x speed, and brings back experience and a chance of items, silver or troops. Put your first attribute points into resource production and fighting strength.',
+    src: '/illustrations/building-heros-mansion.webp',
   },
   {
-    number: '03',
-    title: 'Claim quest rewards as you go',
-    meta: 'Quests view',
-    icon: <LuBookMarked />,
+    title: 'Collect quest rewards as you go',
     description:
-      'Watch the counter badge on the Quests icon in the top bar. Upgrading fields, raising key buildings, and finishing adventures unlock Village and Global quests that award resources, troops, hero XP, and items immediately on collection.',
+      'The number on the Quests icon shows how many are ready. Upgrades and adventures complete quests that pay out resources, troops, hero experience and items.',
+    src: '/illustrations/building-treasury.webp',
   },
   {
-    number: '04',
     title: 'Build storage and raise your Main Building',
-    meta: 'Village view',
-    icon: <FaHome />,
     description:
-      'Build a Warehouse (Wood, Clay, Iron) and Granary (Wheat) so income and quest rewards do not overflow. Upgrade your Main Building to level 3 for faster construction and build a Rally Point on its dedicated village slot.',
+      'A Warehouse holds wood, clay and iron, and a Granary holds wheat. Anything over the limit is lost. Take the Main Building to level 3 to build faster and unlock more.',
+    src: '/illustrations/building-warehouse.webp',
   },
   {
-    number: '05',
-    title: 'Unlock the Barracks and train troops',
-    meta: 'Military',
-    icon: <LuShield />,
+    title: 'Build a Barracks and train troops',
     description:
-      'Once your Main Building is level 3 and your Rally Point is level 1, construct a Barracks to train your first infantry. Next, build an Academy to research stronger units, a Smithy to upgrade them globally, and a Stable for cavalry.',
+      'Your Rally Point is already standing, so the Barracks unlocks once the Main Building reaches level 3. After that, an Academy researches stronger units, a Smithy improves them and a Stable trains cavalry.',
+    src: '/illustrations/building-barracks.webp',
   },
 ];
 
@@ -150,64 +192,199 @@ const buildingPrerequisites = [
     goal: 'Train infantry',
     building: 'Barracks',
     prerequisites: 'Main Building 3, Rally Point 1',
+    image: 'barracks',
+  },
+  {
+    goal: 'Trade and move resources',
+    building: 'Marketplace',
+    prerequisites: 'Main Building 3, Warehouse 1, Granary 1',
+    image: 'marketplace',
+  },
+  {
+    goal: 'Send idle troops gathering',
+    building: 'Gatherer’s Hut',
+    prerequisites: 'Main Building 3, Warehouse 3, Granary 3',
+    image: 'gatherers-hut',
   },
   {
     goal: 'Research new units',
     building: 'Academy',
     prerequisites: 'Main Building 3, Barracks 3',
+    image: 'academy',
   },
   {
-    goal: 'Upgrade troop stats (global)',
+    goal: 'Improve your troops',
     building: 'Smithy',
     prerequisites: 'Main Building 3, Academy 1',
+    image: 'smithy',
   },
   {
     goal: 'Train cavalry',
     building: 'Stable',
     prerequisites: 'Academy 5, Smithy 3',
+    image: 'stable',
   },
   {
-    goal: 'Send idle troops to gather resources',
-    building: "Gatherer's Hut",
-    prerequisites: 'Main Building 3, Warehouse 3, Granary 3',
-  },
-  {
-    goal: 'Capture wild oasis animals',
-    building: "Hunter's Lodge",
+    goal: 'Capture wild animals',
+    building: 'Hunter’s Lodge',
     prerequisites: 'Main Building 5, Rally Point 5',
+    image: 'hunters-lodge',
   },
   {
-    goal: 'Trade & transfer resources',
-    building: 'Marketplace',
-    prerequisites: 'Main Building 3, Warehouse 1, Granary 1',
+    goal: 'Annex oases',
+    building: 'Hero’s Mansion',
+    prerequisites: 'Main Building 3, Rally Point 1',
+    image: 'heros-mansion',
   },
   {
-    goal: 'Train Settlers for a 2nd village',
+    goal: 'Train settlers',
     building: 'Residence',
-    prerequisites: 'Main Building 5 (Settlers unlock at lvl 10 & 20)',
+    prerequisites: 'Main Building 5',
+    image: 'residence',
   },
   {
-    goal: 'Annex nearby oases',
-    building: "Hero's Mansion",
-    prerequisites: 'Main Building 3, Rally Point 1 (slots at lvl 10, 15, 20)',
-  },
-  {
-    goal: 'Host celebrations for Culture Points',
+    goal: 'Hold celebrations',
     building: 'Town Hall',
     prerequisites: 'Main Building 10, Academy 10',
+    image: 'town-hall',
   },
 ];
 
-const tableOfContents = [
-  { id: 'creating-your-world', label: 'Creating your first world' },
-  { id: 'choosing-a-tribe', label: 'Choosing a tribe' },
-  { id: 'interface-overview', label: 'Finding your way around' },
-  { id: 'first-hour', label: 'Your first hour' },
-  { id: 'building-prerequisites', label: 'Key building prerequisites' },
-  { id: 'unique-features', label: 'Unique to Pillage First!' },
-  { id: 'combat-oases-expansion', label: 'Combat, oases & expansion' },
-  { id: 'offline-and-backups', label: 'Offline catch-up & backups' },
+const uniqueFeatures = [
+  {
+    title: 'Gatherer’s Hut',
+    description:
+      'Send idle troops out safely to bring back equal shares of all four resources. Parties grow from 14 troops at level 1 to 508 at level 20.',
+    image: 'gatherers-hut',
+  },
+  {
+    title: 'Hunter’s Lodge',
+    description:
+      'Hunting parties capture wild animals to defend your village, up to crocodiles, tigers and elephants at level 5. It also makes animal cages for your hero.',
+    image: 'hunters-lodge',
+  },
+  {
+    title: 'Upgrades that apply everywhere',
+    description:
+      'Improve a unit in the Smithy once and it is improved in all your villages, for good.',
+    image: 'smithy',
+  },
+  {
+    title: 'No capital village',
+    description:
+      'Resource fields can reach level 20 in any village, not just one.',
+    image: 'main',
+  },
 ];
+
+type SectionProps = {
+  children: ReactNode;
+  className?: string;
+  id: string;
+  intro?: ReactNode;
+  title: string;
+};
+
+const Section = ({ children, className, id, intro, title }: SectionProps) => (
+  <section
+    id={id}
+    aria-labelledby={`${id}-title`}
+    className={clsx(
+      valleyContainerClassName,
+      'scroll-mt-14 py-16 md:py-20',
+      className,
+    )}
+  >
+    <h2
+      id={`${id}-title`}
+      className={valleyHeadingClassName}
+    >
+      {title}
+      <CopySectionLinkButton
+        sectionId={id}
+        sectionType="section"
+      />
+    </h2>
+    {intro && (
+      <p className="mt-4 max-w-[62ch] text-[22px] text-pretty">{intro}</p>
+    )}
+    {children}
+  </section>
+);
+
+const Hero = () => (
+  <section
+    className={clsx(
+      valleyContainerClassName,
+      'relative flex flex-col overflow-hidden pb-14 md:pb-24',
+    )}
+  >
+    <div className="absolute inset-x-0 top-0 h-90 md:inset-y-0 md:left-[34%] md:h-auto">
+      <VillageScene
+        buildingFields={startingVillage}
+        label="A new village: a Main Building and a Rally Point on open ground"
+        tribe="gauls"
+      />
+    </div>
+    <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(17,27,20,.72)_0,rgba(17,27,20,0)_130px,rgba(17,27,20,0)_220px,#17231b_355px)] md:bg-[linear-gradient(90deg,#17231b_34%,rgba(23,35,27,.75)_46%,rgba(23,35,27,0)_66%)]" />
+
+    <ValleyHeader />
+
+    <div className="relative max-w-140 pt-60 md:pt-16">
+      <h1 className="font-grenze text-[56px] leading-[.95] font-semibold md:text-[84px]">
+        Getting started
+      </h1>
+      <p className="mt-5 max-w-120 text-[22px] leading-[1.45] text-pretty">
+        Every world begins with one small village. Build it up, balance four
+        resources, train armies, send your hero on adventures and expand at your
+        own pace.
+      </p>
+      <div className="mt-8 flex flex-wrap gap-3.5 text-[21px]">
+        <Link
+          to="/game-worlds/create"
+          className={clsx(valleyButtonClassName, 'h-14.5 px-6.5')}
+        >
+          Create new world
+        </Link>
+        <Link
+          to="/frequently-asked-questions"
+          className={clsx(
+            valleyOutlineButtonClassName,
+            'h-14.5 border-2 border-foreground px-6',
+          )}
+        >
+          Read the FAQ
+        </Link>
+      </div>
+    </div>
+    <PalisadeEdge />
+  </section>
+);
+
+const GuideNavigation = () => (
+  <nav
+    aria-label="On this page"
+    className="sticky top-0 z-40 border-b border-border bg-background"
+  >
+    <ul
+      className={clsx(
+        valleyContainerClassName,
+        'flex gap-x-6 overflow-x-auto text-lg whitespace-nowrap',
+      )}
+    >
+      {tableOfContents.map(({ id, label }) => (
+        <li key={id}>
+          <a
+            href={`#${id}`}
+            className="block rounded-sm py-3 font-bold transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring"
+          >
+            {label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+);
 
 const GettingStartedPage = () => {
   const { t } = useTranslation('public');
@@ -224,596 +401,333 @@ const GettingStartedPage = () => {
         description="Learn how to play Pillage First!: create your first world, pick a tribe, grow your starting village, use unique buildings, annex oases, and settle new villages."
         pathname={pathname}
       />
-      <div className="flex flex-col gap-6 max-w-3xl px-2 lg:px-0 mx-auto">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink to="/">{t('Home')}</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>{t('Getting started')}</BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
+      <div className="text-xl leading-[1.45]">
+        <main>
+          <Hero />
+          <GuideNavigation />
 
-        <main className="flex flex-col gap-6">
-          <header className="flex flex-col gap-3">
-            <Text
-              as="h1"
-              className="text-3xl font-medium leading-tight lg:text-5xl"
-            >
-              Getting started
-            </Text>
-            <Text
-              variant="muted"
-              className="text-base"
-            >
-              Pillage First! is an open-source, offline-first, single-player
-              browser strategy game inspired by Travian. Build villages, balance
-              four resources, train armies, send your Hero on adventures, and
-              expand across persistent worlds at your own pace.
-            </Text>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Link
-                to="/game-worlds/create"
-                className={buttonVariants()}
-              >
-                {t('Create new world')}
-              </Link>
-              <Link
-                to="/frequently-asked-questions"
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {t('Frequently asked questions')}
-              </Link>
-            </div>
-          </header>
-
-          <nav
-            aria-label="Guide sections"
-            className="rounded-xl border border-border bg-card p-4 shadow-sm"
+          <Section
+            id="creating-your-world"
+            title="Create your world"
+            intro="Speed, map size and tribe are fixed once the world is made. You can have as many worlds as you like, so try different settings."
           >
-            <Text
-              as="span"
-              className="block text-xs font-semibold uppercase text-muted-foreground mb-2"
-            >
-              On this page
-            </Text>
-            <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {tableOfContents.map((item, index) => (
-                <li key={item.id}>
-                  <a
-                    href={`#${item.id}`}
-                    className="inline-flex items-center gap-2 text-sm font-medium text-foreground/85 hover:text-foreground hover:underline"
+            <dl className="mt-10 grid gap-x-14 gap-y-7 md:grid-cols-2">
+              {worldSettings.map(({ setting, options, recommended }) => (
+                <div
+                  key={setting}
+                  className="border-t border-border pt-4"
+                >
+                  <dt className={valleySubheadingClassName}>{setting}</dt>
+                  <dd className="mt-1.5">{options}</dd>
+                  <dd className="mt-1.5 text-primary">
+                    For your first world: {recommended}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-8 max-w-[62ch] text-muted-foreground">
+              Faster worlds have more to work out at once. If 5x or 10x feels
+              slow on a phone or an older device, use 1x to 3x.
+            </p>
+          </Section>
+
+          <Section
+            id="choosing-a-tribe"
+            title="Choose your tribe"
+            intro="Each tribe has its own troops, wall, merchants and bonuses."
+            className="bg-card"
+          >
+            <ul className="mt-9">
+              {tribes.map(({ id, perks }) => {
+                const tribe = tribeProfiles[id];
+
+                return (
+                  <li
+                    key={id}
+                    className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-x-5 gap-y-3 border-t border-border py-6 md:grid-cols-[120px_minmax(0,4fr)_minmax(0,7fr)] md:gap-x-9"
                   >
-                    <span className="font-mono text-xs text-muted-foreground">
-                      0{index + 1}
-                    </span>
-                    <span>{item.label}</span>
-                  </a>
+                    <img
+                      src={tribe.mainBuildingSrc}
+                      alt=""
+                      width={320}
+                      height={320}
+                      loading="lazy"
+                      className="block h-auto w-full"
+                    />
+                    <div>
+                      <h3 className="font-grenze text-[34px] leading-none font-semibold">
+                        {tribe.name}
+                      </h3>
+                      <p className="mt-2 text-primary">{tribe.playstyle}</p>
+                      <Link
+                        to={`/game-worlds/create?tribe=${id}`}
+                        className={clsx(
+                          valleyLinkClassName,
+                          'mt-1.5 inline-block py-1 font-bold',
+                        )}
+                      >
+                        Play as the {tribe.name}
+                      </Link>
+                    </div>
+                    <p className="col-span-2 md:col-span-1">{perks}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+
+          <Section
+            id="interface-overview"
+            title="Find your way around"
+            intro={
+              <>
+                These views are always close by.
+                <span className="hidden md:inline">
+                  {' '}
+                  On a keyboard, press the key shown.
+                </span>
+              </>
+            }
+            className="bg-meadow text-meadow-foreground [--foreground:#1c2a1f] [--muted-foreground:#4a5a45]"
+          >
+            <ul className="mt-10 grid gap-x-9 gap-y-9 sm:grid-cols-2 lg:grid-cols-4">
+              {views.map(({ name, icon: ViewIcon, shortcut, description }) => (
+                <li key={name}>
+                  <ViewIcon
+                    aria-hidden="true"
+                    className="size-9"
+                  />
+                  <h3
+                    className={clsx(
+                      valleySubheadingClassName,
+                      'mt-3 flex items-center gap-2.5',
+                    )}
+                  >
+                    {name}
+                    <kbd className="hidden min-w-7 rounded-md border border-current px-1.5 text-center font-sans text-base leading-6 font-bold md:inline-block">
+                      {shortcut}
+                    </kbd>
+                  </h3>
+                  <p className="mt-1.5">{description}</p>
                 </li>
               ))}
             </ul>
-          </nav>
+            <p className="mt-10 max-w-[62ch]">
+              Look for the info buttons too. Many screens have one, with a short
+              explanation of how things work.
+            </p>
+          </Section>
 
-          <section
-            id="creating-your-world"
-            className="flex flex-col gap-3 scroll-mt-4"
-          >
-            <SectionHeading id="creating-your-world">
-              1. Creating your first world
-            </SectionHeading>
-            <Text>
-              Head to{' '}
-              <Link
-                to="/game-worlds/create"
-                className="underline font-medium"
-              >
-                Create a new game world
-              </Link>{' '}
-              to configure your world. Speed, map size, and tribe are locked for
-              that world once created, though you can create as many worlds as
-              you like from{' '}
-              <Link
-                to="/game-worlds"
-                className="underline font-medium"
-              >
-                Your game worlds
-              </Link>
-              .
-            </Text>
-            <div className="overflow-x-auto rounded-md">
-              <Table className="table-auto">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell className="text-left">
-                      Setting
-                    </TableHeaderCell>
-                    <TableHeaderCell className="text-left">
-                      Options
-                    </TableHeaderCell>
-                    <TableHeaderCell className="text-left">
-                      Recommended for beginners
-                    </TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {worldSettings.map((row) => (
-                    <TableRow key={row.setting}>
-                      <TableCell className="text-left font-medium">
-                        {row.setting}
-                      </TableCell>
-                      <TableCell className="text-left">{row.options}</TableCell>
-                      <TableCell className="text-left">
-                        {row.recommended}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            <Alert variant="info">
-              Higher speeds (5× and 10×) run more local simulation work in your
-              browser. If you notice lag on mobile or older devices, stick to
-              1×–3×.
-            </Alert>
-          </section>
-
-          <section
-            id="choosing-a-tribe"
-            className="flex flex-col gap-3 scroll-mt-4"
-          >
-            <SectionHeading id="choosing-a-tribe">
-              2. Choosing a tribe
-            </SectionHeading>
-            <Text>
-              Each playable tribe has its own unit roster, wall characteristics,
-              merchant capacity, and special buildings or bonuses.
-            </Text>
-            <div className="overflow-x-auto rounded-md">
-              <Table className="table-auto">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell className="text-left">
-                      Tribe
-                    </TableHeaderCell>
-                    <TableHeaderCell className="text-left">
-                      Playstyle
-                    </TableHeaderCell>
-                    <TableHeaderCell className="text-left">
-                      Key perks
-                    </TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {tribes.map((tribe) => (
-                    <TableRow key={tribe.name}>
-                      <TableCell className="text-left font-medium whitespace-nowrap">
-                        {tribe.name}
-                      </TableCell>
-                      <TableCell className="text-left">
-                        {tribe.playstyle}
-                      </TableCell>
-                      <TableCell className="text-left">{tribe.perks}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </section>
-
-          <section
-            id="interface-overview"
-            className="flex flex-col gap-3 scroll-mt-4"
-          >
-            <SectionHeading id="interface-overview">
-              3. Finding your way around
-            </SectionHeading>
-            <Text>
-              Once inside a game world, the top navigation bar connects all core
-              views:
-            </Text>
-            <ul className="list-disc ml-5 flex flex-col gap-2">
-              <li>
-                <Text>
-                  <strong>Resources</strong> (wheat icon): Your 18 outer
-                  resource fields — Wood, Clay, Iron, and Wheat. Click any tile
-                  to upgrade it.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Village</strong> (village icon): Inner slots for
-                  infrastructure and military buildings, plus your outer wall
-                  ring and Rally Point slot.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Map</strong> (map icon): Explore surrounding NPC
-                  villages, empty settling tiles, and wild animal oases.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Hero</strong> (face icon): Manage Hero attributes,
-                  resource production, equipment, revival, and{' '}
-                  <strong>Adventures</strong>.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Quests</strong> (book icon): Track{' '}
-                  <strong>Village</strong> and <strong>Global</strong>{' '}
-                  milestones and collect rewards.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Reports</strong> (scroll icon): Review combat results,
-                  raid loot, adventure outcomes, and merchant deliveries.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Overview</strong> (list icon): Summary of your
-                  villages, production, population, and{' '}
-                  <strong>Culture Points</strong> progress.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Info (i) buttons</strong>: Many screens and building
-                  tabs include an info icon in the corner with quick in-game
-                  explanations.
-                </Text>
-              </li>
-            </ul>
-          </section>
-
-          <section
+          <Section
             id="first-hour"
-            className="flex flex-col gap-4 scroll-mt-4"
+            title="Your first hour"
+            intro="Five steps to a healthy economy and your first troops."
           >
-            <SectionHeading id="first-hour">4. Your first hour</SectionHeading>
-            <Text>
-              Follow these five steps to establish a healthy economy and unlock
-              your first troops quickly:
-            </Text>
-            <div className="relative flex flex-col gap-4">
-              <div
-                className="absolute bottom-8 left-5 top-5 w-px bg-border md:left-6"
-                aria-hidden
-              />
-              {firstHourSteps.map((step) => (
-                <article
-                  key={step.number}
-                  className="relative grid grid-cols-[2.75rem_1fr] gap-4 md:grid-cols-[3.25rem_1fr]"
+            <ol className="mt-10 flex flex-col gap-10">
+              {firstHourSteps.map((step, index) => (
+                <li
+                  key={step.title}
+                  className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-5 md:grid-cols-[180px_minmax(0,1fr)] md:items-center md:gap-x-12"
                 >
-                  <div className="relative z-10 flex size-10 items-center justify-center rounded-full border border-border bg-background shadow-sm md:size-12">
-                    <span className="size-4 text-foreground md:size-5 [&_svg]:size-full">
-                      {step.icon}
-                    </span>
-                  </div>
-                  <div className="rounded-xl border border-border bg-card p-4 shadow-sm md:p-5">
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <span className="font-mono text-xs font-medium text-muted-foreground">
-                        {step.number}
-                      </span>
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                        {step.meta}
-                      </span>
-                    </div>
-                    <Text
-                      as="h3"
-                      className="text-lg font-semibold"
-                    >
+                  <img
+                    src={step.src}
+                    alt=""
+                    width={320}
+                    height={320}
+                    loading="lazy"
+                    className="block h-auto w-full"
+                  />
+                  <div className="max-w-[64ch]">
+                    <h3 className="font-grenze text-[32px] leading-[1.05] font-semibold text-balance">
+                      <span className="text-primary">{index + 1}.</span>{' '}
                       {step.title}
-                    </Text>
-                    <Text
-                      variant="muted"
-                      className="mt-2"
-                    >
-                      {step.description}
-                    </Text>
+                    </h3>
+                    <p className="mt-2.5">{step.description}</p>
                   </div>
-                </article>
+                </li>
               ))}
-            </div>
-          </section>
+            </ol>
+          </Section>
 
-          <section
+          <Section
             id="building-prerequisites"
-            className="flex flex-col gap-3 scroll-mt-4"
+            title="What to build for what you want"
+            intro="Numbers are the building levels you need first."
+            className="bg-card"
           >
-            <SectionHeading id="building-prerequisites">
-              5. Key building prerequisites
-            </SectionHeading>
-            <div className="overflow-x-auto rounded-md">
-              <Table className="table-auto">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell className="text-left">
-                      Goal
-                    </TableHeaderCell>
-                    <TableHeaderCell className="text-left">
-                      Building
-                    </TableHeaderCell>
-                    <TableHeaderCell className="text-left">
-                      Prerequisites
-                    </TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {buildingPrerequisites.map((row) => (
-                    <TableRow key={row.building}>
-                      <TableCell className="text-left">{row.goal}</TableCell>
-                      <TableCell className="text-left font-medium whitespace-nowrap">
-                        {row.building}
-                      </TableCell>
-                      <TableCell className="text-left">
-                        {row.prerequisites}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </section>
-
-          <section
-            id="unique-features"
-            className="flex flex-col gap-3 scroll-mt-4"
-          >
-            <SectionHeading id="unique-features">
-              6. Features unique to Pillage First!
-            </SectionHeading>
-            <Text>
-              Even if you have played Travian before, several mechanics work
-              differently here and open up new strategies:
-            </Text>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-border bg-card p-4 shadow-sm flex flex-col gap-1.5">
-                <div className="flex items-center gap-2">
-                  <GiBasket className="size-4 text-muted-foreground shrink-0" />
-                  <Text
-                    as="h3"
-                    className="text-base font-semibold"
-                  >
-                    Gatherer&apos;s Hut
-                  </Text>
-                </div>
-                <Text
-                  variant="muted"
-                  className="text-sm"
+            <ul className="mt-10 grid gap-x-14 md:grid-cols-2">
+              {buildingPrerequisites.map((row) => (
+                <li
+                  key={row.building}
+                  className="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-x-5 border-t border-border py-4"
                 >
-                  Send idle troops on safe gathering expeditions to bring back
-                  equal shares of all four resources. Upgrading it (up to level
-                  20) increases the maximum party size from 14 up to 508 troops.
-                </Text>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4 shadow-sm flex flex-col gap-1.5">
-                <div className="flex items-center gap-2">
-                  <PiPawPrint className="size-4 text-muted-foreground shrink-0" />
-                  <Text
-                    as="h3"
-                    className="text-base font-semibold"
-                  >
-                    Hunter&apos;s Lodge
-                  </Text>
-                </div>
-                <Text
-                  variant="muted"
-                  className="text-sm"
-                >
-                  Organizes periodic hunting parties that capture wild animals
-                  to defend your village (up to level 5 for Crocodiles, Tigers,
-                  and Elephants) and crafts Animal Cages your Hero can use
-                  directly.
-                </Text>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4 shadow-sm flex flex-col gap-1.5">
-                <Text
-                  as="h3"
-                  className="text-base font-semibold"
-                >
-                  Global Smithy upgrades
-                </Text>
-                <Text
-                  variant="muted"
-                  className="text-sm"
-                >
-                  Unit upgrades researched in the Smithy apply globally across
-                  all of your villages permanently — you never have to
-                  re-research the same unit in every village.
-                </Text>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4 shadow-sm flex flex-col gap-1.5">
-                <Text
-                  as="h3"
-                  className="text-base font-semibold"
-                >
-                  No capital village limit
-                </Text>
-                <Text
-                  variant="muted"
-                  className="text-sm"
-                >
-                  The capital village restriction is removed: you can upgrade
-                  resource fields up to level 20 in any village. You also have
-                  built-in Oasis Bonus Finder and Oasis Animal Finder tools.
-                </Text>
-              </div>
-            </div>
-          </section>
-
-          <section
-            id="combat-oases-expansion"
-            className="flex flex-col gap-3 scroll-mt-4"
-          >
-            <SectionHeading id="combat-oases-expansion">
-              7. Combat, oases &amp; expansion
-            </SectionHeading>
-
-            <Text
-              as="h3"
-              className="text-lg font-semibold mt-1"
-            >
-              Attack vs. Raid
-            </Text>
-            <ul className="list-disc ml-5 flex flex-col gap-2">
-              <li>
-                <Text>
-                  <strong>Raid</strong>: A skirmish aimed at stealing resources.
-                  Both sides can leave survivors, making raids safer when
-                  farming weaker targets.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Normal attack</strong>: Fight to the death until one
-                  side is wiped out. Required for full clearing, siege weapons
-                  (rams and catapults), and conquering.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Match units to their role</strong>: Every unit has
-                  separate Attack, Defense vs. Infantry, and Defense vs. Cavalry
-                  values. Never send a lone unit with less than 83 attack — it
-                  will die to basic village defense even in an empty village.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Upgrade your wall</strong>: Your tribal wall
-                  multiplies the defense of all troops stationed in the village.
-                </Text>
-              </li>
+                  <img
+                    src={`/illustrations/building-${row.image}.webp`}
+                    alt=""
+                    width={320}
+                    height={320}
+                    loading="lazy"
+                    className="block h-auto w-full"
+                  />
+                  <div>
+                    <h3 className={valleySubheadingClassName}>{row.goal}</h3>
+                    <p className="mt-0.5 text-primary">{row.building}</p>
+                    <p>Needs {row.prerequisites}</p>
+                  </div>
+                </li>
+              ))}
             </ul>
+          </Section>
 
-            <Text
-              as="h3"
-              className="text-lg font-semibold mt-2"
-            >
-              Annexing oases
-            </Text>
-            <ol className="list-decimal ml-5 flex flex-col gap-2">
-              <li>
-                <Text>
-                  Build a <strong>Hero&apos;s Mansion</strong> to{' '}
-                  <strong>level 10</strong> (1st oasis slot),{' '}
-                  <strong>level 15</strong> (2nd), or <strong>level 20</strong>{' '}
-                  (3rd).
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  Attack an unoccupied oasis within your village&apos;s radius
-                  with enough troops to clear all wild animals,{' '}
-                  <strong>including your Hero</strong> (your Hero must survive).
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  Once cleared with an open slot, the oasis attaches to that
-                  village and boosts its resource production.
-                </Text>
-              </li>
-            </ol>
-
-            <Text
-              as="h3"
-              className="text-lg font-semibold mt-2"
-            >
-              Founding your second village
-            </Text>
-            <Text>
-              To settle an empty tile on the map, you need three things:
-            </Text>
-            <ol className="list-decimal ml-5 flex flex-col gap-2">
-              <li>
-                <Text>
-                  <strong>Residence level 10</strong> (unlocks your first
-                  expansion slot; level 20 unlocks a second).
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>3 Settlers</strong> trained in the Residence (plus
-                  starting resources to carry).
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Enough Culture Points (CP)</strong>, generated daily
-                  by your buildings and boosted via{' '}
-                  <strong>Town Hall celebrations</strong>. Track your progress
-                  in the top HUD or <strong>Overview</strong> screen.
-                </Text>
-              </li>
-            </ol>
-          </section>
-
-          <section
-            id="offline-and-backups"
-            className="flex flex-col gap-3 scroll-mt-4"
+          <Section
+            id="unique-features"
+            title="What’s different from Travian"
+            intro="Even if you have played Travian before, a few things work differently here."
           >
-            <SectionHeading id="offline-and-backups">
-              8. Offline catch-up &amp; backups
-            </SectionHeading>
-            <ul className="list-disc ml-5 flex flex-col gap-2">
-              <li>
-                <Text>
-                  <strong>Closing the tab is safe</strong>:{' '}
-                  {env.SERVER_WORLD_STORAGE
-                    ? 'Your world is persisted in your Pocket server volume (/data) and can be reopened across tabs or devices.'
-                    : 'Your world is stored locally in your browser.'}{' '}
-                  When you reopen it later, the game catches up on elapsed time
-                  and resolves builds, training, and movements in chronological
-                  order.
-                </Text>
-              </li>
-              <li>
-                <Text>
-                  <strong>Export backups</strong>:{' '}
-                  {env.SERVER_WORLD_STORAGE
-                    ? 'Even though server worlds persist in /data, exporting snapshots before major updates is still good practice.'
-                    : 'Clearing browser site data can remove local worlds.'}{' '}
+            <ul className="mt-10 grid gap-x-9 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+              {uniqueFeatures.map((feature) => (
+                <li key={feature.title}>
+                  <img
+                    src={`/illustrations/building-${feature.image}.webp`}
+                    alt=""
+                    width={320}
+                    height={320}
+                    loading="lazy"
+                    className="block h-40 w-full object-contain object-left"
+                  />
+                  <h3 className={clsx(valleySubheadingClassName, 'mt-4')}>
+                    {feature.title}
+                  </h3>
+                  <p className="mt-1.5">{feature.description}</p>
+                </li>
+              ))}
+            </ul>
+          </Section>
+
+          <Section
+            id="combat-oases-expansion"
+            title="Combat, oases and expansion"
+            className="bg-card"
+          >
+            <div className="mt-10 grid gap-x-12 gap-y-12 lg:grid-cols-3">
+              <div>
+                <h3 className={valleySubheadingClassName}>Raid or attack</h3>
+                <p className="mt-2.5">
+                  <strong>Raid</strong> to steal resources. Both sides can have
+                  survivors, which makes it the safer choice against weaker
+                  targets.
+                </p>
+                <p className="mt-3">
+                  <strong>Attack</strong> to fight until one side is wiped out.
+                  Rams and catapults only work in an attack.
+                </p>
+                <p className="mt-3">
+                  Troops defend differently against infantry and cavalry, so
+                  match them to the threat. Your wall strengthens everyone
+                  defending the village.
+                </p>
+                <p className="mt-3">
+                  Don’t send one weak unit alone. With less than 83 attack it
+                  dies even in an empty village.
+                </p>
+              </div>
+              <div>
+                <h3 className={valleySubheadingClassName}>Annex an oasis</h3>
+                <ol className="mt-2.5 flex list-decimal flex-col gap-3 pl-6 marker:font-bold marker:text-primary">
+                  <li>
+                    Raise a Hero’s Mansion to level 10. Levels 15 and 20 each
+                    allow one more oasis.
+                  </li>
+                  <li>
+                    Attack a free oasis near that village with your hero and
+                    enough troops to clear every animal. Your hero has to
+                    survive.
+                  </li>
+                  <li>
+                    The oasis joins the village and boosts its production.
+                  </li>
+                </ol>
+                <p className="mt-3">
+                  The map’s Oasis Bonus Finder and Oasis Animal Finder help you
+                  choose one.
+                </p>
+              </div>
+              <div>
+                <h3 className={valleySubheadingClassName}>
+                  Found a second village
+                </h3>
+                <ol className="mt-2.5 flex list-decimal flex-col gap-3 pl-6 marker:font-bold marker:text-primary">
+                  <li>Raise a Residence to level 10.</li>
+                  <li>Train 3 settlers there.</li>
+                  <li>
+                    Collect enough culture points. Buildings earn them every
+                    day, and Town Hall celebrations add more. Overview shows
+                    your progress.
+                  </li>
+                  <li>
+                    Choose an empty tile on the map and send the settlers.
+                  </li>
+                </ol>
+              </div>
+            </div>
+          </Section>
+
+          <Section
+            id="offline-and-backups"
+            title="Saves and backups"
+          >
+            <div className={clsx(valleyTwoColumnClassName, 'mt-10')}>
+              <div>
+                <h3 className={valleySubheadingClassName}>
+                  Close the tab whenever you like
+                </h3>
+                <p className="mt-2.5">
+                  Your world is saved on your Pocket, so you can carry on from
+                  any of your devices. When you come back, the game catches up:
+                  building, training and troop movements finish in the order
+                  they would have happened.
+                </p>
+              </div>
+              <div>
+                <h3 className={valleySubheadingClassName}>Keep a copy</h3>
+                <p className="mt-2.5">
                   In{' '}
                   <Link
                     to="/game-worlds"
-                    className="underline font-medium"
+                    className={valleyLinkClassName}
                   >
                     Your game worlds
                   </Link>
-                  , open a world&apos;s menu and choose{' '}
-                  <strong>Export game world</strong> to save a{' '}
-                  <code>.sqlite3</code> backup (restore via{' '}
+                  , open a world’s menu and choose{' '}
+                  <strong>Export game world</strong> to download it, then{' '}
                   <Link
                     to="/game-worlds/import"
-                    className="underline font-medium"
+                    className={valleyLinkClassName}
                   >
-                    Import game world
-                  </Link>
-                  ), or use <strong>Share game world</strong> to copy it to
-                  another device with a 24-hour link or QR code.
-                </Text>
-              </li>
-            </ul>
-            <Alert>
-              Pillage First! is in active development and major updates may
-              occasionally break compatibility with older worlds. Export a
-              backup before updating or experimenting, and check{' '}
-              <Link
-                to="/frequently-asked-questions"
-                className="underline font-medium"
-              >
-                the FAQ
-              </Link>{' '}
-              for more details.
-            </Alert>
-          </section>
+                    import it
+                  </Link>{' '}
+                  whenever you need it. <strong>Share game world</strong> makes
+                  a link and QR code that last 24 hours.
+                </p>
+                <p className="mt-3">
+                  The game is still in development, and a major update can leave
+                  older worlds behind. Export the ones you care about before you
+                  update.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/game-worlds/create"
+              className={clsx(
+                valleyButtonClassName,
+                'mt-12 h-14.5 px-6.5 text-[21px]',
+              )}
+            >
+              Create new world
+            </Link>
+          </Section>
         </main>
+        <ValleyFooter />
       </div>
     </PageContents>
   );
