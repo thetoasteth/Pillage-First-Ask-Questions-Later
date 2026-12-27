@@ -201,3 +201,4 @@
 - Sharpen the landing, world picker and create-world artwork on large and high-resolution screens
 - Show each world's actual village, as last saved, in the world picker
 - Redesign the Getting started guide and FAQ to match the landing page and rewrite them for Pockets Edition
+- Use the standard text font on the landing, guide, FAQ and world pages, and remove the copy-link icons

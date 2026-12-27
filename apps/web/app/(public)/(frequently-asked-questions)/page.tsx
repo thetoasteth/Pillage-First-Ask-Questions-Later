@@ -7,7 +7,6 @@ import {
   type FaqQuestion,
   faqGroups,
 } from 'app/(public)/(frequently-asked-questions)/questions';
-import { CopySectionLinkButton } from 'app/(public)/components/copy-section-link-button';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
 import {
   ValleyFooter,
@@ -22,7 +21,7 @@ const answerClassName = clsx(
   'flex max-w-[64ch] flex-col gap-3.5 pr-4 pb-6',
   '[&_ol]:flex [&_ol]:list-decimal [&_ol]:flex-col [&_ol]:gap-2 [&_ol]:pl-6',
   '[&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-6 [&_li]:marker:text-primary',
-  '[&_blockquote]:font-grenze [&_blockquote]:text-[28px] [&_blockquote]:leading-[1.25] [&_blockquote]:text-primary',
+  '[&_blockquote]:text-primary',
 );
 
 const Question = ({ answer, aliases, id, question }: FaqQuestion) => (
@@ -31,7 +30,7 @@ const Question = ({ answer, aliases, id, question }: FaqQuestion) => (
     className="group scroll-mt-6 border-t border-border"
   >
     <summary className="flex cursor-pointer list-none items-center justify-between gap-5 rounded-sm py-4.5 transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-      <h3 className="text-2xl leading-tight font-bold text-balance">
+      <h3 className="text-xl leading-tight font-semibold text-balance">
         {question}
       </h3>
       <LuChevronDown
@@ -45,15 +44,7 @@ const Question = ({ answer, aliases, id, question }: FaqQuestion) => (
         id={alias}
       />
     ))}
-    <div className={answerClassName}>
-      {answer}
-      <div className="-ml-1.5 text-muted-foreground">
-        <CopySectionLinkButton
-          sectionId={id}
-          sectionType="question"
-        />
-      </div>
-    </div>
+    <div className={answerClassName}>{answer}</div>
   </details>
 );
 
@@ -85,7 +76,7 @@ const FrequentlyAskedQuestionsPage = () => {
         description="Learn how to get started with Pillage First!, choose game world settings, play offline, back up your saves, and follow the project's development."
         pathname={pathname}
       />
-      <div className="text-xl leading-[1.45]">
+      <div className="text-[17px] leading-[1.55]">
         <main>
           <div className="relative overflow-hidden">
             <img
@@ -103,7 +94,7 @@ const FrequentlyAskedQuestionsPage = () => {
                 <h1 className="font-grenze text-[52px] leading-[.95] font-semibold text-balance md:text-[84px]">
                   Frequently asked questions
                 </h1>
-                <p className="mt-5 max-w-120 text-[22px] text-pretty">
+                <p className="mt-5 max-w-120 text-[19px] text-pretty">
                   New here?{' '}
                   <Link
                     to="/getting-started"
@@ -132,7 +123,7 @@ const FrequentlyAskedQuestionsPage = () => {
                   <li key={id}>
                     <a
                       href={`#${id}`}
-                      className="inline-block rounded-sm py-1.5 font-bold transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:outline-ring"
+                      className="inline-block rounded-sm py-1.5 font-semibold transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:outline-ring"
                     >
                       {groupTitle}
                     </a>
@@ -171,7 +162,7 @@ const FrequentlyAskedQuestionsPage = () => {
                 to="/game-worlds/create"
                 className={clsx(
                   valleyButtonClassName,
-                  'h-14.5 self-start px-6.5 text-[21px]',
+                  'h-14.5 self-start px-6.5 text-lg',
                 )}
               >
                 Create new world

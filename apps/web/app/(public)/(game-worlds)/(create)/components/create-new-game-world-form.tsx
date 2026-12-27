@@ -95,10 +95,10 @@ const mapSizeOptions = ['100', '200'].map((value) => ({
   label: `${value}x${value}`,
 }));
 
-const labelClassName = 'text-[19px]! font-bold!';
+const labelClassName = 'text-base! font-semibold!';
 
 const inputClassName =
-  'h-12! rounded-lg! border-0! bg-[#f7f6e6]! px-3.5! text-lg! text-meadow-foreground! placeholder:text-[#5b6b5d]!';
+  'h-12! rounded-lg! border-0! bg-[#f7f6e6]! px-3.5! text-base! text-meadow-foreground! placeholder:text-[#5b6b5d]!';
 
 type ChoiceGroupProps = {
   legend: string;
@@ -121,12 +121,12 @@ const ChoiceGroup = ({
 }: ChoiceGroupProps) => {
   return (
     <fieldset disabled={disabled}>
-      <legend className="mb-1.5 font-bold">{legend}</legend>
+      <legend className="mb-1.5 font-semibold">{legend}</legend>
       <div className={clsx('grid gap-2', className)}>
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex h-12 cursor-pointer items-center justify-center rounded-lg border-2 border-input font-bold transition-colors hover:border-primary has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-default has-disabled:opacity-50"
+            className="flex h-12 cursor-pointer items-center justify-center rounded-lg border-2 border-input font-semibold transition-colors hover:border-primary has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-default has-disabled:opacity-50"
           >
             <input
               type="radio"
@@ -397,7 +397,7 @@ export const CreateNewGameWorldForm = () => {
                       height={320}
                       className="block h-20 w-full object-contain md:h-37.5"
                     />
-                    <span className="mt-2.5 block text-lg font-bold md:text-[22px]">
+                    <span className="mt-2.5 block text-base font-semibold md:text-[19px]">
                       {tribeProfiles[id].name}
                     </span>
                   </label>
@@ -543,11 +543,11 @@ export const CreateNewGameWorldForm = () => {
                   (!env.SERVER_WORLD_STORAGE &&
                     (isCheckingStorageQuota || hasUnavailableStorageQuota))
                 }
-                className={clsx(valleyButtonClassName, 'h-14.5 text-[22px]')}
+                className={clsx(valleyButtonClassName, 'h-14.5 text-[19px]')}
               >
                 Create world
               </button>
-              <p className="text-[17px] text-muted-foreground">
+              <p className="text-[15px] text-muted-foreground">
                 {env.SERVER_WORLD_STORAGE
                   ? 'Saved to your Pocket.'
                   : 'Saved in this browser.'}{' '}
@@ -564,7 +564,7 @@ export const CreateNewGameWorldForm = () => {
             <div className="flex flex-col gap-2">
               <Text
                 as="h2"
-                className="text-lg font-bold"
+                className="text-base font-semibold"
               >
                 Browser storage is unavailable
               </Text>
@@ -587,7 +587,7 @@ export const CreateNewGameWorldForm = () => {
             <div className="flex flex-col gap-1">
               <Text
                 as="h2"
-                className="text-lg font-bold"
+                className="text-base font-semibold"
               >
                 {t('Creating your world')}
               </Text>
@@ -636,7 +636,7 @@ export const CreateNewGameWorldForm = () => {
                       className={clsx(
                         'text-sm transition-colors',
                         isCompleted && 'text-foreground font-medium',
-                        isCurrent && 'text-primary font-bold',
+                        isCurrent && 'text-primary font-semibold',
                         !isCompleted && !isCurrent && 'text-muted-foreground',
                       )}
                     >

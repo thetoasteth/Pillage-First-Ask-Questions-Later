@@ -134,13 +134,13 @@ const MyGameWorldsPage = () => {
         description="View, create, import, manage and continue playing your Pillage First! game worlds."
         pathname={pathname}
       />
-      <main className="grid text-lg leading-snug lg:min-h-dvh lg:grid-cols-[440px_minmax(0,1fr)]">
+      <main className="grid text-base leading-snug lg:min-h-dvh lg:grid-cols-[440px_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-7 border-[#33463a] px-5 pt-9 pb-7 lg:border-r lg:px-8">
           <div>
             <PillageFirstLogo className="w-67.5" />
             <Link
               to="/#pockets"
-              className="mt-3 inline-flex items-center gap-2.5 rounded-sm font-bold transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ring"
+              className="mt-3 inline-flex items-center gap-2.5 rounded-sm font-semibold transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ring"
             >
               <PocketsIcon
                 tone="dark"
@@ -218,13 +218,13 @@ const MyGameWorldsPage = () => {
                           className="size-19 object-contain"
                         />
                         <span className="min-w-0">
-                          <span className="block text-xl font-bold wrap-break-word">
+                          <span className="block text-lg font-semibold wrap-break-word">
                             {world.name}
                           </span>
-                          <span className="block text-base text-muted-foreground group-aria-pressed:text-[#3a4a3c]">
+                          <span className="block text-sm text-muted-foreground group-aria-pressed:text-[#3a4a3c]">
                             {tribe.name}, {world.configuration.speed}x speed
                           </span>
-                          <span className="block text-base text-muted-foreground group-aria-pressed:text-[#3a4a3c]">
+                          <span className="block text-sm text-muted-foreground group-aria-pressed:text-[#3a4a3c]">
                             {world.lastOpenedAt
                               ? `Opened ${daysSince(world.lastOpenedAt, intl)}`
                               : 'Not opened yet'}
@@ -285,7 +285,7 @@ const MyGameWorldsPage = () => {
 
           {env.SERVER_WORLD_STORAGE && (
             <div>
-              <p className="mb-1.5 font-bold">Play mode</p>
+              <p className="mb-1.5 font-semibold">Play mode</p>
               <Select<PocketPlayModePreference>
                 value={playModePreference}
                 onValueChange={(value) => {
@@ -297,7 +297,7 @@ const MyGameWorldsPage = () => {
               >
                 <SelectTrigger
                   aria-label="Play mode"
-                  className="h-12! w-full rounded-lg! bg-card! text-lg!"
+                  className="h-12! w-full rounded-lg! bg-card! text-base!"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -315,7 +315,7 @@ const MyGameWorldsPage = () => {
             </div>
           )}
 
-          <footer className="mt-auto flex flex-col gap-3 pb-safe text-base text-muted-foreground">
+          <footer className="mt-auto flex flex-col gap-3 pb-safe text-sm text-muted-foreground">
             <nav
               aria-label="Footer"
               className="flex flex-wrap gap-x-5 gap-y-1 text-foreground"

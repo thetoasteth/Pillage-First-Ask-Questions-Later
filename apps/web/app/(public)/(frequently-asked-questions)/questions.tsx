@@ -324,10 +324,10 @@ export const faqGroups: FaqGroup[] = [
           <>
             <p>Jure Rotar, who created the game, puts it this way:</p>
             <blockquote>
-              While I love Travian, I (and many more like me) just don’t have
+              “While I love Travian, I (and many more like me) just don’t have
               the time to commit to it anymore. […] I want to be able to take a
               break, whenever life gets in the way, and for the game to respect
-              that.
+              that.”
             </blockquote>
           </>
         ),

@@ -105,7 +105,7 @@ export const ServerCard = ({ server }: ServerCardProps) => {
           <h2 className="font-grenze text-[40px] leading-[1.1] font-semibold wrap-break-word md:text-[46px]">
             {server.name}
           </h2>
-          <dl className="mt-3 flex flex-wrap gap-x-6.5 gap-y-1.5 text-[17px]">
+          <dl className="mt-3 flex flex-wrap gap-x-6.5 gap-y-1.5 text-[15px]">
             {details.map(({ label, value }) => (
               <div
                 key={label}
@@ -117,7 +117,7 @@ export const ServerCard = ({ server }: ServerCardProps) => {
             ))}
           </dl>
           {activeLease && (
-            <p className="mt-2 text-[17px] text-primary">
+            <p className="mt-2 text-[15px] text-primary">
               {isLeasedByThisDevice
                 ? 'Active on this device'
                 : `Active on ${activeLease.deviceName}`}
@@ -231,7 +231,7 @@ export const ServerCard = ({ server }: ServerCardProps) => {
           {!shouldDisplayGameWorldOutdatedAlert && (
             <Link
               to={`/game/${server.slug}/v-1/resources`}
-              className={clsx(valleyButtonClassName, 'h-13 px-8.5 text-xl')}
+              className={clsx(valleyButtonClassName, 'h-13 px-8.5 text-lg')}
             >
               Enter world
             </Link>

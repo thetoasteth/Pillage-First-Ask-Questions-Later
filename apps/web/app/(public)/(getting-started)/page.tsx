@@ -10,7 +10,6 @@ import { TbMap2 } from 'react-icons/tb';
 import { Link, useLocation } from 'react-router';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
 import type { PlayableTribe } from '@pillage-first/types/models/tribe';
-import { CopySectionLinkButton } from 'app/(public)/components/copy-section-link-button';
 import { PageMetadata } from 'app/(public)/components/page-metadata';
 import {
   PalisadeEdge,
@@ -300,13 +299,9 @@ const Section = ({ children, className, id, intro, title }: SectionProps) => (
       className={valleyHeadingClassName}
     >
       {title}
-      <CopySectionLinkButton
-        sectionId={id}
-        sectionType="section"
-      />
     </h2>
     {intro && (
-      <p className="mt-4 max-w-[62ch] text-[22px] text-pretty">{intro}</p>
+      <p className="mt-4 max-w-[62ch] text-[19px] text-pretty">{intro}</p>
     )}
     {children}
   </section>
@@ -334,12 +329,12 @@ const Hero = () => (
       <h1 className="font-grenze text-[56px] leading-[.95] font-semibold md:text-[84px]">
         Getting started
       </h1>
-      <p className="mt-5 max-w-120 text-[22px] leading-[1.45] text-pretty">
+      <p className="mt-5 max-w-120 text-[19px] leading-[1.45] text-pretty">
         Every world begins with one small village. Build it up, balance four
         resources, train armies, send your hero on adventures and expand at your
         own pace.
       </p>
-      <div className="mt-8 flex flex-wrap gap-3.5 text-[21px]">
+      <div className="mt-8 flex flex-wrap gap-3.5 text-lg">
         <Link
           to="/game-worlds/create"
           className={clsx(valleyButtonClassName, 'h-14.5 px-6.5')}
@@ -369,14 +364,14 @@ const GuideNavigation = () => (
     <ul
       className={clsx(
         valleyContainerClassName,
-        'flex gap-x-6 overflow-x-auto text-lg whitespace-nowrap',
+        'flex gap-x-6 overflow-x-auto text-base whitespace-nowrap',
       )}
     >
       {tableOfContents.map(({ id, label }) => (
         <li key={id}>
           <a
             href={`#${id}`}
-            className="block rounded-sm py-3 font-bold transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring"
+            className="block rounded-sm py-3 font-semibold transition-colors outline-none hover:text-primary focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring"
           >
             {label}
           </a>
@@ -401,7 +396,7 @@ const GettingStartedPage = () => {
         description="Learn how to play Pillage First!: create your first world, pick a tribe, grow your starting village, use unique buildings, annex oases, and settle new villages."
         pathname={pathname}
       />
-      <div className="text-xl leading-[1.45]">
+      <div className="text-[17px] leading-[1.55]">
         <main>
           <Hero />
           <GuideNavigation />
@@ -463,7 +458,7 @@ const GettingStartedPage = () => {
                         to={`/game-worlds/create?tribe=${id}`}
                         className={clsx(
                           valleyLinkClassName,
-                          'mt-1.5 inline-block py-1 font-bold',
+                          'mt-1.5 inline-block py-1 font-semibold',
                         )}
                       >
                         Play as the {tribe.name}
@@ -488,7 +483,7 @@ const GettingStartedPage = () => {
                 </span>
               </>
             }
-            className="bg-meadow text-meadow-foreground [--foreground:#1c2a1f] [--muted-foreground:#4a5a45]"
+            className="bg-meadow text-meadow-foreground"
           >
             <ul className="mt-10 grid gap-x-9 gap-y-9 sm:grid-cols-2 lg:grid-cols-4">
               {views.map(({ name, icon: ViewIcon, shortcut, description }) => (
@@ -504,7 +499,7 @@ const GettingStartedPage = () => {
                     )}
                   >
                     {name}
-                    <kbd className="hidden min-w-7 rounded-md border border-current px-1.5 text-center font-sans text-base leading-6 font-bold md:inline-block">
+                    <kbd className="hidden min-w-7 rounded-md border border-current px-1.5 text-center font-sans text-sm leading-6 font-semibold md:inline-block">
                       {shortcut}
                     </kbd>
                   </h3>
@@ -633,7 +628,7 @@ const GettingStartedPage = () => {
               </div>
               <div>
                 <h3 className={valleySubheadingClassName}>Annex an oasis</h3>
-                <ol className="mt-2.5 flex list-decimal flex-col gap-3 pl-6 marker:font-bold marker:text-primary">
+                <ol className="mt-2.5 flex list-decimal flex-col gap-3 pl-6 marker:font-semibold marker:text-primary">
                   <li>
                     Raise a Hero’s Mansion to level 10. Levels 15 and 20 each
                     allow one more oasis.
@@ -656,7 +651,7 @@ const GettingStartedPage = () => {
                 <h3 className={valleySubheadingClassName}>
                   Found a second village
                 </h3>
-                <ol className="mt-2.5 flex list-decimal flex-col gap-3 pl-6 marker:font-bold marker:text-primary">
+                <ol className="mt-2.5 flex list-decimal flex-col gap-3 pl-6 marker:font-semibold marker:text-primary">
                   <li>Raise a Residence to level 10.</li>
                   <li>Train 3 settlers there.</li>
                   <li>
@@ -720,7 +715,7 @@ const GettingStartedPage = () => {
               to="/game-worlds/create"
               className={clsx(
                 valleyButtonClassName,
-                'mt-12 h-14.5 px-6.5 text-[21px]',
+                'mt-12 h-14.5 px-6.5 text-lg',
               )}
             >
               Create new world

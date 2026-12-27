@@ -24,7 +24,7 @@ const CreateNewGameWorldPage = () => {
         description="Create a new, customized Pillage First! game world."
         pathname={pathname}
       />
-      <div className="mx-auto max-w-314 px-5 pt-6.5 pb-14 text-[19px] leading-snug">
+      <div className="mx-auto max-w-314 px-5 pt-6.5 pb-14 text-base leading-snug">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <ValleyBrand />
           <nav aria-label="Main">
@@ -32,7 +32,7 @@ const CreateNewGameWorldPage = () => {
               to="/game-worlds"
               className={clsx(
                 valleyLinkClassName,
-                'inline-block py-2.5 text-lg font-bold',
+                'inline-block py-2.5 text-base font-semibold',
               )}
             >
               {t('Your game worlds')}

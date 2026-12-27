@@ -130,12 +130,12 @@ const Hero = ({ tribe }: { tribe: TribeProfile }) => {
             (Ask Questions Later)
           </span>
         </h1>
-        <p className="mt-6.5 max-w-120 text-[22px] leading-[1.45] text-pretty">
+        <p className="mt-6.5 max-w-120 text-[19px] leading-[1.45] text-pretty">
           An open-source, single-player strategy game inspired by Travian. Build
           villages, manage resources, train troops, start adventures and wage
           war in persistent game worlds.
         </p>
-        <div className="mt-8 flex flex-wrap gap-3.5 text-[21px]">
+        <div className="mt-8 flex flex-wrap gap-3.5 text-lg">
           <Link
             to="/game-worlds/create"
             className={clsx(valleyButtonClassName, 'h-14.5 px-6.5')}
@@ -179,7 +179,7 @@ const TribesSection = ({ tribe, onTribeChange }: TribesSectionProps) => {
               type="button"
               aria-pressed={id === tribe.id}
               onClick={() => onTribeChange(id)}
-              className="min-h-11.5 rounded-lg border-2 border-input px-4.5 text-[19px] font-bold transition-colors outline-none hover:border-primary focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              className="min-h-11.5 rounded-lg border-2 border-input px-4.5 text-base font-semibold transition-colors outline-none hover:border-primary focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             >
               {tribeProfiles[id].name}
             </button>
@@ -201,7 +201,7 @@ const TribesSection = ({ tribe, onTribeChange }: TribesSectionProps) => {
           <h3 className="font-grenze text-[44px] leading-none font-semibold">
             {tribe.name}
           </h3>
-          <p className="mt-2.5 text-2xl text-primary">{tribe.playstyle}</p>
+          <p className="mt-2.5 text-xl text-primary">{tribe.playstyle}</p>
           <p className="mt-5.5 max-w-[46ch]">{tribe.strengths}</p>
           <p className="mt-4 max-w-[46ch]">
             {tribe.wallName}: {tribe.wallSummary}
@@ -210,7 +210,7 @@ const TribesSection = ({ tribe, onTribeChange }: TribesSectionProps) => {
             to={`/game-worlds/create?tribe=${tribe.id}`}
             className={clsx(
               valleyLinkClassName,
-              'mt-6.5 inline-block py-2.5 font-bold',
+              'mt-6.5 inline-block py-2.5 font-semibold',
             )}
           >
             Play as the {tribe.name}
@@ -239,10 +239,10 @@ const ActivitiesSection = () => {
                 loading="lazy"
                 className="block h-42.5 w-full object-contain"
               />
-              <h3 className="mt-4 text-[23px] leading-tight font-bold">
+              <h3 className="mt-4 text-xl leading-tight font-semibold">
                 {activity.title}
               </h3>
-              <p className="mt-1.5 text-lg leading-snug">
+              <p className="mt-1.5 text-base leading-snug">
                 {activity.description}
               </p>
             </li>
@@ -269,7 +269,7 @@ const PocketsSection = () => {
           />
           Pockets Edition
         </h2>
-        <p className="text-[22px] text-pretty">
+        <p className="text-[19px] text-pretty">
           Pillage First!, self-hosted on{' '}
           <a
             href={POCKETS_URL}
@@ -358,7 +358,7 @@ const PrinciplesSection = () => {
           <h2 className={valleyHeadingClassName}>
             A time-friendly alternative to Travian
           </h2>
-          <p className="mt-5.5 max-w-[42ch] text-[22px] text-pretty">
+          <p className="mt-5.5 max-w-[42ch] text-[19px] text-pretty">
             Built for the player who misses the long-form strategy loop, but not
             the obligation to live inside it.
           </p>
@@ -388,7 +388,7 @@ const HomePage = () => {
         description="Pillage First! (Ask Questions Later) is an open-source, single-player strategy game inspired by Travian. Build villages, manage resources, train troops, start adventures and wage war in persistent game worlds."
         pathname={pathname}
       />
-      <div className="text-xl leading-[1.45]">
+      <div className="text-[17px] leading-[1.55]">
         <main>
           <Hero tribe={tribe} />
           <TribesSection

@@ -7,12 +7,12 @@ const focusRingClassName =
   'outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ring';
 
 export const valleyButtonClassName = clsx(
-  'inline-flex items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground transition-colors hover:bg-[#ffd76e] disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground transition-colors hover:bg-[#ffd76e] disabled:pointer-events-none disabled:opacity-50',
   focusRingClassName,
 );
 
 export const valleyOutlineButtonClassName = clsx(
-  'inline-flex items-center justify-center rounded-lg border bg-background font-bold text-foreground transition-colors hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center rounded-lg border bg-background font-semibold text-foreground transition-colors hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-50',
   focusRingClassName,
 );
 
@@ -50,7 +50,7 @@ export const ValleyBrand = () => {
       <Link
         to="/#pockets"
         className={clsx(
-          'inline-flex items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-[#0f1812] px-2.5 py-2 text-base font-bold transition-colors hover:text-primary md:px-3.5 md:text-lg',
+          'inline-flex items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-[#0f1812] px-2.5 py-2 text-sm font-semibold transition-colors hover:text-primary md:px-3.5 md:text-base',
           focusRingClassName,
         )}
       >
@@ -88,7 +88,7 @@ export const valleyContainerClassName =
   'px-5 md:px-[max(5vw,calc((100%-76rem)/2))]';
 export const valleyHeadingClassName =
   'font-grenze text-5xl leading-none font-semibold text-balance md:text-[56px]';
-export const valleySubheadingClassName = 'text-2xl leading-tight font-bold';
+export const valleySubheadingClassName = 'text-xl leading-tight font-semibold';
 export const valleyTwoColumnClassName = 'grid gap-x-14 gap-y-10 md:grid-cols-2';
 
 const navigationLinkClassName =
@@ -100,7 +100,7 @@ export const ValleyHeader = () => {
       <ValleyBrand />
       <nav
         aria-label="Main"
-        className="hidden rounded-lg bg-background px-2.5 text-lg font-bold md:flex md:gap-2"
+        className="hidden rounded-lg bg-background px-2.5 text-base font-semibold md:flex md:gap-2"
       >
         <Link
           to="/game-worlds"
@@ -168,7 +168,7 @@ export const ValleyFooter = () => {
       <div
         className={clsx(
           valleyContainerClassName,
-          'flex flex-wrap justify-between gap-x-10 gap-y-4 pt-7.5 pb-10 text-[17px] text-muted-foreground',
+          'flex flex-wrap justify-between gap-x-10 gap-y-4 pt-7.5 pb-10 text-[15px] text-muted-foreground',
         )}
       >
         <nav
