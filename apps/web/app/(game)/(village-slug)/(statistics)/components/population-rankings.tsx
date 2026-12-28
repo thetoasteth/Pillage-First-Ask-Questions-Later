@@ -8,7 +8,6 @@ import {
   factionSchema,
 } from '@pillage-first/types/models/faction';
 import { type Tribe, tribeSchema } from '@pillage-first/types/models/tribe';
-import { formatNumber } from '@pillage-first/utils/format';
 import { usePlayerRankings } from 'app/(game)/(village-slug)/(statistics)/components/hooks/use-player-rankings';
 import {
   OverflowContainer,
@@ -17,6 +16,7 @@ import {
 import { useMe } from 'app/(game)/(village-slug)/hooks/use-me';
 import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
 import { Input } from 'app/components/ui/input';
@@ -36,6 +36,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { useIntl } from 'app/hooks/use-intl';
 
 // TODO: Consider whether this should be customizable through preferences
 const RESULTS_PER_PAGE = 20;
@@ -43,6 +44,7 @@ const RESULTS_PER_PAGE = 20;
 const filterTribes = tribeSchema.exclude(['nature', 'spartans']).options;
 
 export const PopulationRankings = () => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { player } = useMe();
   const { rankedPlayers } = usePlayerRankings();
@@ -146,29 +148,34 @@ export const PopulationRankings = () => {
 
   return (
     <Section>
-      <InformationPopover ariaLabel={t('Population rankings')}>
-        <Text>
-          {t(
-            'A paginated list of players sorted by total population of all their villages.',
-          )}
-        </Text>
-      </InformationPopover>
-      <div className="flex flex-wrap items-center gap-2 pr-12">
-        <Text as="h2">{t('Population rankings')}</Text>
-        {currentPlayerEntry && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 rounded-full px-2.5 text-xs tabular-nums"
-            onClick={jumpToMyRank}
-          >
-            {t('Your rank: #{{rank}}', {
-              rank: formatNumber(currentPlayerEntry.rank),
-            })}
-          </Button>
-        )}
-      </div>
+      <SectionHeader
+        title={
+          <div className="flex flex-wrap items-center gap-2">
+            <Text as="h2">{t('Population rankings')}</Text>
+            {currentPlayerEntry && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-full px-2.5 text-xs tabular-nums"
+                onClick={jumpToMyRank}
+              >
+                {t('Your rank: #{{rank}}', {
+                  rank: formatNumber(currentPlayerEntry.rank),
+                })}
+              </Button>
+            )}
+          </div>
+        }
+      >
+        <InformationPopover ariaLabel={t('Population rankings')}>
+          <Text>
+            {t(
+              'A paginated list of players sorted by total population of all their villages.',
+            )}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-44 flex-1 sm:max-w-xs">

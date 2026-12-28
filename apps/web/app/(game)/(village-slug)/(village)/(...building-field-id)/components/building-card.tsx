@@ -11,7 +11,6 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import {
   type CalculatedCumulativeEffect,
-  calculateBuildingEffectValues,
   getBuildingDataForLevel,
   getBuildingDefinition,
 } from '@pillage-first/game-assets/utils/buildings';
@@ -24,7 +23,7 @@ import {
 import { VillageBuildingLink } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/village-building-link';
 import { buildingEffectUnits } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/constants/building-benefits';
 import { BuildingFieldContext } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/providers/building-field-context';
-import { combineDefenceEffects } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/utils/combine-defence-effects';
+import { calculateBuildingBenefits } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/utils/calculate-building-benefits';
 import { formatBuildingEffectValue } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/utils/format-building-effect-value';
 import { useBuildingActions } from 'app/(game)/(village-slug)/(village)/hooks/use-building-actions';
 import { useResourceAffordabilityEta } from 'app/(game)/(village-slug)/(village)/hooks/use-resource-affordability-eta';
@@ -38,6 +37,7 @@ import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { CurrentVillageLiveResourcesSnapshotContext } from 'app/(game)/(village-slug)/providers/current-village-live-resources-context';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Alert } from 'app/components/ui/alert';
@@ -93,7 +93,6 @@ export const BuildingCard = ({
   shouldAllowUnmetRequirementsForScheduledConstruction,
   children,
 }: PropsWithChildren<BuildingCardProps>) => {
-  const { t } = useTranslation();
   const building = getBuildingDefinition(buildingId);
 
   const value = useMemo(
@@ -115,12 +114,7 @@ export const BuildingCard = ({
 
   return (
     <BuildingCardContext value={value}>
-      <article className="flex flex-col gap-2 relative">
-        <InformationPopover ariaLabel={t(`BUILDINGS.${building.id}.NAME`)}>
-          <Text>{t(`BUILDINGS.${building.id}.DESCRIPTION`)}</Text>
-        </InformationPopover>
-        {children}
-      </article>
+      <article className="flex flex-col gap-2 relative">{children}</article>
     </BuildingCardContext>
   );
 };
@@ -141,7 +135,7 @@ export const formatOrdinal = (value: number): string => {
   return `${value}${ORDINAL_SUFFIX_BY_CATEGORY[category]}`;
 };
 
-export const BuildingOverview = () => {
+export const BuildingOverview = ({ children }: PropsWithChildren) => {
   const { t } = useTranslation();
   const {
     buildingId,
@@ -172,41 +166,50 @@ export const BuildingOverview = () => {
 
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex flex-col gap-1 pr-10 sm:pr-0 md:max-w-4/5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Text
-            as="h2"
-            className="inline-flex"
-          >
-            {buildingName}
-          </Text>
-          {additionalInstanceNumber !== null && (
-            <Badge variant="secondary">
-              {t('{{ordinal}} copy', {
-                ordinal: formatOrdinal(additionalInstanceNumber),
-              })}
-            </Badge>
-          )}
-        </div>
-        {additionalInstanceNumber !== null && (
-          <Text className="text-xs text-muted-foreground">
-            {isAwaitingMaxLevelCopy
-              ? t(
-                  'Additional copy — upgrade an existing {{building}} to max level ({{maxLevel}}) to unlock.',
-                  {
-                    building: buildingName,
-                    maxLevel: building.maxLevel,
-                  },
-                )
-              : t(
-                  'Additional copy — stacks with your existing {{building}} in this village.',
-                  {
-                    building: buildingName,
-                  },
-                )}
-          </Text>
-        )}
-      </div>
+      <SectionHeader
+        title={
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Text
+                as="h2"
+                className="inline-flex"
+              >
+                {buildingName}
+              </Text>
+              {additionalInstanceNumber !== null && (
+                <Badge variant="secondary">
+                  {t('{{ordinal}} copy', {
+                    ordinal: formatOrdinal(additionalInstanceNumber),
+                  })}
+                </Badge>
+              )}
+            </div>
+            {additionalInstanceNumber !== null && (
+              <Text className="text-xs text-muted-foreground">
+                {isAwaitingMaxLevelCopy
+                  ? t(
+                      'Additional copy — upgrade an existing {{building}} to max level ({{maxLevel}}) to unlock.',
+                      {
+                        building: buildingName,
+                        maxLevel: building.maxLevel,
+                      },
+                    )
+                  : t(
+                      'Additional copy — stacks with your existing {{building}} in this village.',
+                      {
+                        building: buildingName,
+                      },
+                    )}
+              </Text>
+            )}
+          </div>
+        }
+      >
+        {children}
+        <InformationPopover ariaLabel={t(`BUILDINGS.${building.id}.NAME`)}>
+          <Text>{t(`BUILDINGS.${building.id}.DESCRIPTION`)}</Text>
+        </InformationPopover>
+      </SectionHeader>
       {(isUpgrading || isDowngrading) && (
         <span className="inline-flex text-warning">
           {t(
@@ -499,6 +502,7 @@ const BuildingBenefitItem = ({ label, children }: BuildingBenefitItemProps) => {
 };
 
 const BuildingBenefit = ({ effect, isMaxLevel }: BuildingBenefitProps) => {
+  const intl = useIntl();
   const { serverEffectValueByEffectId } = use(BuildingFieldContext);
   const serverEffectValue = serverEffectValueByEffectId.get(effect.effectId);
   const label = useBenefitLabel(effect);
@@ -524,6 +528,7 @@ const BuildingBenefit = ({ effect, isMaxLevel }: BuildingBenefitProps) => {
         {hasChange && (
           <span>
             {formatBuildingEffectValue(
+              intl,
               effect,
               effect.currentLevelValue,
               serverEffectValue,
@@ -533,6 +538,7 @@ const BuildingBenefit = ({ effect, isMaxLevel }: BuildingBenefitProps) => {
         )}
         <span>
           {formatBuildingEffectValue(
+            intl,
             effect,
             isMaxLevel ? effect.currentLevelValue : effect.nextLevelValue,
             serverEffectValue,
@@ -558,8 +564,10 @@ export const BuildingBenefits = () => {
     nextLevelCulturePoints,
   } = getBuildingDataForLevel(buildingId, virtualLevel);
 
-  const effectsToShow = combineDefenceEffects(
-    calculateBuildingEffectValues(building, virtualLevel, tribe),
+  const effectsToShow = calculateBuildingBenefits(
+    building,
+    virtualLevel,
+    tribe,
   );
 
   return (

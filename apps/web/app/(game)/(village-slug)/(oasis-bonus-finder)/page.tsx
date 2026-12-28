@@ -29,6 +29,7 @@ import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { usePlayerVillageListing } from 'app/(game)/(village-slug)/hooks/use-player-village-listing';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { oasisBonusFinderCacheKey } from 'app/(game)/constants/query-keys';
 import { ApiContext } from 'app/(game)/providers/api-context';
 import { Icon } from 'app/components/icon';
@@ -75,10 +76,7 @@ type OasisBonus =
   | `25-${Exclude<Resource, 'wheat'>}-25-wheat`;
 
 type BonusFinderSort =
-  | 'distance'
-  | 'totalBonus'
-  | 'cropBonus'
-  | 'unoccupiedFirst';
+  'distance' | 'totalBonus' | 'cropBonus' | 'unoccupiedFirst';
 
 const oasisBonuses: OasisBonus[] = [
   '25-wheat',
@@ -455,26 +453,28 @@ const OasisBonusFinderPage = () => {
   return (
     <PageContents>
       <title>{title}</title>
-      <InformationPopover
-        ariaLabel={t('Oasis bonus finder')}
-        className="top-2 right-2"
+      <SectionHeader
+        title={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Text as="h1">{t('Oasis bonus finder')}</Text>
+            <Link
+              to={mapBackUrl}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              <LuArrowLeft className="size-4" />
+              {t('Back to map')}
+            </Link>
+          </div>
+        }
       >
-        <Text>
-          {t(
-            'Search for villages that offer your desired resources and oasis bonuses.',
-          )}
-        </Text>
-      </InformationPopover>
-      <div className="flex flex-wrap items-center justify-between gap-2 pr-10">
-        <Text as="h1">{t('Oasis bonus finder')}</Text>
-        <Link
-          to={mapBackUrl}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-        >
-          <LuArrowLeft className="size-4" />
-          {t('Back to map')}
-        </Link>
-      </div>
+        <InformationPopover ariaLabel={t('Oasis bonus finder')}>
+          <Text>
+            {t(
+              'Search for villages that offer your desired resources and oasis bonuses.',
+            )}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
       <Section>
         <SectionContent>
           <Form {...form}>

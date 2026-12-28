@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { IconType } from 'react-icons';
 import { LuArrowLeft, LuArrowRight, LuUndo2 } from 'react-icons/lu';
-import { formatNumber } from '@pillage-first/utils/format';
 import { useMarketplaceMerchants } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/hooks/use-marketplace-merchants';
 import { MovementBadge } from 'app/(game)/(village-slug)/components/movement-badge';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
@@ -12,6 +11,7 @@ import {
   type MerchantMovementEvent,
 } from 'app/(game)/(village-slug)/utils/merchant-movements';
 import { Icon } from 'app/components/icon';
+import { useIntl } from 'app/hooks/use-intl';
 
 type MerchantMovementProps = {
   label: string;
@@ -26,6 +26,7 @@ const MerchantMovement = ({
   directionIcon: DirectionIcon,
   href,
 }: MerchantMovementProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
 
   if (events.length === 0) {

@@ -11,8 +11,8 @@ import {
   LuTarget,
   LuTrophy,
 } from 'react-icons/lu';
-import { formatNumber } from '@pillage-first/utils/format';
 import { Button } from 'app/components/ui/button';
+import { useIntl } from 'app/hooks/use-intl';
 import {
   acknowledgeTavernDiceBust,
   bankTavernDiceTurn,
@@ -52,6 +52,7 @@ const SCORING_GUIDE = [
 ] as const;
 
 export const TavernDiceGame = ({ isActive }: TavernDiceGameProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const tavernState = useTavernState();
   const { savedGame, gamesWon, bestTurn, fewestTurnsWin } =

@@ -3,11 +3,11 @@ import { useId, useMemo } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Unit } from '@pillage-first/types/models/unit';
-import { formatNumber } from '@pillage-first/utils/format';
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
 import { FormControl, FormField, FormItem } from 'app/components/ui/form';
 import { Input } from 'app/components/ui/input';
+import { useIntl } from 'app/hooks/use-intl';
 
 const displayGroups: Unit['category'][] = [
   'infantry',
@@ -30,6 +30,7 @@ export const UnitSelector = ({
   maxUnits = EMPTY_MAX_UNITS,
   maxTotalUnits,
 }: UnitSelectorProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const idPrefix = useId();
   const { control, setValue } = useFormContext<{

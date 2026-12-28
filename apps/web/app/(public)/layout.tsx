@@ -134,7 +134,7 @@ const LayoutContent = () => {
   );
 };
 
-export const Layout = () => {
+const Layout = () => {
   return (
     <CookieProvider>
       <LayoutContent />

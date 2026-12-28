@@ -31,6 +31,7 @@ import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
 import { Alert } from 'app/components/ui/alert';
@@ -542,66 +543,67 @@ const OverviewPage = () => {
   return (
     <PageContents>
       <title>{title}</title>
-      <InformationPopover
-        ariaLabel={t('Village overview')}
-        className="top-2 right-2"
-      >
-        <Text>
-          {t(
-            'Village overview allows you to track construction queue, active troop training, smithy and academy queues, monitor merchant availability and movements, hunting parties, gathering expeditions and ongoing celebrations.',
-          )}
-        </Text>
-      </InformationPopover>
-      <div className="flex flex-wrap items-center justify-between gap-2 pr-12">
-        <Text
-          as="h1"
-          className="flex min-w-0 items-center gap-2"
-        >
-          <span className="min-w-0 break-all [text-box:trim-both_cap_alphabetic]">
-            {currentVillage.name}
-          </span>
-          {mainBuildingField && mainBuildingField.level > 0 && (
-            <Link
-              to={`../village/${mainBuildingField.id}?tab=village-management`}
-              relative="path"
-              className={buttonVariants({
-                variant: 'ghost',
-                size: 'icon',
-                className: 'shrink-0 text-muted-foreground',
-              })}
-              aria-label={t('Rename village')}
+      <SectionHeader
+        title={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Text
+              as="h1"
+              className="flex min-w-0 items-center gap-2"
             >
-              <LuPencil aria-hidden="true" />
-            </Link>
-          )}
-        </Text>
-        <fieldset
-          aria-label={t('Filter overview sections')}
-          className="m-0 inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
-        >
-          <Button
-            type="button"
-            size="sm"
-            variant={showActiveOnly ? 'default' : 'ghost'}
-            className="h-7 px-2.5 text-xs"
-            aria-pressed={showActiveOnly}
-            onClick={() => setShowActiveOnly(true)}
-          >
-            {t('Active only')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={!showActiveOnly ? 'default' : 'ghost'}
-            className="h-7 px-2.5 text-xs"
-            aria-pressed={!showActiveOnly}
-            onClick={() => setShowActiveOnly(false)}
-          >
-            {t('Show all')}
-          </Button>
-        </fieldset>
-      </div>
-
+              <span className="min-w-0 break-all [text-box:trim-both_cap_alphabetic]">
+                {currentVillage.name}
+              </span>
+              {mainBuildingField && mainBuildingField.level > 0 && (
+                <Link
+                  to={`../village/${mainBuildingField.id}?tab=village-management`}
+                  relative="path"
+                  className={buttonVariants({
+                    variant: 'ghost',
+                    size: 'icon',
+                    className: 'shrink-0 text-muted-foreground',
+                  })}
+                  aria-label={t('Rename village')}
+                >
+                  <LuPencil aria-hidden="true" />
+                </Link>
+              )}
+            </Text>
+            <fieldset
+              aria-label={t('Filter overview sections')}
+              className="m-0 inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant={showActiveOnly ? 'default' : 'ghost'}
+                className="h-7 px-2.5 text-xs"
+                aria-pressed={showActiveOnly}
+                onClick={() => setShowActiveOnly(true)}
+              >
+                {t('Active only')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={!showActiveOnly ? 'default' : 'ghost'}
+                className="h-7 px-2.5 text-xs"
+                aria-pressed={!showActiveOnly}
+                onClick={() => setShowActiveOnly(false)}
+              >
+                {t('Show all')}
+              </Button>
+            </fieldset>
+          </div>
+        }
+      >
+        <InformationPopover ariaLabel={t('Village overview')}>
+          <Text>
+            {t(
+              'Village overview allows you to track construction queue, active troop training, smithy and academy queues, monitor merchant availability and movements, hunting parties, gathering expeditions and ongoing celebrations.',
+            )}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
       <Section>
         <CulturePoints />
 

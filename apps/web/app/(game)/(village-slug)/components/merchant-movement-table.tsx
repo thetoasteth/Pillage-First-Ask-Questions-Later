@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { Resources as ResourcesType } from '@pillage-first/types/models/resource';
-import { formatNumber } from '@pillage-first/utils/format';
 import { tileIdToCoordinates } from '@pillage-first/utils/map';
 import { OverflowContainer } from 'app/(game)/(village-slug)/components/building-layout';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
@@ -22,6 +21,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { useIntl } from 'app/hooks/use-intl';
 
 const getResourceList = (resources: ResourcesType) => {
   return [resources.wood, resources.clay, resources.iron, resources.wheat];
@@ -85,6 +85,7 @@ const MerchantMovementTableSection = ({
   hideResources?: boolean;
   hideMerchants?: boolean;
 }) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const columnCount = 5 - Number(hideResources) - Number(hideMerchants);
   const totalResources = getResourceTotals(events);

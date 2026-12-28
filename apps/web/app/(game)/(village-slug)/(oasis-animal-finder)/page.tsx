@@ -17,12 +17,14 @@ import {
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
+import { useVillageBuilding } from 'app/(game)/(village-slug)/hooks/current-village/use-village-building';
 import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { usePlayerVillageListing } from 'app/(game)/(village-slug)/hooks/use-player-village-listing';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import { buildOasisSimulatorUrl } from 'app/(game)/(village-slug)/utils/combat-simulator-params';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { oasisAnimalFinderCacheKey } from 'app/(game)/constants/query-keys';
 import { ApiContext } from 'app/(game)/providers/api-context';
 import { Icon } from 'app/components/icon';
@@ -122,6 +124,7 @@ const OasisAnimalFinderPage = () => {
   );
 
   const { coordinates } = currentVillage;
+  const rallyPointField = useVillageBuilding('RALLY_POINT', 1);
 
   const x = parseClampedCoordinate(
     searchParams.get('x'),
@@ -161,10 +164,6 @@ const OasisAnimalFinderPage = () => {
 
   const originX = watchedOrigin?.x ?? x;
   const originY = watchedOrigin?.y ?? y;
-
-  const rallyPointField = currentVillage.buildingFields.find(
-    ({ buildingId, level }) => buildingId === 'RALLY_POINT' && level > 0,
-  );
 
   const {
     data = [],
@@ -276,22 +275,26 @@ const OasisAnimalFinderPage = () => {
   return (
     <PageContents>
       <title>{title}</title>
-      <InformationPopover
-        ariaLabel={t('Oasis animal finder')}
-        className="top-2 right-2"
+      <SectionHeader
+        title={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Text as="h1">{t('Oasis animal finder')}</Text>
+            <Link
+              to={mapBackUrl}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              <LuArrowLeft className="size-4" />
+              {t('Back to map')}
+            </Link>
+          </div>
+        }
       >
-        <Text>{t('Search for oasis tiles with specific nature troops.')}</Text>
-      </InformationPopover>
-      <div className="flex flex-wrap items-center justify-between gap-2 pr-10">
-        <Text as="h1">{t('Oasis animal finder')}</Text>
-        <Link
-          to={mapBackUrl}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-        >
-          <LuArrowLeft className="size-4" />
-          {t('Back to map')}
-        </Link>
-      </div>
+        <InformationPopover ariaLabel={t('Oasis animal finder')}>
+          <Text>
+            {t('Search for oasis tiles with specific nature troops.')}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
       <Section>
         <SectionContent>
           <Form {...form}>

@@ -6,7 +6,6 @@ import { GiRallyTheTroops } from 'react-icons/gi';
 import { sortTroopsByUnitOrder } from '@pillage-first/game-assets/utils/troops';
 import type { Troop } from '@pillage-first/types/models/troop';
 import { partition } from '@pillage-first/utils/array';
-import { formatNumber } from '@pillage-first/utils/format';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useGameLayoutState } from 'app/(game)/(village-slug)/hooks/use-game-layout-state';
@@ -14,6 +13,7 @@ import { useVillageTroops } from 'app/(game)/(village-slug)/hooks/use-village-tr
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
 import { Text } from 'app/components/text';
+import { useIntl } from 'app/hooks/use-intl';
 
 const TROOP_LIST_OPEN_STORAGE_KEY = 'pillage-first-troop-list-open';
 
@@ -47,6 +47,7 @@ const writeStoredTroopListOpen = (isOpen: boolean) => {
 };
 
 const TroopListContent = () => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
   const { villageTroops } = useVillageTroops();

@@ -2,7 +2,6 @@ import { clsx } from 'clsx';
 import { use, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
-import { formatNumber } from '@pillage-first/utils/format';
 import { AuctionPrice } from 'app/(game)/(village-slug)/(hero)/components/auction-price';
 import { useHeroAuctionHistory } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-hero-auction-history';
 import { ItemTooltip } from 'app/(game)/(village-slug)/(hero)/components/item-tooltip';
@@ -17,6 +16,7 @@ import {
   formatFullTimestamp,
 } from 'app/(game)/(village-slug)/utils/format-compact-timestamp';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Text } from 'app/components/text';
 import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
@@ -29,11 +29,13 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { useIntl } from 'app/hooks/use-intl';
 import { CookieContext } from 'app/providers/cookie-context';
 
 type TradeHistoryFilter = 'all' | 'buy' | 'sell';
 
 export const AuctionsTradeHistory = () => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { locale } = use(CookieContext);
   const { auctionHistory } = useHeroAuctionHistory();
@@ -52,52 +54,57 @@ export const AuctionsTradeHistory = () => {
   return (
     <Section>
       <SectionContent>
-        <InformationPopover ariaLabel={t('Trade history')}>
-          <Text>
-            {t(
-              "Review your recent auctions — see what you've bought, sold, and how much silver was exchanged.",
-            )}
-          </Text>
-        </InformationPopover>
-        <div className="flex flex-wrap items-center justify-between gap-2 pr-12">
-          <div className="inline-flex items-center gap-2">
-            <Text as="h2">{t('Trade history')}</Text>
-            {filteredHistory.length > 0 && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                {formatNumber(filteredHistory.length)}
-              </span>
-            )}
-          </div>
-          {auctionHistory.length > 0 && (
-            <fieldset
-              aria-label={t('Filter trade history')}
-              className="m-0 inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
-            >
-              {(
-                [
-                  { value: 'all', label: t('All') },
-                  { value: 'buy', label: t('Buy') },
-                  { value: 'sell', label: t('Sell') },
-                ] as const
-              ).map((option) => (
-                <Button
-                  key={option.value}
-                  type="button"
-                  size="sm"
-                  variant={filter === option.value ? 'default' : 'ghost'}
-                  className="h-7 px-2.5 text-xs"
-                  aria-pressed={filter === option.value}
-                  onClick={() => {
-                    setFilter(option.value);
-                    pagination.setPage(1);
-                  }}
+        <SectionHeader
+          title={
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2">
+                <Text as="h2">{t('Trade history')}</Text>
+                {filteredHistory.length > 0 && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                    {formatNumber(filteredHistory.length)}
+                  </span>
+                )}
+              </div>
+              {auctionHistory.length > 0 && (
+                <fieldset
+                  aria-label={t('Filter trade history')}
+                  className="m-0 inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5"
                 >
-                  {option.label}
-                </Button>
-              ))}
-            </fieldset>
-          )}
-        </div>
+                  {(
+                    [
+                      { value: 'all', label: t('All') },
+                      { value: 'buy', label: t('Buy') },
+                      { value: 'sell', label: t('Sell') },
+                    ] as const
+                  ).map((option) => (
+                    <Button
+                      key={option.value}
+                      type="button"
+                      size="sm"
+                      variant={filter === option.value ? 'default' : 'ghost'}
+                      className="h-7 px-2.5 text-xs"
+                      aria-pressed={filter === option.value}
+                      onClick={() => {
+                        setFilter(option.value);
+                        pagination.setPage(1);
+                      }}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </fieldset>
+              )}
+            </div>
+          }
+        >
+          <InformationPopover ariaLabel={t('Trade history')}>
+            <Text>
+              {t(
+                "Review your recent auctions — see what you've bought, sold, and how much silver was exchanged.",
+              )}
+            </Text>
+          </InformationPopover>
+        </SectionHeader>
       </SectionContent>
       <OverflowContainer>
         <Table>

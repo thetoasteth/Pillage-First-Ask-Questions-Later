@@ -7,7 +7,6 @@ import {
 import type { BuildingField } from '@pillage-first/types/models/building-field';
 import type { Resources } from '@pillage-first/types/models/resource';
 import type { Tribe } from '@pillage-first/types/models/tribe';
-import { formatNumber } from '@pillage-first/utils/format';
 import { calculateCurrentAmount } from '@pillage-first/utils/game/calculate-current-resources';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useComputedEffect } from 'app/(game)/(village-slug)/hooks/use-computed-effect';
@@ -25,9 +24,7 @@ import { useIntl } from 'app/hooks/use-intl';
 import { formatDuration } from 'app/utils/time';
 
 export type ScheduledBuildingUpgradeReadinessStatus =
-  | 'ready'
-  | 'missing-resources'
-  | 'cancelled-by-earlier-upgrade';
+  'ready' | 'missing-resources' | 'cancelled-by-earlier-upgrade';
 
 export type ScheduledBuildingUpgradeReadiness = {
   id: ScheduledBuildingUpgrade['id'];
@@ -454,6 +451,7 @@ export const useScheduledBuildingUpgradeReadiness = (
 ) => {
   const { t } = useTranslation();
   const intl = useIntl();
+  const { formatNumber } = intl;
   const { currentVillage } = useCurrentVillage();
   const tribe = useTribe();
   const { buildingUpgradeEvents } = use(CurrentVillageBuildingQueueContext);
@@ -646,7 +644,7 @@ export const useScheduledBuildingUpgradeReadiness = (
         { resources: formatResources(resources), time: formatMinutes(lateBy) },
       )}`;
     },
-    [currentMinute, intl, t],
+    [currentMinute, formatNumber, intl, t],
   );
 
   return {

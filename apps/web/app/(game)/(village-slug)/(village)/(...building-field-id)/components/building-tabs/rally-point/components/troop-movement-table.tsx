@@ -3,12 +3,14 @@ import { Link } from 'react-router';
 import type { TroopMovementItemDto } from '@pillage-first/types/dtos/troop-movement';
 import type { Hero } from '@pillage-first/types/models/hero';
 import { tileIdToCoordinates } from '@pillage-first/utils/map';
+import { CapturedAnimals } from 'app/(game)/(village-slug)/components/captured-animals';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import {
   UnitTable,
   UnitTableArrivalRow,
+  UnitTableContentRow,
   UnitTableLootRow,
   UnitTableRow,
   UnitTableTitle,
@@ -78,6 +80,10 @@ const getMovementLabel = (
       return outgoing ? t('Raid against') : t('Raid from');
     case 'troopMovementReturn':
       return isAdventureReturn ? t('Return from adventure') : t('Return from');
+    case 'troopMovementScouting':
+      return t('Scouting');
+    case 'troopMovementAnimalCapture':
+      return t('Capture animals');
     case 'troopMovementOasisOccupation':
       return t('Occupy oasis');
     case 'troopMovementFindNewVillage':
@@ -112,8 +118,8 @@ type TroopMovementTableProps = {
 
 export const TroopMovementTable = ({ movement }: TroopMovementTableProps) => {
   const { t } = useTranslation();
-  const loot =
-    movement.type === 'troopMovementReturn' ? movement.loot : undefined;
+  const { loot, capturedAnimals = [] } =
+    movement.type === 'troopMovementReturn' ? movement : {};
   const { currentVillage } = useCurrentVillage();
   const { hero } = useHero();
   const { mapSize } = useServer();
@@ -177,6 +183,11 @@ export const TroopMovementTable = ({ movement }: TroopMovementTableProps) => {
         troops={movement.troops}
       />
       <UnitTableLootRow loot={loot} />
+      {capturedAnimals.length > 0 && (
+        <UnitTableContentRow label={t('Animals')}>
+          <CapturedAnimals animals={capturedAnimals} />
+        </UnitTableContentRow>
+      )}
       <UnitTableArrivalRow endsAt={movement.resolvesAt} />
     </UnitTable>
   );

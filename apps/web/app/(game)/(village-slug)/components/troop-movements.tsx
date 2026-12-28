@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { TroopMovementCategory } from '@pillage-first/types/dtos/troop-movement';
 import { MerchantMovements } from 'app/(game)/(village-slug)/components/merchant-movements';
 import { MovementBadge } from 'app/(game)/(village-slug)/components/movement-badge';
-import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
+import { useVillageBuilding } from 'app/(game)/(village-slug)/hooks/current-village/use-village-building';
 import { useEventsByType } from 'app/(game)/(village-slug)/hooks/use-events-by-type';
 import { useGameLayoutState } from 'app/(game)/(village-slug)/hooks/use-game-layout-state';
 import { useVillageTroopMovementStats } from 'app/(game)/(village-slug)/hooks/use-village-troop-movement-stats';
@@ -61,18 +61,13 @@ const TroopMovement = ({
 };
 
 const HuntersLodgeHuntMovement = () => {
-  const { currentVillage } = useCurrentVillage();
   const { eventsByType: huntersLodgeHuntEvents } =
     useEventsByType('huntersLodgeHunt');
 
-  const huntersLodge = useMemo(() => {
-    return currentVillage.buildingFields.find(
-      (field) => field.buildingId === 'HUNTERS_LODGE',
-    );
-  }, [currentVillage.buildingFields]);
+  const huntersLodge = useVillageBuilding('HUNTERS_LODGE', 1);
 
   const huntersLodgeLink = useMemo(() => {
-    return huntersLodge && huntersLodge.level >= 1
+    return huntersLodge
       ? `village/${huntersLodge.id}?tab=hunting-party`
       : undefined;
   }, [huntersLodge]);
@@ -92,19 +87,14 @@ const HuntersLodgeHuntMovement = () => {
 };
 
 const GatherersHutGatheringTripMovement = () => {
-  const { currentVillage } = useCurrentVillage();
   const { eventsByType: gatherersHutGatheringTripEvents } = useEventsByType(
     'gatherersHutGatheringTrip',
   );
 
-  const gatherersHut = useMemo(() => {
-    return currentVillage.buildingFields.find(
-      (field) => field.buildingId === 'GATHERERS_HUT',
-    );
-  }, [currentVillage.buildingFields]);
+  const gatherersHut = useVillageBuilding('GATHERERS_HUT', 1);
 
   const gatherersHutLink = useMemo(() => {
-    return gatherersHut && gatherersHut.level >= 1
+    return gatherersHut
       ? `village/${gatherersHut.id}?tab=gathering-expedition`
       : undefined;
   }, [gatherersHut]);
@@ -124,17 +114,14 @@ const GatherersHutGatheringTripMovement = () => {
 };
 
 const TroopMovementsContent = () => {
-  const { currentVillage } = useCurrentVillage();
   const stats = useVillageTroopMovementStats();
   const { areMobileDetailsVisible } = use(GameLayoutContext);
 
-  const rallyPoint = useMemo(() => {
-    return currentVillage.buildingFields.find((field) => field.id === 39);
-  }, [currentVillage.buildingFields]);
+  const rallyPoint = useVillageBuilding('RALLY_POINT', 1);
 
   const rallyPointLink = useMemo(() => {
-    return rallyPoint && rallyPoint.level >= 1
-      ? 'village/39?tab=troop-movements'
+    return rallyPoint
+      ? `village/${rallyPoint.id}?tab=troop-movements`
       : undefined;
   }, [rallyPoint]);
 

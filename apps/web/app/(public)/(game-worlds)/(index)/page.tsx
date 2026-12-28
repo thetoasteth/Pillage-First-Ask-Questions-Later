@@ -44,11 +44,7 @@ import {
 import { daysSince } from 'app/utils/time';
 
 type SortOrder =
-  | 'lastOpenedDesc'
-  | 'lastOpenedAsc'
-  | 'createdDesc'
-  | 'createdAsc'
-  | 'name';
+  'lastOpenedDesc' | 'lastOpenedAsc' | 'createdDesc' | 'createdAsc' | 'name';
 
 const compareWorlds = (
   first: GameWorldListingEntry,

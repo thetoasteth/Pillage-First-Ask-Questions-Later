@@ -5,12 +5,12 @@ import type {
   Resource,
   Resources as ResourcesType,
 } from '@pillage-first/types/models/resource';
-import { formatNumber } from '@pillage-first/utils/format';
 import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
 import { FormControl, FormField, FormItem } from 'app/components/ui/form';
 import { Input } from 'app/components/ui/input';
+import { useIntl } from 'app/hooks/use-intl';
 import {
   clampResourceAmount,
   getResourceInputMax,
@@ -34,6 +34,7 @@ export const ResourceSelector = ({
   selectedResources,
   totalCapacity,
 }: ResourceSelectorProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const idPrefix = useId();
   const form = useFormContext<MarketplaceSendResourcesFormValues>();

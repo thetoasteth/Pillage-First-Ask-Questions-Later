@@ -2,7 +2,7 @@ import { use, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { factionSchema } from '@pillage-first/types/models/faction';
 import { tribeSchema } from '@pillage-first/types/models/tribe';
-import { formatNumber, formatPercentage } from '@pillage-first/utils/format';
+import { formatPercentage } from '@pillage-first/utils/format';
 import { useGameWorldOverview } from 'app/(game)/(village-slug)/(statistics)/components/hooks/use-game-world-overview';
 import {
   OverflowContainer,
@@ -11,6 +11,7 @@ import {
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { useServer } from 'app/(game)/(village-slug)/hooks/use-server';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Text } from 'app/components/text';
 import {
   Table,
@@ -20,7 +21,9 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { useIntl } from 'app/hooks/use-intl';
 import { CookieContext } from 'app/providers/cookie-context';
+import { GameWorldAge } from './game-world-age';
 
 const overviewTribes = tribeSchema.exclude(['nature', 'spartans']).options;
 
@@ -33,6 +36,7 @@ const StatisticBarCell = ({
   value: number;
   total: number;
 }) => {
+  const { formatNumber } = useIntl();
   const ratio = total === 0 ? 0 : value / total;
   const percentWidth = Math.min(100, Math.max(0, ratio * 100));
 
@@ -52,6 +56,7 @@ const StatisticBarCell = ({
 };
 
 export const GameWorldOverview = () => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { locale } = use(CookieContext);
   const { server } = useServer();
@@ -74,15 +79,11 @@ export const GameWorldOverview = () => {
 
   return (
     <Section>
-      <InformationPopover ariaLabel={t('Server overview')}>
-        <Text>{t('General statistics for this game world.')}</Text>
-      </InformationPopover>
-      <Text
-        as="h2"
-        className="pr-12"
-      >
-        {t('Server overview')}
-      </Text>
+      <SectionHeader title={<Text as="h2">{t('Server overview')}</Text>}>
+        <InformationPopover ariaLabel={t('Server overview')}>
+          <Text>{t('General statistics for this game world.')}</Text>
+        </InformationPopover>
+      </SectionHeader>
 
       <SectionContent>
         <OverflowContainer>
@@ -113,6 +114,14 @@ export const GameWorldOverview = () => {
                   <span className="text-xs font-normal text-muted-foreground">
                     ({t('Day {{day}}', { day: formatNumber(worldAgeDays) })})
                   </span>
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeaderCell className="text-left text-muted-foreground">
+                  {t('Age')}
+                </TableHeaderCell>
+                <TableCell className="text-right font-medium tabular-nums">
+                  <GameWorldAge createdAt={server.createdAt} />
                 </TableCell>
               </TableRow>
               <TableRow>

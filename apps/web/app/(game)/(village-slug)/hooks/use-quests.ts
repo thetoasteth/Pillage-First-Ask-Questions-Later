@@ -3,7 +3,6 @@ import { use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getQuestRewards } from '@pillage-first/game-assets/utils/quests';
 import type { Quest } from '@pillage-first/types/models/quest';
-import { formatNumber } from '@pillage-first/utils/format';
 import {
   isHeroExperienceQuestReward,
   isResourceQuestReward,
@@ -11,15 +10,18 @@ import {
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import {
   collectableQuestCountCacheKey,
+  culturePointsCacheKey,
   currentVillageCacheKey,
   heroCacheKey,
   questsCacheKey,
 } from 'app/(game)/constants/query-keys';
 import { useGameToast } from 'app/(game)/hooks/use-game-toast';
 import { ApiContext } from 'app/(game)/providers/api-context';
+import { useIntl } from 'app/hooks/use-intl';
 import { invalidateQueries } from 'app/utils/react-query';
 
 export const useQuests = () => {
+  const { formatNumber } = useIntl();
   const { apiClient } = use(ApiContext);
   const { currentVillage } = useCurrentVillage();
   const { t } = useTranslation();
@@ -57,6 +59,7 @@ export const useQuests = () => {
         [collectableQuestCountCacheKey],
         [currentVillageCacheKey],
         [heroCacheKey],
+        [culturePointsCacheKey],
       ]);
 
       const rewardParts: string[] = [];

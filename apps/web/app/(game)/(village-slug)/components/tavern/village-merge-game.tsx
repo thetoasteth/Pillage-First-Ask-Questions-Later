@@ -9,8 +9,8 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuRotateCcw, LuSparkles, LuTrophy } from 'react-icons/lu';
-import { formatNumber } from '@pillage-first/utils/format';
 import { Button } from 'app/components/ui/button';
+import { useIntl } from 'app/hooks/use-intl';
 import {
   ensureInitialVillageMergeGame,
   resetFinishedVillageMergeGame,
@@ -65,6 +65,7 @@ const EMPTY_PLACEHOLDER_GAME: VillageMergeSavedGame = {
 };
 
 export const VillageMergeGame = ({ isActive }: VillageMergeGameProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const tavernState = useTavernState();
   const { bestScore, discoveredTiles, savedGame, gamesWon } =

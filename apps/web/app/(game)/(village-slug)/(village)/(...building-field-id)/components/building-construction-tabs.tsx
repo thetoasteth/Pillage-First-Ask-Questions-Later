@@ -36,6 +36,7 @@ import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/pr
 import { CurrentVillageComputedEffectsContext } from 'app/(game)/(village-slug)/providers/current-village-computed-effects-context';
 import { CurrentVillageLiveResourcesSnapshotContext } from 'app/(game)/(village-slug)/providers/current-village-live-resources-context';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Text } from 'app/components/text';
 import { Input } from 'app/components/ui/input';
 import { Label } from 'app/components/ui/label';
@@ -307,31 +308,31 @@ export const BuildingConstructionTabs = () => {
 
   return (
     <>
-      <InformationPopover
-        ariaLabel={t('Construct new building')}
-        className="top-2 right-2"
+      <SectionHeader
+        title={
+          <div className="flex flex-col gap-1">
+            <Link
+              to=".."
+              relative="path"
+              className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
+              <LuArrowLeft className="size-3.5" />
+              {buildingFieldId <= 18
+                ? t('Back to Resources')
+                : t('Back to Village')}
+            </Link>
+            <Text as="h1">{t('Construct new building')}</Text>
+          </div>
+        }
       >
-        <Text>
-          {t(
-            'Choose an infrastructure, military or resource building to construct on this empty building field.',
-          )}
-        </Text>
-      </InformationPopover>
-      <div className="flex flex-col gap-1">
-        <Link
-          to=".."
-          relative="path"
-          className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-        >
-          <LuArrowLeft className="size-3.5" />
-          {buildingFieldId <= 18
-            ? t('Back to Resources')
-            : t('Back to Village')}
-        </Link>
-        <div className="flex justify-between items-center">
-          <Text as="h1">{t('Construct new building')}</Text>
-        </div>
-      </div>
+        <InformationPopover ariaLabel={t('Construct new building')}>
+          <Text>
+            {t(
+              'Choose an infrastructure, military or resource building to construct on this empty building field.',
+            )}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-xs">
           <LuSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -389,14 +390,17 @@ export const BuildingConstructionTabs = () => {
         <TabPanel value="infrastructure">
           <Section>
             <SectionContent>
-              <InformationPopover ariaLabel={t('Infrastructure buildings')}>
-                <Text>
-                  {t(
-                    'Buildings focused on providing village services, growth and utility. They generally support administration and logistics rather than producing raw resources.',
-                  )}
-                </Text>
-              </InformationPopover>
-              <Text as="h2">{t('Infrastructure buildings')}</Text>
+              <SectionHeader
+                title={<Text as="h2">{t('Infrastructure buildings')}</Text>}
+              >
+                <InformationPopover ariaLabel={t('Infrastructure buildings')}>
+                  <Text>
+                    {t(
+                      'Buildings focused on providing village services, growth and utility. They generally support administration and logistics rather than producing raw resources.',
+                    )}
+                  </Text>
+                </InformationPopover>
+              </SectionHeader>
             </SectionContent>
             <SectionContent>
               <BuildingConstructionList
@@ -411,14 +415,17 @@ export const BuildingConstructionTabs = () => {
         <TabPanel value="military">
           <Section>
             <SectionContent>
-              <InformationPopover ariaLabel={t('Military buildings')}>
-                <Text>
-                  {t(
-                    'Buildings focused on raising, upgrading and supporting armed forces and village defense. This category covers training, unit production, upgrades and defensive capabilities that increase a village’s combat effectiveness.',
-                  )}
-                </Text>
-              </InformationPopover>
-              <Text as="h2">{t('Military buildings')}</Text>
+              <SectionHeader
+                title={<Text as="h2">{t('Military buildings')}</Text>}
+              >
+                <InformationPopover ariaLabel={t('Military buildings')}>
+                  <Text>
+                    {t(
+                      'Buildings focused on raising, upgrading and supporting armed forces and village defense. This category covers training, unit production, upgrades and defensive capabilities that increase a village’s combat effectiveness.',
+                    )}
+                  </Text>
+                </InformationPopover>
+              </SectionHeader>
             </SectionContent>
             <SectionContent>
               <BuildingConstructionList
@@ -433,12 +440,15 @@ export const BuildingConstructionTabs = () => {
         <TabPanel value="resources">
           <Section>
             <SectionContent>
-              <InformationPopover ariaLabel={t('Resource buildings')}>
-                <Text>
-                  {t('Buildings focused on improving village economy.')}
-                </Text>
-              </InformationPopover>
-              <Text as="h2">{t('Resource buildings')}</Text>
+              <SectionHeader
+                title={<Text as="h2">{t('Resource buildings')}</Text>}
+              >
+                <InformationPopover ariaLabel={t('Resource buildings')}>
+                  <Text>
+                    {t('Buildings focused on improving village economy.')}
+                  </Text>
+                </InformationPopover>
+              </SectionHeader>
             </SectionContent>
             <SectionContent>
               <BuildingConstructionList

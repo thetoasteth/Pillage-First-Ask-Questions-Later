@@ -17,6 +17,7 @@ import type {
   OccupiedOccupiableTile,
   Tile,
 } from '@pillage-first/types/models/tile';
+import { isOffensiveTroopMovementType } from '@pillage-first/utils/guards/event';
 import {
   isOasisTile,
   isOccupiableOasisTile,
@@ -34,8 +35,13 @@ import { useTileTroops } from 'app/(game)/(village-slug)/(map)/hooks/use-tile-tr
 import { getReportSubject } from 'app/(game)/(village-slug)/(reports)/utils/report-subject';
 import { useMarketplaceMerchants } from 'app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/hooks/use-marketplace-merchants';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
+import { ReputationBadge } from 'app/(game)/(village-slug)/components/reputation-badge';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
+import {
+  useMeetsBuildingRequirements,
+  useVillageBuilding,
+} from 'app/(game)/(village-slug)/hooks/current-village/use-village-building';
 import { useGameNavigation } from 'app/(game)/(village-slug)/hooks/routes/use-game-navigation';
 import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { useReputations } from 'app/(game)/(village-slug)/hooks/use-reputations';
@@ -425,9 +431,9 @@ const TileModalPlayerInfo = ({ tile }: TileModalProps) => {
           <dd>{t(`FACTIONS.${faction.toUpperCase()}`)}</dd>
           <dt className="text-muted-foreground">{t('Reputation')}</dt>
           <dd>
-            {t(
-              `REPUTATIONS.${getReputation(faction).reputationLevel.toUpperCase()}`,
-            )}
+            <ReputationBadge
+              reputationLevel={getReputation(faction).reputationLevel}
+            />
           </dd>
         </>
       )}
@@ -449,19 +455,13 @@ const ReinforceTileAction = ({
   onReinforce,
 }: ReinforceTileActionProps) => {
   const { t } = useTranslation();
-  const { currentVillage } = useCurrentVillage();
   const { getDeployableTroops } = useVillageTroops();
-
-  const hasRallyPoint = currentVillage.buildingFields.some(
-    ({ buildingId, level }) => buildingId === 'RALLY_POINT' && level > 0,
-  );
+  const hasRallyPoint = useMeetsBuildingRequirements([['RALLY_POINT', 1]]);
 
   if (!hasRallyPoint) {
     return (
       <Text className="text-muted-foreground">
-        {t(
-          'You need a Rally Point of level 1 or higher before you can send reinforcements',
-        )}
+        {t('Build a Rally Point to send reinforcements.')}
       </Text>
     );
   }
@@ -591,11 +591,7 @@ const OasisSimulateLink = ({
 
 const OasisSimulateAction = ({ tile }: OasisTileModalAnimalsProps) => {
   const { t } = useTranslation();
-  const { currentVillage } = useCurrentVillage();
-
-  const rallyPointField = currentVillage.buildingFields.find(
-    ({ buildingId, level }) => buildingId === 'RALLY_POINT' && level > 0,
-  );
+  const rallyPointField = useVillageBuilding('RALLY_POINT', 1);
 
   if (!rallyPointField) {
     return (
@@ -722,6 +718,8 @@ const FoundNewVillageAction = ({
   const { villageTroops } = useVillageTroops();
   const { currentVillage } = useCurrentVillage();
 
+  const hasRallyPoint = useMeetsBuildingRequirements([['RALLY_POINT', 1]]);
+
   const hasOngoingVillageFindEventOnThisTile = troopMovements.some(
     (movement) =>
       movement.type === 'troopMovementFindNewVillage' &&
@@ -735,12 +733,6 @@ const FoundNewVillageAction = ({
       </Text>
     );
   }
-
-  const hasRallyPoint = currentVillage.buildingFields.some(
-    ({ buildingId, level }) => {
-      return buildingId === 'RALLY_POINT' && level > 0;
-    },
-  );
 
   if (!hasRallyPoint) {
     return (
@@ -937,6 +929,8 @@ const TileModalMovements = ({ tile, onClose }: TileModalMovementsProps) => {
     troopMovementFindNewVillage: t('Settlers'),
     troopMovementAttack: t('Attack'),
     troopMovementRaid: t('Raid'),
+    troopMovementScouting: t('Scouting'),
+    troopMovementAnimalCapture: t('Capture animals'),
     troopMovementOasisOccupation: t('Oasis occupation'),
   };
 
@@ -953,10 +947,7 @@ const TileModalMovements = ({ tile, onClose }: TileModalMovementsProps) => {
       <ul className="flex max-h-[min(20rem,50dvh)] flex-col divide-y divide-border overflow-y-auto overscroll-contain">
         {pagination.currentPageItems.map((movement) => {
           const isIncoming = movement.targetTileId === tile.id;
-          const isOffensive =
-            movement.type === 'troopMovementAttack' ||
-            movement.type === 'troopMovementRaid' ||
-            movement.type === 'troopMovementOasisOccupation';
+          const isOffensive = isOffensiveTroopMovementType(movement.type);
           const icon =
             movement.type === 'troopMovementFindNewVillage'
               ? 'findNewVillage'

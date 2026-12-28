@@ -7,7 +7,6 @@ import {
 } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { getUnitDefinition } from '@pillage-first/game-assets/utils/units';
-import { formatNumber } from '@pillage-first/utils/format';
 import { calculateTravelDuration } from '@pillage-first/utils/game/troop-movement-duration';
 import {
   isOasisTile,
@@ -34,6 +33,7 @@ import {
   DialogTitle,
 } from 'app/components/ui/dialog';
 import { Form } from 'app/components/ui/form';
+import { useIntl } from 'app/hooks/use-intl';
 import { getFormErrorBag } from 'app/utils/forms';
 import { formatTime } from 'app/utils/time';
 import type { BaseTroopFormValues, UnitSelection } from '../utils/schema';
@@ -83,9 +83,10 @@ const LiveMovementSummary = ({
   selectedUnits,
   targetTileId,
 }: LiveMovementSummaryProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
-  const { effects } = useEffects();
+  const { effects } = useEffects(currentVillage.tileId);
   const { hero } = useHero();
   const { map } = useMap();
   const { mapSize } = useServer();

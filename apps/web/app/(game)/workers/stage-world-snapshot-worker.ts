@@ -9,8 +9,7 @@ export type StageWorldSnapshotPayload = {
 };
 
 export type StageWorldSnapshotResponse =
-  | { resolved: true }
-  | { error: string; resolved: false };
+  { resolved: true } | { error: string; resolved: false };
 
 let opfsSahPool: SAHPoolUtil | null = null;
 

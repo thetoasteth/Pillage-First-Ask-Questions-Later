@@ -33,7 +33,6 @@ export const Bookmark = ({ tab }: BookmarkProps) => {
       data-tooltip-id="general-tooltip"
       data-tooltip-content={label}
       className={clsx(
-        'absolute top-0 right-12 z-10',
         isSelected &&
           'cursor-default hover:bg-card active:translate-y-0 dark:hover:bg-card/70',
       )}

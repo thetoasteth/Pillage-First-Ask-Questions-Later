@@ -5,6 +5,7 @@ import { VillageRankings } from 'app/(game)/(village-slug)/(statistics)/componen
 import { useTabParam } from 'app/(game)/(village-slug)/hooks/routes/use-tab-param';
 import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
 import { Skeleton } from 'app/components/ui/skeleton';
@@ -29,22 +30,15 @@ const StatisticsPage = () => {
   return (
     <PageContents>
       <title>{title}</title>
-      <InformationPopover
-        ariaLabel={t('Statistics')}
-        className="top-2 right-2"
-      >
-        <Text>
-          {t(
-            'Review player rankings, village rankings and game world overview statistics.',
-          )}
-        </Text>
-      </InformationPopover>
-      <Text
-        as="h1"
-        className="pr-12"
-      >
-        {t('Statistics')}
-      </Text>
+      <SectionHeader title={<Text as="h1">{t('Statistics')}</Text>}>
+        <InformationPopover ariaLabel={t('Statistics')}>
+          <Text>
+            {t(
+              'Review player rankings, village rankings and game world overview statistics.',
+            )}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
       <Tabs
         value={tabs[tabIndex] ?? 'population'}
         onValueChange={(value) => {

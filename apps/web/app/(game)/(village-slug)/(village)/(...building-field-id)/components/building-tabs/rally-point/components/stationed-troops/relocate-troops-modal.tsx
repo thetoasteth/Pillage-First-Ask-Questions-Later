@@ -37,8 +37,7 @@ type OutgoingRelocateTroopsModalProps = RelocateTroopsModalBaseProps & {
 };
 
 type RelocateTroopsModalProps =
-  | IncomingRelocateTroopsModalProps
-  | OutgoingRelocateTroopsModalProps;
+  IncomingRelocateTroopsModalProps | OutgoingRelocateTroopsModalProps;
 
 export const RelocateTroopsModal = (props: RelocateTroopsModalProps) => {
   const { isOpen, onClose, title, tribe, troops } = props;

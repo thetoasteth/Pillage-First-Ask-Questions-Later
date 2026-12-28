@@ -15,7 +15,6 @@ import type { Building } from '@pillage-first/types/models/building';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
 import type { GameEvent } from '@pillage-first/types/models/game-event';
 import type { Unit } from '@pillage-first/types/models/unit';
-import { formatNumber } from '@pillage-first/utils/format';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
@@ -25,6 +24,7 @@ import { useHudPanelLock } from 'app/(game)/(village-slug)/hooks/use-hud-panel-l
 import { GameLayoutContext } from 'app/(game)/(village-slug)/providers/game-layout-context';
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
+import { useIntl } from 'app/hooks/use-intl';
 
 const TRAINING_QUEUE_LOCK_STORAGE_KEY = 'pillage-first:training-queue-locked';
 
@@ -241,6 +241,7 @@ const TrainingQueueBatchCard = ({
   isNested = false,
   onNavigate,
 }: TrainingQueueBatchCardProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
 
   const content = (
@@ -492,6 +493,7 @@ const TrainingQueueContent = ({
   onToggle,
   onToggleLock,
 }: TrainingQueueContentProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
   const { eventsByType: trainingEvents } = useEventsByType('troopTraining');

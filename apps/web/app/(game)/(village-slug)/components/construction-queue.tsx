@@ -1,4 +1,3 @@
-import { faro } from '@grafana/faro-web-sdk';
 import { useClickOutside } from '@mantine/hooks';
 import { clsx } from 'clsx';
 import { Suspense, use, useCallback, useMemo, useState } from 'react';
@@ -21,6 +20,7 @@ import { MdCancel } from 'react-icons/md';
 import {
   calculateBuildingCostForLevel,
   calculateBuildingDurationForLevel,
+  MAX_BUILDING_QUEUE_LENGTH,
 } from '@pillage-first/game-assets/utils/buildings';
 import type { Resources as ResourceTotals } from '@pillage-first/types/models/resource';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
@@ -528,19 +528,11 @@ const ConstructionQueueContent = ({
     setSelectedEventKey(null);
   });
 
-  const totalSlotsCount = 5;
-  const emptySlotsCount = Math.max(0, totalSlotsCount - orderedEvents.length);
-
-  // TODO: We've had reports of a bug where emptySlots is less than 0. We're manually reporting the issue, remove this code block once resolved.
-  if (totalSlotsCount - orderedEvents.length < 0) {
-    faro.api.pushError(
-      new Error(
-        `Invalid array length at ConstructionQueue${JSON.stringify({
-          buildingUpgradeEvents,
-        })}`,
-      ),
-    );
-  }
+  // Queues of older game worlds may be longer than the limit
+  const emptySlotsCount = Math.max(
+    0,
+    MAX_BUILDING_QUEUE_LENGTH - orderedEvents.length,
+  );
 
   const slots = [
     ...orderedEvents.map((event) => ({
@@ -720,7 +712,7 @@ const ConstructionQueueContent = ({
         >
           <ImHammer className="size-3.5" />
           <span className="text-xs font-semibold tabular-nums leading-none">
-            0/{totalSlotsCount}
+            0/{MAX_BUILDING_QUEUE_LENGTH}
           </span>
         </button>
       ) : (
@@ -764,7 +756,7 @@ const ConstructionQueueContent = ({
                     className="size-3 shrink-0"
                   />
                 )}
-                {orderedEvents.length}/{totalSlotsCount}
+                {orderedEvents.length}/{MAX_BUILDING_QUEUE_LENGTH}
               </span>
             </button>
           </li>

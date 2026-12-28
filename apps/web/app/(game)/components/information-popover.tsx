@@ -15,14 +15,12 @@ import {
 type InformationPopoverProps = {
   ariaLabel: string;
   children: ReactNode;
-  className?: string;
   contentClassName?: string;
 };
 
 export const InformationPopover = ({
   ariaLabel,
   children,
-  className,
   contentClassName,
 }: InformationPopoverProps) => {
   const { t } = useTranslation();
@@ -33,10 +31,7 @@ export const InformationPopover = ({
         render={
           <Button
             aria-label={ariaLabel}
-            className={clsx(
-              'absolute top-0 right-0 transition-colors!',
-              className,
-            )}
+            className="transition-colors!"
             size="icon"
             title={ariaLabel}
             variant="outline"

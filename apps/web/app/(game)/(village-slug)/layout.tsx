@@ -56,7 +56,6 @@ import {
   calculateHeroLevel,
 } from '@pillage-first/game-assets/utils/hero';
 import type { Resource } from '@pillage-first/types/models/resource';
-import { formatNumber } from '@pillage-first/utils/format';
 import { parseResourcesFromRFC } from '@pillage-first/utils/map';
 import type { Route } from '@react-router/types/app/(game)/(village-slug)/+types/layout';
 import { ConstructionQueue } from 'app/(game)/(village-slug)/components/construction-queue';
@@ -238,6 +237,7 @@ const NavigationSideItem = ({
 
 const DesktopPopulation = () => {
   const { t } = useTranslation();
+  const { formatNumber } = useIntl();
   const { computedWheatProductionEffect } = use(
     CurrentVillageComputedEffectsContext,
   );
@@ -312,6 +312,7 @@ const MobileNewVillageSlotDot = () => {
 const DesktopCulturePointsProgress = () => {
   const { t } = useTranslation();
   const intl = useIntl();
+  const { formatNumber } = intl;
   const now = useCountdown();
   const {
     availableCulturePoints,
@@ -850,6 +851,7 @@ const ResourceCounters = () => {
 };
 
 const VillageSelect = () => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { navigateToVillage } = useVillageSwitchNavigation();
   const { playerVillages } = usePlayerVillageListing();

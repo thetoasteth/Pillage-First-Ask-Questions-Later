@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import {
+  createReadStream,
+  type Dirent,
+  existsSync,
+  readFileSync,
+} from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -217,7 +222,7 @@ const collectPreloadFiles = async (
   includeHash = false,
 ): Promise<void> => {
   const fullDir = relDir ? join(rootDir, relDir) : rootDir;
-  let entries;
+  let entries: Dirent[];
   try {
     entries = await readdir(fullDir, { withFileTypes: true });
   } catch {
@@ -313,7 +318,10 @@ export const buildAssetManifest = async (
   }
 
   files.sort((a, b) => a.path.localeCompare(b.path));
-  const totalBytes = files.reduce((sum, item) => sum + item.size, 0);
+  let totalBytes = 0;
+  for (const file of files) {
+    totalBytes += file.size;
+  }
 
   let buildId = `${files.length}:${totalBytes}`;
   try {
@@ -415,7 +423,9 @@ export const createStaticHandler = (
     if (compressStatic && isCompressibleContentType(contentType)) {
       appendVaryAcceptEncoding(headers);
 
-      const encoding = negotiateEncoding(request.headers.get('accept-encoding'));
+      const encoding = negotiateEncoding(
+        request.headers.get('accept-encoding'),
+      );
       if (encoding && request.method !== 'HEAD') {
         const compressed = await compressStatic(absolutePath, info, encoding);
         if (compressed && compressed.byteLength < info.size) {

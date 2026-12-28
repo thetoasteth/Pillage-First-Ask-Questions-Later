@@ -2,7 +2,6 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuCheck, LuDices, LuLock, LuSparkles } from 'react-icons/lu';
 import { partition } from '@pillage-first/utils/array';
-import { formatNumber } from '@pillage-first/utils/format';
 import { isQuestCollectable } from '@pillage-first/utils/guards/quest';
 import { QuestList } from 'app/(game)/(village-slug)/(quests)/components/quest-list';
 import {
@@ -27,6 +26,7 @@ import { useTabParam } from 'app/(game)/(village-slug)/hooks/routes/use-tab-para
 import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import { useQuests } from 'app/(game)/(village-slug)/hooks/use-quests';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
@@ -34,10 +34,12 @@ import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import { Progress } from 'app/components/ui/progress';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
+import { useIntl } from 'app/hooks/use-intl';
 
 const tabs = ['default', 'global', 'tavern'];
 
 const TavernQuestsSection = () => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const tavernState = useTavernState();
   const progressSnapshot = useTavernProgressSnapshot();
@@ -49,19 +51,17 @@ const TavernQuestsSection = () => {
   return (
     <Section>
       <SectionContent>
-        <InformationPopover ariaLabel={t('Tavern')}>
-          <Text>
-            {t(
-              'Optional milestones shared across worlds on this browser. Reach milestones to unlock Tavern mini-games you can play while waiting on builds.',
-            )}
-          </Text>
-        </InformationPopover>
-        <Text
-          as="h2"
-          className="pr-12"
+        <SectionHeader
+          title={<Text as="h2">{t('Tavern & Achievements')}</Text>}
         >
-          {t('Tavern & Achievements')}
-        </Text>
+          <InformationPopover ariaLabel={t('Tavern')}>
+            <Text>
+              {t(
+                'Optional milestones shared across worlds on this browser. Reach milestones to unlock Tavern mini-games you can play while waiting on builds.',
+              )}
+            </Text>
+          </InformationPopover>
+        </SectionHeader>
       </SectionContent>
       <SectionContent className="space-y-4">
         <div className="space-y-2">
@@ -223,6 +223,7 @@ const TavernQuestsSection = () => {
 };
 
 const QuestsPage = () => {
+  const { formatNumber } = useIntl();
   const pageTitleSuffix = useGamePageTitleSuffix();
 
   const { currentVillage } = useCurrentVillage();
@@ -251,22 +252,15 @@ const QuestsPage = () => {
   return (
     <PageContents>
       <title>{title}</title>
-      <InformationPopover
-        ariaLabel={t('Quests')}
-        className="top-2 right-2"
-      >
-        <Text>
-          {t(
-            'This is a categorized overview of available quests. Quests are divided into village-specific and global tasks, each with multiple levels to complete. Rewards vary from resources, hero experience, troops and hero items. Reward is added immediately on collection.',
-          )}
-        </Text>
-      </InformationPopover>
-      <Text
-        as="h1"
-        className="pr-12"
-      >
-        {t('Quests')}
-      </Text>
+      <SectionHeader title={<Text as="h1">{t('Quests')}</Text>}>
+        <InformationPopover ariaLabel={t('Quests')}>
+          <Text>
+            {t(
+              'This is a categorized overview of available quests. Quests are divided into village-specific and global tasks, each with multiple levels to complete. Rewards vary from resources, hero experience, troops and hero items. Reward is added immediately on collection.',
+            )}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
       <Tabs
         value={tabs[tabIndex] ?? tabs[0]}
         onValueChange={(value) => {
@@ -311,25 +305,27 @@ const QuestsPage = () => {
         <TabPanel value="default">
           <Section>
             <SectionContent>
-              <InformationPopover
-                ariaLabel={t('Quests for village "{{villageName}}"', {
-                  villageName: currentVillage.name,
-                })}
+              <SectionHeader
+                title={
+                  <Text as="h2">
+                    {t('Quests for village "{{villageName}}"', {
+                      villageName: currentVillage.name,
+                    })}
+                  </Text>
+                }
               >
-                <Text>
-                  {t(
-                    'These quests are tied to the current village and can only be progressed in current village.',
-                  )}
-                </Text>
-              </InformationPopover>
-              <Text
-                as="h2"
-                className="pr-12"
-              >
-                {t('Quests for village "{{villageName}}"', {
-                  villageName: currentVillage.name,
-                })}
-              </Text>
+                <InformationPopover
+                  ariaLabel={t('Quests for village "{{villageName}}"', {
+                    villageName: currentVillage.name,
+                  })}
+                >
+                  <Text>
+                    {t(
+                      'These quests are tied to the current village and can only be progressed in current village.',
+                    )}
+                  </Text>
+                </InformationPopover>
+              </SectionHeader>
             </SectionContent>
             <SectionContent>
               <QuestList quests={villageQuests} />
@@ -339,19 +335,15 @@ const QuestsPage = () => {
         <TabPanel value="global">
           <Section>
             <SectionContent>
-              <InformationPopover ariaLabel={t('Global quests')}>
-                <Text>
-                  {t(
-                    'These quests are not tied to any village and are progressed in all villages.',
-                  )}
-                </Text>
-              </InformationPopover>
-              <Text
-                as="h2"
-                className="pr-12"
-              >
-                {t('Global quests')}
-              </Text>
+              <SectionHeader title={<Text as="h2">{t('Global quests')}</Text>}>
+                <InformationPopover ariaLabel={t('Global quests')}>
+                  <Text>
+                    {t(
+                      'These quests are not tied to any village and are progressed in all villages.',
+                    )}
+                  </Text>
+                </InformationPopover>
+              </SectionHeader>
             </SectionContent>
             <SectionContent>
               <QuestList quests={globalQuests} />

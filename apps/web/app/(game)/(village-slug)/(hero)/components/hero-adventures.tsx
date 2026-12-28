@@ -6,11 +6,11 @@ import { FaSkull } from 'react-icons/fa6';
 import { LuCircleAlert, LuClock } from 'react-icons/lu';
 import { PiPathBold } from 'react-icons/pi';
 import { Link } from 'react-router';
-import { prngMulberry32 } from 'ts-seedrandom';
-import { getAdventurePointTimings } from '@pillage-first/game-assets/utils/adventures';
+import {
+  getAdventureDuration,
+  getAdventurePointTimings,
+} from '@pillage-first/game-assets/utils/adventures';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
-import { formatNumber } from '@pillage-first/utils/format';
-import { seededRandomIntFromInterval } from '@pillage-first/utils/random';
 import {
   type AdventureBlocker,
   useAdventuresActionsErrorBag,
@@ -23,6 +23,7 @@ import {
   SectionContent,
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
+import { useDeveloperSettings } from 'app/(game)/(village-slug)/hooks/use-developer-settings';
 import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
 import { useHeroAdventures } from 'app/(game)/(village-slug)/hooks/use-hero-adventures';
 import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
@@ -32,6 +33,7 @@ import {
   formatFullTimestamp,
 } from 'app/(game)/(village-slug)/utils/format-compact-timestamp';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
@@ -59,6 +61,7 @@ import {
   formatDuration,
   formatTime,
 } from 'app/utils/time';
+import { AdventureSurvivalWarning } from './adventure-survival-warning';
 
 const ageFormatOptions: FormatDurationOptions = {
   omitZeroSeconds: true,
@@ -79,6 +82,7 @@ const blockerClassNameBySeverity = {
 
 const HeroAdventureLog = () => {
   const { t } = useTranslation();
+  const { formatNumber } = useIntl();
   const { locale } = use(CookieContext);
   const { adventureReports } = useHeroAdventureReports();
   const pagination = usePagination(adventureReports, 10);
@@ -297,8 +301,10 @@ const HeroAdventureLog = () => {
 export const HeroAdventures = () => {
   const { t } = useTranslation();
   const intl = useIntl();
+  const { formatNumber } = intl;
   const { server } = useServer();
   const { health, isHeroAlive } = useHero();
+  const { developerSettings } = useDeveloperSettings();
   const { available, completed, nextAvailableAt, startAdventure } =
     useHeroAdventures();
   const { blockers } = useAdventuresActionsErrorBag();
@@ -322,119 +328,112 @@ export const HeroAdventures = () => {
   const firstWeek = formatDuration(weekDuration, intl, ageFormatOptions);
   const firstMonth = formatDuration(monthDuration, intl, ageFormatOptions);
 
-  const adventurePrng = prngMulberry32(`${seed}${completed}`);
-
-  const adventureDuration = Math.round(
-    (seededRandomIntFromInterval(adventurePrng, 8 * 60, 12 * 60) * 1000) /
-      speed,
-  );
+  const adventureDuration = developerSettings.isInstantUnitTravelEnabled
+    ? 0
+    : getAdventureDuration(seed, completed, speed);
 
   return (
     <Section>
       <SectionContent>
-        <InformationPopover
-          ariaLabel={t('Adventures')}
-          className="right-0"
-        >
-          <Text>
-            {t('Your hero is eager to explore and bring back rewards.')}
-          </Text>
-          <Text>
-            {t(
-              'Adventures cost 5% health, but protective gear can reduce this loss.',
-            )}
-          </Text>
-          <ul className="mt-2 list-disc space-y-1 pl-4">
-            <li>
+        <SectionHeader title={<Text as="h2">{t('Adventures')}</Text>}>
+          <InformationPopover ariaLabel={t('Adventures')}>
+            <Text>
+              {t('Your hero is eager to explore and bring back rewards.')}
+            </Text>
+            <Text>
               {t(
-                'During the first {{age}}, earn 1 adventure point every {{interval}}.',
-                {
-                  age: firstWeek,
-                  interval: formatDuration(
-                    firstPhaseDuration,
-                    intl,
-                    intervalFormatOptions,
-                  ),
-                },
+                'Adventures cost 5% health, but protective gear can reduce this loss.',
               )}
-            </li>
-            <li>
-              {t(
-                'From {{startAge}} to {{endAge}}, earn 1 adventure point every {{interval}}.',
-                {
-                  startAge: firstWeek,
-                  endAge: firstMonth,
-                  interval: formatDuration(
-                    secondPhaseDuration,
-                    intl,
-                    intervalFormatOptions,
-                  ),
-                },
-              )}
-            </li>
-            <li>
-              {t(
-                'From {{age}} onward, each new interval grants 1 adventure point after {{interval}}.',
-                {
-                  age: firstMonth,
-                  interval: formatDuration(
-                    thirdPhaseDuration,
-                    intl,
-                    intervalFormatOptions,
-                  ),
-                },
-              )}
-            </li>
-          </ul>
-        </InformationPopover>
-        <div className="flex flex-col gap-1 pr-12">
-          <Text as="h2">{t('Adventures')}</Text>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-            <span className="tabular-nums">
-              {completed === 0
-                ? t('No adventures completed yet')
-                : t('{{count}} completed', { count: completed })}
-            </span>
-            <span aria-hidden="true">·</span>
-            {isHeroAlive ? (
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <FaHeart
-                  aria-hidden="true"
+            </Text>
+            <ul className="mt-2 list-disc space-y-1 pl-4">
+              <li>
+                {t(
+                  'During the first {{age}}, earn 1 adventure point every {{interval}}.',
+                  {
+                    age: firstWeek,
+                    interval: formatDuration(
+                      firstPhaseDuration,
+                      intl,
+                      intervalFormatOptions,
+                    ),
+                  },
+                )}
+              </li>
+              <li>
+                {t(
+                  'From {{startAge}} to {{endAge}}, earn 1 adventure point every {{interval}}.',
+                  {
+                    startAge: firstWeek,
+                    endAge: firstMonth,
+                    interval: formatDuration(
+                      secondPhaseDuration,
+                      intl,
+                      intervalFormatOptions,
+                    ),
+                  },
+                )}
+              </li>
+              <li>
+                {t(
+                  'From {{age}} onward, each new interval grants 1 adventure point after {{interval}}.',
+                  {
+                    age: firstMonth,
+                    interval: formatDuration(
+                      thirdPhaseDuration,
+                      intl,
+                      intervalFormatOptions,
+                    ),
+                  },
+                )}
+              </li>
+            </ul>
+          </InformationPopover>
+        </SectionHeader>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+          <span className="tabular-nums">
+            {completed === 0
+              ? t('No adventures completed yet')
+              : t('{{count}} completed', { count: completed })}
+          </span>
+          <span aria-hidden="true">·</span>
+          {isHeroAlive ? (
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <FaHeart
+                aria-hidden="true"
+                className={clsx(
+                  'size-3 shrink-0',
+                  health > 50
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : health > 20
+                      ? 'text-amber-500'
+                      : 'text-destructive',
+                )}
+              />
+              <span>{t('Hero health')}</span>
+              <span className="inline-flex h-1.5 w-10 overflow-hidden rounded-full bg-muted">
+                <span
                   className={clsx(
-                    'size-3 shrink-0',
+                    'h-full rounded-full transition-all',
                     health > 50
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'bg-emerald-600'
                       : health > 20
-                        ? 'text-amber-500'
-                        : 'text-destructive',
+                        ? 'bg-amber-500'
+                        : 'bg-red-600',
                   )}
+                  style={{ width: `${Math.max(0, Math.min(100, health))}%` }}
                 />
-                <span>{t('Hero health')}</span>
-                <span className="inline-flex h-1.5 w-10 overflow-hidden rounded-full bg-muted">
-                  <span
-                    className={clsx(
-                      'h-full rounded-full transition-all',
-                      health > 50
-                        ? 'bg-emerald-600'
-                        : health > 20
-                          ? 'bg-amber-500'
-                          : 'bg-red-600',
-                    )}
-                    style={{ width: `${Math.max(0, Math.min(100, health))}%` }}
-                  />
-                </span>
-                <span className="font-medium text-foreground">{health}%</span>
               </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 font-medium text-destructive">
-                <FaSkull
-                  aria-hidden="true"
-                  className="size-3 shrink-0"
-                />
-                <span>{t('Hero is dead')}</span>
-              </span>
-            )}
-          </div>
+              <span className="font-medium text-foreground">{health}%</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 font-medium text-destructive">
+              <FaSkull
+                aria-hidden="true"
+                className="size-3 shrink-0"
+              />
+              <span>{t('Hero is dead')}</span>
+            </span>
+          )}
         </div>
       </SectionContent>
 
@@ -532,6 +531,9 @@ export const HeroAdventures = () => {
                 </li>
               ))}
             </ul>
+          )}
+          {canStartAdventure && (
+            <AdventureSurvivalWarning duration={adventureDuration} />
           )}
         </div>
         {isLowHealth ? (

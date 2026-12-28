@@ -11,11 +11,10 @@ import {
   npcVillageNameAdjectives,
   npcVillageNameNouns,
 } from '@pillage-first/game-assets/village';
-import type { Server } from '@pillage-first/types/models/server';
+import { type Server, speedSchema } from '@pillage-first/types/models/server';
 import {
   type PlayableTribe,
   playableTribeSchema,
-  tribeSchema,
 } from '@pillage-first/types/models/tribe';
 import { env } from '@pillage-first/utils/env';
 import { useBrowserStorageQuota } from 'app/(public)/(game-worlds)/(create)/hooks/use-browser-storage-quota';
@@ -52,19 +51,12 @@ const createServerFormSchema = z.strictObject({
   seed: z.string().min(1, { error: 'Seed is required' }),
   name: z.string().min(1, { error: 'Server name is required' }),
   configuration: z.strictObject({
-    speed: z
-      .enum(['1', '2', '3', '5', '10'])
-      // @ts-expect-error: I don't know how to solve this one, speed is expected to be number, but if I use z.literal to use exact numbers
-      // fom completely breaks
-      .overwrite((val) => Number.parseInt(val, 10)),
-    mapSize: z
-      .enum(['100', '200'])
-      // @ts-expect-error
-      .overwrite((val) => Number.parseInt(val, 10)),
+    speed: z.coerce.number<string>().pipe(speedSchema),
+    mapSize: z.coerce.number<string>().pipe(z.literal([100, 200])),
   }),
   playerConfiguration: z.strictObject({
     name: z.string().min(1, { error: 'Player name is required' }),
-    tribe: tribeSchema,
+    tribe: playableTribeSchema,
   }),
   gameplay: z.strictObject({
     areOfflineNpcAttacksEnabled: z.boolean(),
@@ -158,7 +150,7 @@ const createServerFromFormValues = (values: CreateServerFormValues) => {
       ...values.configuration,
       culturePointsRequirementSpeed: 1,
     },
-  };
+  } satisfies Server;
 };
 
 type MutateArgs = {
@@ -277,7 +269,7 @@ export const CreateNewGameWorldForm = () => {
     },
   });
 
-  const form = useForm<CreateServerFormValues>({
+  const form = useForm({
     resolver: zodResolver(createServerFormSchema),
     defaultValues: {
       seed: '',
@@ -293,7 +285,7 @@ export const CreateNewGameWorldForm = () => {
       gameplay: {
         areOfflineNpcAttacksEnabled: true,
       },
-    },
+    } satisfies z.input<typeof createServerFormSchema>,
   });
 
   const onSubmit = async (values: CreateServerFormValues) => {
@@ -306,8 +298,6 @@ export const CreateNewGameWorldForm = () => {
     }
 
     const server = createServerFromFormValues(values);
-
-    // @ts-expect-error - Not an error, values for speed and mapSize are already cast as numbers
     createServer({ server });
   };
 

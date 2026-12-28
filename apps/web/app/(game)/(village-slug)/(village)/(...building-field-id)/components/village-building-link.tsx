@@ -17,8 +17,9 @@ export const VillageBuildingLink = ({
   tab,
 }: VillageBuildingLinkProps) => {
   const { t } = useTranslation();
-  const { currentVillage } = useCurrentVillage();
-  const { buildingFields } = currentVillage;
+  const {
+    currentVillage: { buildingFields },
+  } = useCurrentVillage();
 
   const buildingName = t(`BUILDINGS.${buildingId}.NAME`);
 

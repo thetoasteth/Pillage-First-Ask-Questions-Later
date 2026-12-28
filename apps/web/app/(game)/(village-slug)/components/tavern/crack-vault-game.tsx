@@ -9,8 +9,8 @@ import {
   LuLockOpen,
   LuRotateCcw,
 } from 'react-icons/lu';
-import { formatNumber } from '@pillage-first/utils/format';
 import { Button } from 'app/components/ui/button';
+import { useIntl } from 'app/hooks/use-intl';
 import {
   appendCrackVaultDraftSymbol,
   CRACK_VAULT_CODE_LENGTH,
@@ -110,6 +110,7 @@ const FeedbackPegs = ({ exact, misplaced, hasFeedback }: FeedbackPegsProps) => {
 };
 
 export const CrackVaultGame = ({ isActive }: CrackVaultGameProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const tavernState = useTavernState();
   const { savedGame, gamesWon, currentStreak, fewestGuessesWin } =

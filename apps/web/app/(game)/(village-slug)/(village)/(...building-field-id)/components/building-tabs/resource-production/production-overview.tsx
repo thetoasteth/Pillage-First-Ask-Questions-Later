@@ -9,7 +9,6 @@ import type {
   VillageBuildingEffect,
 } from '@pillage-first/types/models/effect';
 import type { TroopLike } from '@pillage-first/types/models/troop';
-import { formatNumber } from '@pillage-first/utils/format';
 import {
   calculateComputedEffect,
   getEffectBreakdown,
@@ -42,6 +41,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { useIntl } from 'app/hooks/use-intl';
 
 const formatBonus = (number: number): number => {
   return Math.trunc(number * 10_000) / 100;
@@ -353,6 +353,7 @@ const WheatConsumptionBreakdown = ({
   troopConsumption,
   unitWheatConsumptionModifier,
 }: WheatConsumptionBreakdownProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
   const { villageTroops, sentReinforcements } = useVillageTroops();
@@ -442,10 +443,11 @@ type ResourceBoosterBenefitsProps = {
 export const ProductionOverview = ({
   effectId,
 }: ResourceBoosterBenefitsProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { mapSize } = useServer();
   const { currentVillage } = useCurrentVillage();
-  const { effects } = useEffects();
+  const { effects } = useEffects(currentVillage.tileId);
   const computedProductionEffect = calculateComputedEffect(
     effectId,
     effects,

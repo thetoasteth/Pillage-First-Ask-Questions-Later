@@ -4,6 +4,11 @@ import { getResourceStorageTooltip } from 'app/(game)/(village-slug)/components/
 import type { IntlFormatters } from 'app/hooks/use-intl';
 
 const createIntl = (): IntlFormatters => ({
+  formatNumber: (value) => value.toLocaleString('en-US'),
+  percentage: new Intl.NumberFormat('en-US', {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }),
   dateTime: new Intl.DateTimeFormat('en-US', {
     month: 'long',
     day: 'numeric',

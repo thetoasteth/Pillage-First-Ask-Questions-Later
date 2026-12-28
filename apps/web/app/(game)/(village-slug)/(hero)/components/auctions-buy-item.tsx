@@ -2,7 +2,6 @@ import { clsx } from 'clsx';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getItemDefinition } from '@pillage-first/game-assets/utils/items';
-import { formatNumber } from '@pillage-first/utils/format';
 import { AuctionFilters } from 'app/(game)/(village-slug)/(hero)/components/auction-filters';
 import { AuctionPrice } from 'app/(game)/(village-slug)/(hero)/components/auction-price';
 import { useAuctionFilters } from 'app/(game)/(village-slug)/(hero)/components/hooks/use-auction-filters';
@@ -22,6 +21,7 @@ import { useHeroInventory } from 'app/(game)/(village-slug)/hooks/use-hero-inven
 import { useHeroLoadout } from 'app/(game)/(village-slug)/hooks/use-hero-loadout';
 import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Text } from 'app/components/text';
 import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
@@ -49,6 +49,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { useIntl } from 'app/hooks/use-intl';
 
 // t('owned')
 // t('better-owned')
@@ -60,6 +61,7 @@ type BuySortOption = 'default' | 'price-asc' | 'price-desc' | 'expiring-soon';
 type AuctionsBuyItemProps = { silverAmount: number };
 
 export const AuctionsBuyItem = ({ silverAmount }: AuctionsBuyItemProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
 
   const { page, handlePageChange, ...auctionFilters } = useAuctionFilters();
@@ -130,14 +132,15 @@ export const AuctionsBuyItem = ({ silverAmount }: AuctionsBuyItemProps) => {
   return (
     <Section>
       <SectionContent>
-        <InformationPopover ariaLabel={t('Buy items')}>
-          <Text>
-            {t(
-              'Browse and bid on hero items using silver. Find equipment or consumables that fit your needs.',
-            )}
-          </Text>
-        </InformationPopover>
-        <Text as="h2">{t('Buy items')}</Text>
+        <SectionHeader title={<Text as="h2">{t('Buy items')}</Text>}>
+          <InformationPopover ariaLabel={t('Buy items')}>
+            <Text>
+              {t(
+                'Browse and bid on hero items using silver. Find equipment or consumables that fit your needs.',
+              )}
+            </Text>
+          </InformationPopover>
+        </SectionHeader>
       </SectionContent>
       <SectionContent>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

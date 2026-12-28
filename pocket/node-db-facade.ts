@@ -1,4 +1,8 @@
-import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
+import {
+  DatabaseSync,
+  type SQLInputValue,
+  type StatementSync,
+} from 'node:sqlite';
 import { z } from 'zod';
 import type {
   DbFacade,
@@ -85,7 +89,9 @@ const firstColumnValue = (row: unknown): unknown => {
   }
   if (row && typeof row === 'object') {
     const keys = Object.keys(row);
-    return keys.length > 0 ? (row as Record<string, unknown>)[keys[0]] : undefined;
+    return keys.length > 0
+      ? (row as Record<string, unknown>)[keys[0]]
+      : undefined;
   }
   return undefined;
 };

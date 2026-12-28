@@ -30,6 +30,7 @@ import type {
   CombatSimulatorHeroFormValues,
   CombatSimulatorHeroItemSlot,
 } from '../utils/combat-simulator-form';
+import { getHeroAmount, setHeroAmount } from '../utils/combat-simulator-form';
 import {
   CombatSimulatorContext,
   type CombatSimulatorContextValue,
@@ -114,19 +115,6 @@ const setTroopSmithyImprovementLevel = (
   });
 };
 
-const getHeroAmount = (troops: CombatTroop[]) => {
-  return troops.find((troop) => troop.unitId === 'HERO')?.amount ?? 0;
-};
-
-const setHeroAmount = (
-  troops: CombatTroop[],
-  amount: number,
-): CombatTroop[] => {
-  return troops.map((troop) =>
-    troop.unitId === 'HERO' ? { ...troop, amount } : troop,
-  );
-};
-
 const removeHeroTroop = (troops: CombatTroop[]) => {
   return troops.filter((troop) => troop.unitId !== 'HERO');
 };
@@ -136,8 +124,6 @@ const createParticipant = <TVillage,>(
   village: TVillage,
 ): CombatSimulatorFormParticipant<TVillage> => {
   return {
-    ownerId: null,
-    homeVillageId: null,
     tribe,
     troops: createEmptyTroops(tribe),
     heroStats: { ...DEFAULT_HERO_STATS },
@@ -151,8 +137,6 @@ const createReinforcement = (
 ): CombatSimulatorFormReinforcement => {
   return {
     id,
-    ownerId: null,
-    homeVillageId: null,
     tribe,
     troops: createEmptyTroops(tribe, false),
     heroStats: { ...DEFAULT_HERO_STATS },
@@ -277,7 +261,10 @@ export const CombatSimulatorProvider = ({ children }: PropsWithChildren) => {
       attacker: {
         ...prevState.attacker,
         tribe,
-        troops: createEmptyTroops(tribe),
+        troops: setHeroAmount(
+          createEmptyTroops(tribe),
+          getHeroAmount(prevState.attacker.troops),
+        ),
         village: {
           ...prevState.attacker.village,
           breweryLevel:
@@ -298,7 +285,10 @@ export const CombatSimulatorProvider = ({ children }: PropsWithChildren) => {
         defender: {
           ...prevState.defender,
           tribe,
-          troops: createEmptyTroops(tribe),
+          troops: setHeroAmount(
+            createEmptyTroops(tribe),
+            getHeroAmount(prevState.defender.troops),
+          ),
           village: {
             wallLevel:
               tribe === 'nature' ? 0 : prevState.defender.village.wallLevel,

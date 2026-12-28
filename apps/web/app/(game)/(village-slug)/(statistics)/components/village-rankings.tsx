@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuSearch, LuX } from 'react-icons/lu';
 import { Link, useSearchParams } from 'react-router';
-import { formatNumber } from '@pillage-first/utils/format';
 import { useVillageRankings } from 'app/(game)/(village-slug)/(statistics)/components/hooks/use-village-rankings';
 import {
   OverflowContainer,
@@ -12,6 +11,7 @@ import {
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { usePagination } from 'app/(game)/(village-slug)/hooks/use-pagination';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
 import { Input } from 'app/components/ui/input';
@@ -24,11 +24,13 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { useIntl } from 'app/hooks/use-intl';
 
 // TODO: Consider whether this should be customizable through preferences
 const RESULTS_PER_PAGE = 20;
 
 export const VillageRankings = () => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
   const { rankedVillages } = useVillageRankings();
@@ -100,25 +102,30 @@ export const VillageRankings = () => {
 
   return (
     <Section>
-      <InformationPopover ariaLabel={t('Village rankings')}>
-        <Text>{t('A paginated list of villages sorted by population.')}</Text>
-      </InformationPopover>
-      <div className="flex flex-wrap items-center gap-2 pr-12">
-        <Text as="h2">{t('Village rankings')}</Text>
-        {currentVillageEntry && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 rounded-full px-2.5 text-xs tabular-nums"
-            onClick={jumpToCurrentVillage}
-          >
-            {t('Current village: #{{rank}}', {
-              rank: formatNumber(currentVillageEntry.rank),
-            })}
-          </Button>
-        )}
-      </div>
+      <SectionHeader
+        title={
+          <div className="flex flex-wrap items-center gap-2">
+            <Text as="h2">{t('Village rankings')}</Text>
+            {currentVillageEntry && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-full px-2.5 text-xs tabular-nums"
+                onClick={jumpToCurrentVillage}
+              >
+                {t('Current village: #{{rank}}', {
+                  rank: formatNumber(currentVillageEntry.rank),
+                })}
+              </Button>
+            )}
+          </div>
+        }
+      >
+        <InformationPopover ariaLabel={t('Village rankings')}>
+          <Text>{t('A paginated list of villages sorted by population.')}</Text>
+        </InformationPopover>
+      </SectionHeader>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1 sm:max-w-xs">

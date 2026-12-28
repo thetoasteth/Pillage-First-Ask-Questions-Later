@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { LuArrowLeft } from 'react-icons/lu';
 import { Link } from 'react-router';
 import type { Player } from '@pillage-first/types/models/player';
-import { formatNumber } from '@pillage-first/utils/format';
 import { parseResourcesFromRFC } from '@pillage-first/utils/map';
 import {
   calculateDistanceBetweenPoints,
@@ -13,13 +12,16 @@ import type { Route } from '@react-router/types/app/(game)/(village-slug)/(playe
 import { usePlayer } from 'app/(game)/(village-slug)/(players)/(...player-slug)/hooks/use-player';
 import { usePlayerVillages } from 'app/(game)/(village-slug)/(players)/(...player-slug)/hooks/use-player-villages';
 import { OverflowContainer } from 'app/(game)/(village-slug)/components/building-layout';
+import { ReputationBadge } from 'app/(game)/(village-slug)/components/reputation-badge';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useGameNavigation } from 'app/(game)/(village-slug)/hooks/routes/use-game-navigation';
 import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import { useMe } from 'app/(game)/(village-slug)/hooks/use-me';
 import { usePlayerVillageListing } from 'app/(game)/(village-slug)/hooks/use-player-village-listing';
+import { useReputations } from 'app/(game)/(village-slug)/hooks/use-reputations';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Icon } from 'app/components/icon';
 import {
   getOasisBonusIconType,
@@ -37,18 +39,22 @@ import {
   TableHeaderCell,
   TableRow,
 } from 'app/components/ui/table';
+import { useIntl } from 'app/hooks/use-intl';
 
 type PlayerDetailsProps = {
   player: Player;
 };
 
 const PlayerDetails = ({ player }: PlayerDetailsProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { player: me } = useMe();
   const { currentVillage } = useCurrentVillage();
   const { playerVillages: ownVillages } = usePlayerVillageListing();
   const { getNewVillageUrl } = useGameNavigation();
   const { playerVillages } = usePlayerVillages(player.id);
+  const { reputationsMap } = useReputations();
+  const reputation = reputationsMap.get(player.faction);
 
   const isOwnProfile = player.id === me.id;
   const ownVillageSlugById = useMemo(
@@ -80,33 +86,37 @@ const PlayerDetails = ({ player }: PlayerDetailsProps) => {
 
   return (
     <>
-      <InformationPopover
-        ariaLabel={t('{{playerName}}', { playerName: player.name })}
-        className="top-2 right-2"
+      <SectionHeader
+        title={
+          <div className="flex flex-col gap-2">
+            <Link
+              className={buttonVariants({
+                variant: 'outline',
+                size: 'sm',
+                className: 'w-fit',
+              })}
+              to="../statistics"
+            >
+              <LuArrowLeft className="size-4" />
+              {t('Back to Statistics')}
+            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Text as="h1">{player.name}</Text>
+              {isOwnProfile && <Badge variant="secondary">{t('You')}</Badge>}
+            </div>
+          </div>
+        }
       >
-        <Text>
-          {t(
-            "Review the player's tribe, faction, population, village count and village list.",
-          )}
-        </Text>
-      </InformationPopover>
-      <div className="flex flex-col gap-2">
-        <Link
-          className={buttonVariants({
-            variant: 'outline',
-            size: 'sm',
-            className: 'w-fit',
-          })}
-          to="../statistics"
+        <InformationPopover
+          ariaLabel={t('{{playerName}}', { playerName: player.name })}
         >
-          <LuArrowLeft className="size-4" />
-          {t('Back to Statistics')}
-        </Link>
-        <div className="flex flex-wrap items-center gap-2 pr-12">
-          <Text as="h1">{player.name}</Text>
-          {isOwnProfile && <Badge variant="secondary">{t('You')}</Badge>}
-        </div>
-      </div>
+          <Text>
+            {t(
+              "Review the player's tribe, faction, population and villages. Reputation shows how their faction views you.",
+            )}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
 
       <OverflowContainer>
         <Table>
@@ -127,6 +137,18 @@ const PlayerDetails = ({ player }: PlayerDetailsProps) => {
                 {t(`FACTIONS.${player.faction.toUpperCase()}`)}
               </TableCell>
             </TableRow>
+            {reputation && (
+              <TableRow>
+                <TableHeaderCell className="text-left text-muted-foreground">
+                  {t('Reputation')}
+                </TableHeaderCell>
+                <TableCell className="text-right font-medium">
+                  <ReputationBadge
+                    reputationLevel={reputation.reputationLevel}
+                  />
+                </TableCell>
+              </TableRow>
+            )}
             <TableRow>
               <TableHeaderCell className="text-left text-muted-foreground">
                 {t('Villages')}

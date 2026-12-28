@@ -26,7 +26,6 @@ import {
 import { Link } from 'react-router';
 import type { ITooltip as ReactTooltipProps } from 'react-tooltip';
 import type { BuildingField as BuildingFieldType } from '@pillage-first/types/models/building-field';
-import { formatNumber } from '@pillage-first/utils/format';
 import type { Route } from '@react-router/types/app/(game)/(village-slug)/(village)/+types/page';
 import { BuildingField } from 'app/(game)/(village-slug)/(village)/components/building-field';
 import {
@@ -56,6 +55,7 @@ import { CurrentVillageComputedEffectsContext } from 'app/(game)/(village-slug)/
 import { Icon } from 'app/components/icon';
 import { PageContents } from 'app/components/page-contents';
 import { Tooltip } from 'app/components/tooltip';
+import { useIntl } from 'app/hooks/use-intl';
 
 const TOTAL_VILLAGE_BUILDING_SLOTS = 22;
 const SHOW_LEVEL_BADGES_STORAGE_KEY = 'pillage-first:show-level-badges';
@@ -67,6 +67,7 @@ const MOBILE_MAP_ZOOM_STORAGE_KEY = 'pillage-first:mobile-map-zoomed';
 const PAN_EDGE_THRESHOLD_PX = 8;
 
 const VillageCenterTooltip = () => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const { currentVillage } = useCurrentVillage();
   const {

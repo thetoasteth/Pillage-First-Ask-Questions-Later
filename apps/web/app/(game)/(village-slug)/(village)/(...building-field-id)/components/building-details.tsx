@@ -20,6 +20,7 @@ import {
 } from 'app/(game)/(village-slug)/components/building-layout';
 import { useTabParam } from 'app/(game)/(village-slug)/hooks/routes/use-tab-param';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { Text } from 'app/components/text';
 import { Skeleton } from 'app/components/ui/skeleton';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
@@ -357,32 +358,34 @@ export const BuildingDetails = () => {
 
   return (
     <>
-      <InformationPopover
-        ariaLabel={t('Building details')}
-        className="top-2 right-2"
+      <SectionHeader
+        title={
+          <div className="flex flex-col gap-1">
+            <Link
+              to=".."
+              relative="path"
+              className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
+              <LuArrowLeft className="size-3.5" />
+              {buildingFieldId <= 18
+                ? t('Back to Resources')
+                : t('Back to Village')}
+            </Link>
+            <Text as="h1">
+              {t(`BUILDINGS.${buildingId}.NAME`)} -{' '}
+              {t('level {{level}}', { level: actualLevel })}
+            </Text>
+          </div>
+        }
       >
-        <Text>
-          {t(
-            "Review this building's current level, benefits, upgrade costs, available actions and building-specific management tabs.",
-          )}
-        </Text>
-      </InformationPopover>
-      <div className="flex flex-col gap-1">
-        <Link
-          to=".."
-          relative="path"
-          className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-        >
-          <LuArrowLeft className="size-3.5" />
-          {buildingFieldId <= 18
-            ? t('Back to Resources')
-            : t('Back to Village')}
-        </Link>
-        <Text as="h1">
-          {t(`BUILDINGS.${buildingId}.NAME`)} -{' '}
-          {t('level {{level}}', { level: actualLevel })}
-        </Text>
-      </div>
+        <InformationPopover ariaLabel={t('Building details')}>
+          <Text>
+            {t(
+              "Review this building's current level, benefits, upgrade costs, available actions and building-specific management tabs.",
+            )}
+          </Text>
+        </InformationPopover>
+      </SectionHeader>
       <div className="flex flex-col gap-2">
         <Tabs
           value={tabs[tabIndex] ?? 'default'}
@@ -405,11 +408,12 @@ export const BuildingDetails = () => {
           <TabPanel value="default">
             <Section>
               <SectionContent>
-                <Bookmark tab="default" />
                 <BuildingCard buildingId={buildingId}>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch sm:justify-between sm:gap-4">
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      <BuildingOverview />
+                      <BuildingOverview>
+                        <Bookmark tab="default" />
+                      </BuildingOverview>
                       <BuildingUnfinishedNotice />
                       <BuildingBenefits />
                       <BuildingCost />

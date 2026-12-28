@@ -43,6 +43,7 @@ const interactiveSelector = [
   'a',
   'button',
   'input',
+  'label',
   'select',
   'textarea',
   '[role="button"]',

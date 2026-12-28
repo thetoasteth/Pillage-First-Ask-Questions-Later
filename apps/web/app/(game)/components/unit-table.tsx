@@ -17,7 +17,6 @@ import type { Coordinates } from '@pillage-first/types/models/coordinates';
 import type { ResourceBundle } from '@pillage-first/types/models/resource';
 import type { Tribe } from '@pillage-first/types/models/tribe';
 import type { TroopLike } from '@pillage-first/types/models/troop';
-import { formatNumber } from '@pillage-first/utils/format';
 import { OverflowContainer } from 'app/(game)/(village-slug)/components/building-layout';
 import { Icon } from 'app/components/icon';
 import { unitIdToUnitIconMapper } from 'app/components/icons/icons';
@@ -172,6 +171,7 @@ export const UnitTableRow = ({
   troops,
   textColor,
 }: UnitTableRowProps) => {
+  const { formatNumber } = useIntl();
   return (
     <tbody className="border-b last:border-b-0 dark:border-border">
       <tr>
@@ -307,6 +307,7 @@ export const UnitTableLoot = ({
   loot,
   totalCarryCapacity,
 }: UnitTableLootProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
 
   let totalLoot = 0;
@@ -351,6 +352,7 @@ type UnitTableScoutedLootProps = {
 };
 
 export const UnitTableScoutedLoot = ({ loot }: UnitTableScoutedLootProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
 
   let totalLoot = 0;
@@ -397,6 +399,7 @@ type UnitTableWheatConsumptionProps = {
 export const UnitTableWheatConsumption = ({
   troops,
 }: UnitTableWheatConsumptionProps) => {
+  const { formatNumber } = useIntl();
   const { t } = useTranslation();
 
   const totalWheatConsumption = calculateTotalUnitWheatConsumption(troops);

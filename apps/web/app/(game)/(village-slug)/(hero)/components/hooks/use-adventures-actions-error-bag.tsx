@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
+import { useMeetsBuildingRequirements } from 'app/(game)/(village-slug)/hooks/current-village/use-village-building';
 import { useGameNavigation } from 'app/(game)/(village-slug)/hooks/routes/use-game-navigation';
 import { useHero } from 'app/(game)/(village-slug)/hooks/use-hero';
 import { useHeroAdventures } from 'app/(game)/(village-slug)/hooks/use-hero-adventures';
@@ -23,6 +24,7 @@ export const useAdventuresActionsErrorBag = () => {
   const { currentVillage } = useCurrentVillage();
   const { playerVillages } = usePlayerVillageListing();
   const { getNewVillageUrl } = useGameNavigation();
+  const hasRallyPoint = useMeetsBuildingRequirements([['RALLY_POINT', 1]]);
 
   const heroHomeVillage = playerVillages.find(
     ({ id }) => id === hero.villageId,
@@ -105,6 +107,16 @@ export const useAdventuresActionsErrorBag = () => {
       id: 'no-points',
       severity: 'muted',
       message: t('You have no available adventure points.'),
+    });
+  }
+
+  if (hero.villageId === currentVillage.id && !hasRallyPoint) {
+    blockers.push({
+      id: 'no-rally-point',
+      severity: 'error',
+      message: t(
+        'Build a Rally Point before sending your hero on an adventure.',
+      ),
     });
   }
 

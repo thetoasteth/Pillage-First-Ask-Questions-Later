@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { formatNumber } from '@pillage-first/utils/format';
 import {
   ALL_REPORT_FILTERS,
   ReportFilters,
@@ -13,14 +12,17 @@ import {
 import { useGamePageTitleSuffix } from 'app/(game)/(village-slug)/hooks/use-game-page-title-suffix';
 import { useUnreadReportCount } from 'app/(game)/(village-slug)/hooks/use-unread-report-count';
 import { InformationPopover } from 'app/(game)/components/information-popover';
+import { SectionHeader } from 'app/(game)/components/section-header';
 import { PageContents } from 'app/components/page-contents';
 import { Text } from 'app/components/text';
 import { Badge } from 'app/components/ui/badge';
 import { Button } from 'app/components/ui/button';
 import { Tab, TabList, TabPanel, Tabs } from 'app/components/ui/tabs';
+import { useIntl } from 'app/hooks/use-intl';
 import { useFilteredReports } from './hooks/use-filtered-reports';
 
 const ReportsPage = () => {
+  const { formatNumber } = useIntl();
   const pageTitleSuffix = useGamePageTitleSuffix();
 
   const { t } = useTranslation();
@@ -47,25 +49,17 @@ const ReportsPage = () => {
   return (
     <PageContents>
       <title>{title}</title>
-      <InformationPopover
-        ariaLabel={t('Reports')}
-        className="top-2 right-2"
-      >
-        <Text>
-          {t(
-            'Review categorized in-game reports across all villages, archived reports and the current village.',
-          )}
-        </Text>
-      </InformationPopover>
-
       <Section>
         <SectionContent>
-          <Text
-            as="h1"
-            className="pr-12"
-          >
-            {t('Reports')}
-          </Text>
+          <SectionHeader title={<Text as="h1">{t('Reports')}</Text>}>
+            <InformationPopover ariaLabel={t('Reports')}>
+              <Text>
+                {t(
+                  'Review categorized in-game reports across all villages, archived reports and the current village.',
+                )}
+              </Text>
+            </InformationPopover>
+          </SectionHeader>
         </SectionContent>
         <SectionContent>
           <Tabs

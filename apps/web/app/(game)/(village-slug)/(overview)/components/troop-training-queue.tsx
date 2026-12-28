@@ -1,15 +1,14 @@
-import { type PropsWithChildren, useMemo } from 'react';
+import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { TroopTrainingBuildingId } from '@pillage-first/types/models/building';
 import { SectionContent } from 'app/(game)/(village-slug)/components/building-layout';
 import { TroopTrainingTable } from 'app/(game)/(village-slug)/components/troop-training-table';
-import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
+import { useVillageBuilding } from 'app/(game)/(village-slug)/hooks/current-village/use-village-building';
 import { Text } from 'app/components/text';
 
 export type OverviewTrainingBuildingId =
-  | TroopTrainingBuildingId
-  | 'COMMAND_CENTER';
+  TroopTrainingBuildingId | 'COMMAND_CENTER';
 
 type TroopTrainingQueueProps = {
   buildingId: OverviewTrainingBuildingId;
@@ -19,13 +18,7 @@ export const TroopTrainingQueue = ({
   buildingId,
 }: PropsWithChildren<TroopTrainingQueueProps>) => {
   const { t } = useTranslation();
-  const { currentVillage } = useCurrentVillage();
-
-  const buildingField = useMemo(() => {
-    return currentVillage.buildingFields.find(
-      ({ buildingId: id }) => buildingId === id,
-    );
-  }, [currentVillage.buildingFields, buildingId]);
+  const buildingField = useVillageBuilding(buildingId);
 
   const buildingName = t(`BUILDINGS.${buildingId}.NAME`);
   const tableBuildingId: TroopTrainingBuildingId =
