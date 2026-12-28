@@ -1,16 +1,15 @@
 import { clsx } from 'clsx';
 import { Suspense, use, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import type { TroopMovementCategory } from '@pillage-first/types/dtos/troop-movement';
-import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
+import { MerchantMovements } from 'app/(game)/(village-slug)/components/merchant-movements';
+import { MovementBadge } from 'app/(game)/(village-slug)/components/movement-badge';
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useEventsByType } from 'app/(game)/(village-slug)/hooks/use-events-by-type';
 import { useGameLayoutState } from 'app/(game)/(village-slug)/hooks/use-game-layout-state';
 import { useVillageTroopMovementStats } from 'app/(game)/(village-slug)/hooks/use-village-troop-movement-stats';
 import { GameLayoutContext } from 'app/(game)/(village-slug)/providers/game-layout-context';
 import { Icon } from 'app/components/icon';
-import { Separator } from 'app/components/ui/separator';
 
 type TroopMovementProps = {
   type: TroopMovementCategory | 'huntingParty' | 'gatheringTrip';
@@ -39,20 +38,10 @@ const TroopMovement = ({
   const { t } = useTranslation();
   const isIncomingAttack = type === 'offensiveMovementIncoming';
   const label = t(MOVEMENT_TYPE_LABEL_KEYS[type]);
-  const tooltipContent = `${label} (${count})`;
-  const content = (
-    <div
-      data-tooltip-id="general-tooltip"
-      data-tooltip-content={tooltipContent}
-      className={clsx(
-        'inline-flex gap-1.5 backdrop-blur-md border border-l-0 items-center rounded-r-md py-1 px-2.5 lg:py-1.5 shadow-md font-semibold text-xs lg:text-sm tabular-nums transition-[background-color,border-color,box-shadow]',
-        isIncomingAttack
-          ? 'border-destructive/70 bg-destructive/10 text-destructive hover:bg-destructive/20'
-          : 'bg-card/95 border-border hover:bg-accent',
-      )}
-    >
-      {!href && <span className="sr-only">{tooltipContent}</span>}
-      <span className="inline-flex gap-2 min-w-16">
+
+  return (
+    <MovementBadge
+      icon={
         <Icon
           type={type}
           shouldShowTooltip={false}
@@ -61,28 +50,14 @@ const TroopMovement = ({
             isIncomingAttack && 'animate-scale-pulse',
           )}
         />
-        <Countdown endsAt={earliestResolvesAt} />
-      </span>
-      <Separator orientation="vertical" />
-      <span className="inline-flex min-w-4 lg:min-w-6 justify-end">
-        {count > 9 ? '9+' : count}
-      </span>
-    </div>
+      }
+      tooltipContent={`${label} (${count})`}
+      count={count}
+      earliestResolvesAt={earliestResolvesAt}
+      href={href}
+      isDangerous={isIncomingAttack}
+    />
   );
-
-  if (href) {
-    return (
-      <Link
-        aria-label={tooltipContent}
-        to={href}
-        relative="path"
-      >
-        {content}
-      </Link>
-    );
-  }
-
-  return content;
 };
 
 const HuntersLodgeHuntMovement = () => {
@@ -215,6 +190,9 @@ const TroopMovementsContent = () => {
           href={rallyPointLink}
         />
       )}
+      <Suspense fallback={null}>
+        <MerchantMovements />
+      </Suspense>
     </aside>
   );
 };

@@ -86,6 +86,21 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/components/__tests__/queue-collapse-lock.test.tsx`
   - `apps/web/app/(game)/(village-slug)/layout.tsx`
 
+### Merchant Movement Badges
+
+- **What changed:** Added incoming and outgoing merchant badges to the left-hand movement strip, plus a returning badge when no merchants are free.
+- **Why it helps:** Shows when the next delivery lands, or when you can send again, without opening the Marketplace.
+- **How it works:**
+  - Each badge counts down to the earliest arrival and shows the number of trips; its tooltip totals the resources being carried.
+  - Clicking a badge opens the Marketplace's **Merchants** tab.
+  - Merchant badges sit below troop movements, so they never push an incoming attack down.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/components/merchant-movements.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/movement-badge.tsx`
+  - `apps/web/app/(game)/(village-slug)/components/troop-movements.tsx`
+  - `apps/web/app/(game)/(village-slug)/utils/merchant-movements.ts`
+  - `apps/web/app/(game)/(village-slug)/components/__tests__/merchant-movements.test.tsx`
+
 ### Projected Resource Readiness Warnings on Scheduled Upgrades
 
 - **What changed:** Added projected resource readiness warnings to scheduled building upgrades in both the Construction Queue HUD card and the Village Overview construction table.
