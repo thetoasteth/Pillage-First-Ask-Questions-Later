@@ -207,3 +207,4 @@
 - Show incoming, outgoing and returning merchants in the movement strip
 - Count incoming merchants, loot and gathering trips in construction queue shortfall warnings
 - Add reputation badges, adventure survival warnings, and hero, combat simulator and training time fixes from upstream 0.4.93
+- Show the target village's room on arrival, warn about overflow and add Fill to capacity when sending resources

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from 'app/components/icon';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
 import { Dialog, DialogContent, DialogFooter } from 'app/components/ui/dialog';
@@ -14,7 +15,8 @@ import { Slider } from 'app/components/ui/slider';
 import { useIntl } from 'app/hooks/use-intl';
 import { formatTime } from 'app/utils/time';
 import { useSendResourcesForm } from '../hooks/use-send-resources-form';
-import { getTotalResources } from '../utils/resources';
+import { getTotalResources, resourceTypes } from '../utils/resources';
+import { getOverflow } from '../utils/target-room';
 import type { VillageOption } from '../utils/villages';
 import { ResourceTransferConfirmationContent } from './confirmation-modal';
 import { ResourceSelector } from './resource-selector';
@@ -55,13 +57,22 @@ export const SendResourcesFormContent = ({
     merchant,
     merchantAmount,
     onFormSubmit,
+    repeatCount,
     selectedResources,
+    targetRoom,
     targetVillage,
     targetVillages,
     totalCapacity,
   } = formState;
 
   const totalSelectedResources = getTotalResources(selectedResources);
+
+  const overflow = targetRoom
+    ? getOverflow(selectedResources, targetRoom.room)
+    : null;
+  const hasOverflow = overflow !== null && getTotalResources(overflow) > 0;
+  const hasReservedRoom =
+    targetRoom !== null && getTotalResources(targetRoom.reserved) > 0;
 
   const disabledReason = (() => {
     if (canSubmit) {
@@ -105,6 +116,7 @@ export const SendResourcesFormContent = ({
             availableResources={availableResources}
             merchantCapacity={merchant.merchantCapacity}
             selectedResources={selectedResources}
+            targetRoom={targetRoom}
             totalCapacity={totalCapacity}
           />
 
@@ -132,6 +144,48 @@ export const SendResourcesFormContent = ({
               </span>
             )}
           </div>
+
+          {hasOverflow && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-warning tabular-nums"
+            >
+              <span>
+                {t("Won't fit in {{villageName}} and may be lost:", {
+                  villageName: targetVillage?.name,
+                })}
+              </span>
+              {resourceTypes
+                .filter((resource) => overflow[resource] > 0)
+                .map((resource) => (
+                  <span
+                    key={resource}
+                    className="flex items-center gap-1 font-medium"
+                  >
+                    <Icon
+                      type={resource}
+                      className="size-4"
+                    />
+                    <span className="sr-only">{t(`ICONS.${resource}`)}</span>
+                    {formatNumber(overflow[resource])}
+                  </span>
+                ))}
+            </div>
+          )}
+
+          {hasReservedRoom && (
+            <Text className="text-xs text-muted-foreground">
+              {t('Room on arrival leaves space for deliveries landing later.')}
+            </Text>
+          )}
+
+          {targetRoom && repeatCount > 1 && (
+            <Text className="text-xs text-muted-foreground">
+              {t(
+                'Room on arrival is for the first trip. Repeat trips may not fit.',
+              )}
+            </Text>
+          )}
 
           <div className="flex flex-col gap-4 sm:flex-row">
             <TargetVillageSelector

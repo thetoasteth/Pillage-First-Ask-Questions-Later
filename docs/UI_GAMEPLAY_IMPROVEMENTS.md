@@ -101,6 +101,22 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/utils/merchant-movements.ts`
   - `apps/web/app/(game)/(village-slug)/components/__tests__/merchant-movements.test.tsx`
 
+### Marketplace Room on Arrival & Fill to Capacity
+
+- **What changed:** The send resources form shows how much of each resource the target village will have room for when merchants arrive, warns when a shipment won't fit, and adds a **Fill to capacity** button. The same form opens from the map.
+- **Why it helps:** Resources over the Warehouse or Granary limit are lost on arrival, and checking used to mean switching villages.
+- **How it works:**
+  - Room counts the target's production during the trip and the merchants, loot and gathering trips that land first. Space is also set aside for deliveries already on their way that land later.
+  - **Fill to capacity** is limited by stock, room and free merchants. When merchants are short, it tops up the resources that will be lowest at the target, relative to storage.
+  - A fill leaves two minutes of production spare, so it still fits after reviewing and confirming.
+  - The warning never blocks sending. Room is for the first trip only when **Repeat** is above 1, and trade routes or raids that have not left yet are not counted.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/utils/target-room.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/hooks/use-target-village-room.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/components/resource-selector.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/components/send-resources-form.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/utils/__tests__/target-room.test.ts`
+
 ### Projected Resource Readiness Warnings on Scheduled Upgrades
 
 - **What changed:** Added projected resource readiness warnings to scheduled building upgrades in both the Construction Queue HUD card and the Village Overview construction table.

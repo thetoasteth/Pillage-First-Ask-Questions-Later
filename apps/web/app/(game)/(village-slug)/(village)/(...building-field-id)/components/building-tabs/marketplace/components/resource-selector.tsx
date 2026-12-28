@@ -18,12 +18,15 @@ import {
   resourceTypes,
 } from '../utils/resources';
 import type { MarketplaceSendResourcesFormValues } from '../utils/schema';
+import { getFillAllocation, type TargetRoom } from '../utils/target-room';
 
 type ResourceSelectorProps = {
   availableLabel?: string;
   availableResources: ResourcesType;
   merchantCapacity: number;
   selectedResources: ResourcesType;
+  // Leave undefined to hide the room figures; null means not known yet.
+  targetRoom?: TargetRoom | null;
   totalCapacity: number;
 };
 
@@ -32,6 +35,7 @@ export const ResourceSelector = ({
   availableResources,
   merchantCapacity,
   selectedResources,
+  targetRoom,
   totalCapacity,
 }: ResourceSelectorProps) => {
   const { formatNumber } = useIntl();
@@ -116,6 +120,20 @@ export const ResourceSelector = ({
     }
   };
 
+  const fillAllocation = targetRoom
+    ? getFillAllocation({ availableResources, targetRoom, totalCapacity })
+    : null;
+
+  const fillToCapacity = () => {
+    if (!fillAllocation) {
+      return;
+    }
+
+    for (const resource of resourceTypes) {
+      setResourceAmount(resource, fillAllocation[resource]);
+    }
+  };
+
   const clearAll = () => {
     for (const resource of resourceTypes) {
       setResourceAmount(resource, 0);
@@ -125,6 +143,19 @@ export const ResourceSelector = ({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {targetRoom !== undefined && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={
+              !fillAllocation || getTotalResources(fillAllocation) === 0
+            }
+            onClick={fillToCapacity}
+          >
+            {t('Fill to capacity')}
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -231,6 +262,19 @@ export const ResourceSelector = ({
                     {resolvedAvailableLabel}:{' '}
                     {formatNumber(availableResources[resource])}
                   </Text>
+                  {targetRoom && (
+                    <Text
+                      className="text-xs"
+                      variant={
+                        selectedAmount > targetRoom.room[resource]
+                          ? 'orange'
+                          : 'muted'
+                      }
+                    >
+                      {t('Room on arrival')}:{' '}
+                      {formatNumber(targetRoom.room[resource])}
+                    </Text>
+                  )}
                 </FormItem>
               )}
             />
