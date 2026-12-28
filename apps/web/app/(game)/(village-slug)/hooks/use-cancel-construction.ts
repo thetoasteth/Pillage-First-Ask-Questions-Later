@@ -26,6 +26,7 @@ export const useCancelConstruction = () => {
     onSuccess: async (_data, _vars, _onMutateResult, context) => {
       await invalidateQueries(context, [
         [questsCacheKey, currentVillage.id],
+        [eventsCacheKey, 'buildingConstruction', currentVillage.id],
         [eventsCacheKey, 'buildingLevelChange', currentVillage.id],
         [scheduledBuildingUpgradesCacheKey, currentVillage.id],
         [currentVillageCacheKey, currentVillage.slug],

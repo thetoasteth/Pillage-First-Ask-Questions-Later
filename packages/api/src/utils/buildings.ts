@@ -38,7 +38,10 @@ import {
 import { updatePlayerCulturePointsAt } from './culture-points';
 import { materializeLoyaltyAt } from './loyalty';
 import { updateOasisEffectsForVillage } from './oasis';
-import { updateResourceSiteResourcesAt } from './resource-site';
+import {
+  calculateResourceSiteResourcesAt,
+  updateResourceSiteResourcesAt,
+} from './resource-site';
 import {
   demolishBuilding,
   getVillagePlayerId,
@@ -502,6 +505,33 @@ export const getBuildingLevelChangeCost = (
 
   const { buildingId, level } = event;
   return calculateBuildingCostForLevel(buildingId, level);
+};
+
+export const canAffordBuildingLevelChange = (
+  database: DbFacade,
+  event: Pick<
+    GameEvent<'buildingLevelChange'>,
+    'villageId' | 'buildingId' | 'level' | 'previousLevel'
+  >,
+  timestamp: number,
+): boolean => {
+  const [woodCost, clayCost, ironCost, wheatCost] = getBuildingLevelChangeCost(
+    database,
+    event,
+  );
+  const { currentWood, currentClay, currentIron, currentWheat } =
+    calculateResourceSiteResourcesAt(
+      database,
+      getVillageTileId(database, event.villageId),
+      timestamp,
+    );
+
+  return (
+    currentWood >= woodCost &&
+    currentClay >= clayCost &&
+    currentIron >= ironCost &&
+    currentWheat >= wheatCost
+  );
 };
 
 export const applyBuildingLevelChange = (

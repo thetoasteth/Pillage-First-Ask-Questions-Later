@@ -202,3 +202,5 @@
 - Show each world's actual village, as last saved, in the world picker
 - Redesign the Getting started guide and FAQ to match the landing page and rewrite them for Pockets Edition
 - Use the standard text font on the landing, guide, FAQ and world pages, and remove the copy-link icons
+- Clear a cancelled new building from the construction queue straight away
+- Refuse new buildings the village cannot afford and clear stuck ones that froze the world
