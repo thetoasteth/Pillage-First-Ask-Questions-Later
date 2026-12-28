@@ -14,11 +14,10 @@ const renderOverflowContainer = (children?: ReactNode) => {
     </OverflowContainer>,
   );
 
-  const overflowContainer = result.container
-    .firstElementChild as HTMLDivElement;
   const button = within(result.container).getByRole('button', {
     name: 'Child action',
   });
+  const overflowContainer = button.parentElement as HTMLDivElement;
   const capturedPointers = new Set<number>();
 
   Object.defineProperties(overflowContainer, {

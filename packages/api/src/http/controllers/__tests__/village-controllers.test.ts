@@ -121,7 +121,7 @@ describe('village-controllers', () => {
   });
 
   describe(rearrangeBuildingFields, () => {
-    test.each([12, 13, 20])(
+    test.each([12, 13, 19])(
       'preserves levels when rotating %i occupied fields',
       async (count) => {
         using database = await prepareTestDatabase();
@@ -803,7 +803,7 @@ describe('village-controllers', () => {
       })!;
 
       database.exec({
-        sql: "INSERT OR REPLACE INTO building_fields (village_id, field_id, building_id, level) VALUES ($v, 19, (SELECT id FROM building_ids WHERE building = 'MAIN_BUILDING'), 13)",
+        sql: "INSERT OR REPLACE INTO building_fields (village_id, field_id, building_id, level) VALUES ($v, 19, (SELECT id FROM building_ids WHERE building = 'WAREHOUSE'), 13)",
         bind: { $v: villageId },
       });
 
@@ -818,8 +818,8 @@ describe('village-controllers', () => {
               sourceBuildingFieldId: null,
             },
             {
-              buildingFieldId: 38,
-              buildingId: 'MAIN_BUILDING',
+              buildingFieldId: 37,
+              buildingId: 'WAREHOUSE',
               sourceBuildingFieldId: 19,
             },
           ],
@@ -832,8 +832,8 @@ describe('village-controllers', () => {
         schema: buildingIdSchema,
       });
 
-      const field38 = database.selectObject({
-        sql: 'SELECT bi.building AS building_id, bf.level FROM building_fields bf JOIN building_ids bi ON bi.id = bf.building_id WHERE bf.village_id = $v AND bf.field_id = 38',
+      const field37 = database.selectObject({
+        sql: 'SELECT bi.building AS building_id, bf.level FROM building_fields bf JOIN building_ids bi ON bi.id = bf.building_id WHERE bf.village_id = $v AND bf.field_id = 37',
         bind: { $v: villageId },
         schema: z.strictObject({
           building_id: buildingIdSchema,
@@ -842,8 +842,44 @@ describe('village-controllers', () => {
       })!;
 
       expect(field19).toBeUndefined();
-      expect(field38.building_id).toBe('MAIN_BUILDING');
-      expect(field38.level).toBe(13);
+      expect(field37.building_id).toBe('WAREHOUSE');
+      expect(field37.level).toBe(13);
+    });
+
+    test('should leave the main building in the center slot', async () => {
+      using database = await prepareTestDatabase();
+
+      const villageId = database.selectValue({
+        sql: 'SELECT id FROM villages LIMIT 1',
+        schema: villageSchema.shape.id,
+      })!;
+      const selectCenterField = () =>
+        database.selectObject({
+          sql: 'SELECT bi.building AS building_id, bf.level FROM building_fields bf JOIN building_ids bi ON bi.id = bf.building_id WHERE bf.village_id = $v AND bf.field_id = 38',
+          bind: { $v: villageId },
+          schema: z.strictObject({
+            building_id: buildingIdSchema,
+            level: z.number(),
+          }),
+        });
+      const centerField = selectCenterField();
+
+      rearrangeBuildingFields(
+        database,
+        createControllerArgs<'/villages/:villageId/building-fields', 'patch'>({
+          path: { villageId },
+          body: [
+            {
+              buildingFieldId: 38,
+              buildingId: null,
+              sourceBuildingFieldId: null,
+            },
+          ],
+        }),
+      );
+
+      expect(centerField).toMatchObject({ building_id: 'MAIN_BUILDING' });
+      expect(selectCenterField()).toStrictEqual(centerField);
     });
 
     test('should preserve levels when rearranging multiple buildings of the same type', async () => {

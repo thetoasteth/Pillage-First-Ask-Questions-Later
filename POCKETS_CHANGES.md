@@ -206,4 +206,4 @@
 - Refuse new buildings the village cannot afford and clear stuck ones that froze the world
 - Show incoming, outgoing and returning merchants in the movement strip
 - Count incoming merchants, loot and gathering trips in construction queue shortfall warnings
-- Add scouting missions, animal capture with cages, reputation badges, and hero and combat fixes from upstream 0.4.93
+- Add reputation badges, adventure survival warnings, and hero, combat simulator and training time fixes from upstream 0.4.93
