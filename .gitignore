@@ -23,3 +23,7 @@ tsconfig.tsbuildinfo
 .turbo
 packages/api/src/http/api-route-types.generated.d.ts
 apps/web/public/landing
+
+# Local instructions for AI tools and Pockets development
+/AGENTS.md
+/POCKETS.md
