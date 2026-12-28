@@ -377,3 +377,127 @@ describe(projectScheduledBuildingUpgradesReadiness, () => {
     expect(result.get(61)?.missingResources).toStrictEqual([0, 0, 0, 0]);
   });
 });
+
+describe('incoming deliveries', () => {
+  const startsAt = 3_600_000;
+  const minute = 60_000;
+  const [wood, clay, iron, wheat] = calculateBuildingCostForLevel(
+    'WOODCUTTER',
+    2,
+  );
+  const cost = { wood, clay, iron, wheat };
+  const none = { wood: 0, clay: 0, iron: 0, wheat: 0 };
+
+  const project = (
+    override: Partial<ProjectScheduledBuildingUpgradesReadinessArgs>,
+    upgradeCount = 1,
+  ) =>
+    projectScheduledBuildingUpgradesReadiness(
+      baseArgs({
+        activeUpgrades: [{ buildingFieldId: 1, endsAt: startsAt }],
+        baseResources: { ...cost, clay: 0 },
+        scheduledUpgrades: Array.from({ length: upgradeCount }, (_, index) =>
+          scheduledUpgrade({
+            buildingFieldId: index + 2,
+            id: index + 1,
+            level: 2,
+            previousLevel: 1,
+          }),
+        ),
+        ...override,
+      }),
+    );
+
+  test('counts a delivery that arrives before the slot opens', () => {
+    const readiness = project({
+      deliveries: [
+        { arrivesAt: startsAt - minute, resources: { ...none, clay } },
+      ],
+    }).get(1);
+
+    expect(readiness?.status).toBe('ready');
+    expect(readiness?.reliesOnDeliveryAt).toBe(startsAt - minute);
+  });
+
+  test('does not claim to rely on a delivery that is not needed', () => {
+    const readiness = project({
+      baseResources: cost,
+      deliveries: [{ arrivesAt: minute, resources: { ...none, clay } }],
+    }).get(1);
+
+    expect(readiness?.status).toBe('ready');
+    expect(readiness).not.toHaveProperty('reliesOnDeliveryAt');
+  });
+
+  test('relies on the last delivery needed, not on later ones', () => {
+    const half = Math.ceil(clay / 2);
+    const readiness = project({
+      deliveries: [
+        { arrivesAt: minute, resources: { ...none, clay: half } },
+        { arrivesAt: 2 * minute, resources: { ...none, clay: half } },
+        { arrivesAt: 3 * minute, resources: { ...none, clay: half } },
+      ],
+    }).get(1);
+
+    expect(readiness?.reliesOnDeliveryAt).toBe(2 * minute);
+  });
+
+  test('keeps the warning and reports the delay when a delivery is too late', () => {
+    const readiness = project({
+      deliveries: [
+        { arrivesAt: startsAt + minute, resources: { ...none, wood } },
+        {
+          arrivesAt: startsAt + 4 * minute,
+          resources: { ...none, clay, wood },
+        },
+      ],
+    }).get(1);
+
+    expect(readiness?.status).toBe('missing-resources');
+    expect(readiness?.missingResources).toStrictEqual([0, clay, 0, 0]);
+    expect(readiness?.lateDelivery).toStrictEqual({
+      resources: [0, clay, 0, 0],
+      lateBy: 4 * minute,
+    });
+  });
+
+  test('ignores the part of a delivery that does not fit in storage', () => {
+    const readiness = project({
+      baseResources: none,
+      warehouseCapacity: clay - 1,
+      deliveries: [{ arrivesAt: minute, resources: cost }],
+    }).get(1);
+
+    expect(readiness?.status).toBe('missing-resources');
+    expect(readiness?.missingResources[1]).toBe(1);
+  });
+
+  test('does not spend the same delivery on two upgrades', () => {
+    const result = project(
+      { baseResources: none, deliveries: [{ arrivesAt: 1, resources: cost }] },
+      2,
+    );
+
+    expect(result.get(1)?.status).toBe('ready');
+    expect(result.get(2)?.status).toBe('missing-resources');
+  });
+
+  test('flags a later upgrade whose resources were freed up by a delivery', () => {
+    const result = project(
+      { baseResources: cost, deliveries: [{ arrivesAt: 1, resources: cost }] },
+      2,
+    );
+
+    expect(result.get(1)).not.toHaveProperty('reliesOnDeliveryAt');
+    expect(result.get(2)?.reliesOnDeliveryAt).toBe(1);
+  });
+
+  test('does not count a delivery that is already in storage', () => {
+    const readiness = project({
+      baseTimestamp: minute,
+      deliveries: [{ arrivesAt: minute, resources: cost }],
+    }).get(1);
+
+    expect(readiness?.status).toBe('missing-resources');
+  });
+});

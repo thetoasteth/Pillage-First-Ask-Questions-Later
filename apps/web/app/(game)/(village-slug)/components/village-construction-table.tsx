@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FaLock } from 'react-icons/fa6';
 import { ImHammer } from 'react-icons/im';
 import { IoIosArrowRoundForward } from 'react-icons/io';
-import { LuCircleAlert, LuConstruction } from 'react-icons/lu';
+import { LuCircleAlert, LuConstruction, LuPackage } from 'react-icons/lu';
 import { OverflowContainer } from 'app/(game)/(village-slug)/components/building-layout';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { useCancelConstruction } from 'app/(game)/(village-slug)/hooks/use-cancel-construction';
@@ -141,6 +141,18 @@ export const VillageConstructionTable = () => {
                           className="size-4 shrink-0"
                         />
                         <span>{t('Blocked by earlier upgrade')}</span>
+                      </span>
+                    ) : readiness?.reliesOnDeliveryAt !== undefined ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 text-muted-foreground"
+                        data-tooltip-content={readinessTooltip}
+                        data-tooltip-id="general-tooltip"
+                      >
+                        <LuPackage
+                          aria-hidden="true"
+                          className="size-4 shrink-0"
+                        />
+                        <span>{t('Awaiting delivery')}</span>
                       </span>
                     ) : (
                       <span className="text-muted-foreground">

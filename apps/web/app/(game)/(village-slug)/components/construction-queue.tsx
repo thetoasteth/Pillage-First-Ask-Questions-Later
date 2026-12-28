@@ -15,6 +15,7 @@ import {
   LuGripVertical,
   LuLock,
   LuLockOpen,
+  LuPackage,
 } from 'react-icons/lu';
 import { MdCancel } from 'react-icons/md';
 import {
@@ -140,6 +141,7 @@ const ConstructionQueueBuilding = ({
   const isCancelledByEarlierUpgrade =
     readiness?.status === 'cancelled-by-earlier-upgrade';
   const isAtRisk = isMissingResources || isCancelledByEarlierUpgrade;
+  const reliesOnDelivery = readiness?.reliesOnDeliveryAt !== undefined;
 
   return (
     <div
@@ -190,6 +192,13 @@ const ConstructionQueueBuilding = ({
                     'shrink-0 text-sm',
                     isMissingResources ? 'text-destructive' : 'text-warning',
                   )}
+                  data-tooltip-content={readinessTooltip}
+                  data-tooltip-id="general-tooltip"
+                />
+              ) : reliesOnDelivery ? (
+                <LuPackage
+                  aria-label={readinessTooltip}
+                  className="shrink-0 text-sm text-muted-foreground"
                   data-tooltip-content={readinessTooltip}
                   data-tooltip-id="general-tooltip"
                 />
@@ -282,6 +291,7 @@ const CompactConstructionQueueBuilding = ({
   const isCancelledByEarlierUpgrade =
     readiness?.status === 'cancelled-by-earlier-upgrade';
   const isAtRisk = isMissingResources || isCancelledByEarlierUpgrade;
+  const reliesOnDelivery = readiness?.reliesOnDeliveryAt !== undefined;
 
   return (
     <button
@@ -305,8 +315,8 @@ const CompactConstructionQueueBuilding = ({
           ? 'items-center justify-center touch-none cursor-grab active:cursor-grabbing'
           : 'cursor-pointer',
       )}
-      data-tooltip-content={isAtRisk ? readinessTooltip : undefined}
-      data-tooltip-id={isAtRisk ? 'general-tooltip' : undefined}
+      data-tooltip-content={readinessTooltip}
+      data-tooltip-id={readinessTooltip ? 'general-tooltip' : undefined}
       onClick={onClick}
       onPointerCancel={isScheduledEvent ? dragHandlers.onDragEnd : undefined}
       onPointerDown={
@@ -328,6 +338,12 @@ const CompactConstructionQueueBuilding = ({
                 'absolute top-0.5 right-0.5 size-3.5',
                 isMissingResources ? 'text-destructive' : 'text-warning',
               )}
+            />
+          )}
+          {reliesOnDelivery && (
+            <LuPackage
+              aria-hidden="true"
+              className="absolute top-0.5 right-0.5 size-3.5 text-muted-foreground"
             />
           )}
           <LuGripVertical className="absolute bottom-0 right-0 text-xs text-muted-foreground" />

@@ -1,4 +1,4 @@
-import { use, useCallback, useMemo } from 'react';
+import { use, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   calculateBuildingCostForLevel,
@@ -12,12 +12,17 @@ import { calculateCurrentAmount } from '@pillage-first/utils/game/calculate-curr
 import { useCurrentVillage } from 'app/(game)/(village-slug)/hooks/current-village/use-current-village';
 import { useComputedEffect } from 'app/(game)/(village-slug)/hooks/use-computed-effect';
 import { useDeveloperSettings } from 'app/(game)/(village-slug)/hooks/use-developer-settings';
+import {
+  type IncomingDelivery,
+  useIncomingDeliveries,
+} from 'app/(game)/(village-slug)/hooks/use-incoming-deliveries';
 import type { ScheduledBuildingUpgrade } from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrades';
 import { useTribe } from 'app/(game)/(village-slug)/hooks/use-tribe';
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { CurrentVillageComputedEffectsContext } from 'app/(game)/(village-slug)/providers/current-village-computed-effects-context';
-import { getCurrentTime } from 'app/(game)/utils/timer';
+import { getCurrentTime, subscribeToTimer } from 'app/(game)/utils/timer';
 import { useIntl } from 'app/hooks/use-intl';
+import { formatDuration } from 'app/utils/time';
 
 export type ScheduledBuildingUpgradeReadinessStatus =
   | 'ready'
@@ -30,6 +35,13 @@ export type ScheduledBuildingUpgradeReadiness = {
   startsAt: number;
   projectedResourcesAtStart: Resources;
   missingResources: [number, number, number, number];
+  // Arrival of the last delivery this upgrade cannot start without.
+  reliesOnDeliveryAt?: number;
+  // First delivery of a missing resource that arrives after the slot opens.
+  lateDelivery?: {
+    resources: [number, number, number, number];
+    lateBy: number;
+  };
 };
 
 export type ActiveBuildingUpgradeSlot = {
@@ -47,17 +59,28 @@ export type ProjectScheduledBuildingUpgradesReadinessArgs = {
   warehouseCapacity: number;
   granaryCapacity: number;
   buildingDurationModifier: number;
+  // Sorted by arrival.
+  deliveries?: IncomingDelivery[];
   now: number;
   isFreeBuildingConstructionEnabled?: boolean;
   isInstantBuildingConstructionEnabled?: boolean;
 };
 
-type SimulatedResourceState = {
-  wood: { amount: number; lastUpdatedAt: number };
-  clay: { amount: number; lastUpdatedAt: number };
-  iron: { amount: number; lastUpdatedAt: number };
-  wheat: { amount: number; lastUpdatedAt: number };
+type ResourceChange = {
+  timestamp: number;
+  resources: Resources;
 };
+
+type StorageSnapshot = Pick<
+  ProjectScheduledBuildingUpgradesReadinessArgs,
+  | 'baseResources'
+  | 'baseTimestamp'
+  | 'hourlyProduction'
+  | 'warehouseCapacity'
+  | 'granaryCapacity'
+>;
+
+const MINUTE_MS = 60_000;
 
 type QueueLane = {
   availableAt: number;
@@ -83,71 +106,99 @@ const getLatestActiveEnd = (
   return latestEnd;
 };
 
-const advanceResourcesTo = (
-  state: SimulatedResourceState,
+const projectResourcesAt = (
+  {
+    baseResources,
+    baseTimestamp,
+    hourlyProduction,
+    warehouseCapacity,
+    granaryCapacity,
+  }: StorageSnapshot,
+  changes: ResourceChange[],
   timestamp: number,
-  hourlyProduction: Resources,
-  warehouseCapacity: number,
-  granaryCapacity: number,
-): {
-  nextState: SimulatedResourceState;
-  snapshot: Resources;
-} => {
-  const wood = calculateCurrentAmount({
-    lastKnownResourceAmount: state.wood.amount,
-    lastUpdatedAt: state.wood.lastUpdatedAt,
-    hourlyProduction: hourlyProduction.wood,
-    storageCapacity: warehouseCapacity,
-    timestamp,
-  });
-  const clay = calculateCurrentAmount({
-    lastKnownResourceAmount: state.clay.amount,
-    lastUpdatedAt: state.clay.lastUpdatedAt,
-    hourlyProduction: hourlyProduction.clay,
-    storageCapacity: warehouseCapacity,
-    timestamp,
-  });
-  const iron = calculateCurrentAmount({
-    lastKnownResourceAmount: state.iron.amount,
-    lastUpdatedAt: state.iron.lastUpdatedAt,
-    hourlyProduction: hourlyProduction.iron,
-    storageCapacity: warehouseCapacity,
-    timestamp,
-  });
-  const wheat = calculateCurrentAmount({
-    lastKnownResourceAmount: state.wheat.amount,
-    lastUpdatedAt: state.wheat.lastUpdatedAt,
-    hourlyProduction: hourlyProduction.wheat,
-    storageCapacity: granaryCapacity,
-    timestamp,
-  });
+): Resources => {
+  const projectResource = (resource: keyof Resources): number => {
+    const storageCapacity =
+      resource === 'wheat' ? granaryCapacity : warehouseCapacity;
+    const production = hourlyProduction[resource];
+    let amount = baseResources[resource];
+    let lastUpdatedAt = baseTimestamp;
+
+    const amountAt = (time: number) => {
+      // Leaving out a delivery can put storage in debt. Consumption must not
+      // reset that debt to zero.
+      if (amount < 0 && production < 0) {
+        return amount;
+      }
+
+      return calculateCurrentAmount({
+        lastKnownResourceAmount: amount,
+        lastUpdatedAt,
+        hourlyProduction: production,
+        storageCapacity,
+        timestamp: time,
+      }).currentAmount;
+    };
+
+    for (const change of changes) {
+      amount = Math.min(
+        storageCapacity,
+        amountAt(change.timestamp) + change.resources[resource],
+      );
+      lastUpdatedAt = change.timestamp;
+    }
+
+    return amountAt(timestamp);
+  };
 
   return {
-    nextState: {
-      wood: {
-        amount: wood.currentAmount,
-        lastUpdatedAt: wood.lastEffectiveUpdate,
-      },
-      clay: {
-        amount: clay.currentAmount,
-        lastUpdatedAt: clay.lastEffectiveUpdate,
-      },
-      iron: {
-        amount: iron.currentAmount,
-        lastUpdatedAt: iron.lastEffectiveUpdate,
-      },
-      wheat: {
-        amount: wheat.currentAmount,
-        lastUpdatedAt: wheat.lastEffectiveUpdate,
-      },
-    },
-    snapshot: {
-      wood: wood.currentAmount,
-      clay: clay.currentAmount,
-      iron: iron.currentAmount,
-      wheat: wheat.currentAmount,
-    },
+    wood: projectResource('wood'),
+    clay: projectResource('clay'),
+    iron: projectResource('iron'),
+    wheat: projectResource('wheat'),
   };
+};
+
+const getMissingResources = (
+  [wood, clay, iron, wheat]: number[],
+  available: Resources,
+): [number, number, number, number] => [
+  Math.max(0, wood - available.wood),
+  Math.max(0, clay - available.clay),
+  Math.max(0, iron - available.iron),
+  Math.max(0, wheat - available.wheat),
+];
+
+const hasAny = (amounts: number[]) => amounts.some((amount) => amount > 0);
+
+const getLateDelivery = (
+  deliveries: IncomingDelivery[],
+  missingResources: [number, number, number, number],
+  startsAt: number,
+): ScheduledBuildingUpgradeReadiness['lateDelivery'] => {
+  const [wood, clay, iron, wheat] = missingResources;
+
+  for (const { arrivesAt, resources } of deliveries) {
+    if (arrivesAt < startsAt) {
+      continue;
+    }
+
+    const missingResourcesDelivered: [number, number, number, number] = [
+      wood > 0 ? resources.wood : 0,
+      clay > 0 ? resources.clay : 0,
+      iron > 0 ? resources.iron : 0,
+      wheat > 0 ? resources.wheat : 0,
+    ];
+
+    if (hasAny(missingResourcesDelivered)) {
+      return {
+        resources: missingResourcesDelivered,
+        lateBy: arrivesAt - startsAt,
+      };
+    }
+  }
+
+  return undefined;
 };
 
 const buildQueueLanes = (
@@ -241,6 +292,7 @@ export const projectScheduledBuildingUpgradesReadiness = ({
   warehouseCapacity,
   granaryCapacity,
   buildingDurationModifier,
+  deliveries = [],
   now,
   isFreeBuildingConstructionEnabled = false,
   isInstantBuildingConstructionEnabled = false,
@@ -260,12 +312,34 @@ export const projectScheduledBuildingUpgradesReadiness = ({
   const lanes = buildQueueLanes(activeUpgrades, scheduledUpgrades, tribe, now);
   const cancelledFieldIds = new Set<BuildingField['id']>();
 
-  let resourceState: SimulatedResourceState = {
-    wood: { amount: baseResources.wood, lastUpdatedAt: baseTimestamp },
-    clay: { amount: baseResources.clay, lastUpdatedAt: baseTimestamp },
-    iron: { amount: baseResources.iron, lastUpdatedAt: baseTimestamp },
-    wheat: { amount: baseResources.wheat, lastUpdatedAt: baseTimestamp },
+  const storage: StorageSnapshot = {
+    baseResources,
+    baseTimestamp,
+    hourlyProduction,
+    warehouseCapacity,
+    granaryCapacity,
   };
+  // Anything that arrived by the base timestamp is already in storage.
+  const pendingDeliveries = deliveries.filter(
+    ({ arrivesAt }) => arrivesAt > baseTimestamp,
+  );
+  const upgradeCosts: ResourceChange[] = [];
+
+  const projectWithDeliveries = (
+    includedDeliveries: IncomingDelivery[],
+    timestamp: number,
+  ) =>
+    projectResourcesAt(
+      storage,
+      [
+        ...upgradeCosts,
+        ...includedDeliveries.map(({ arrivesAt, resources }) => ({
+          timestamp: arrivesAt,
+          resources,
+        })),
+      ].toSorted((a, b) => a.timestamp - b.timestamp),
+      timestamp,
+    );
 
   while (true) {
     const lane = getNextLane(lanes);
@@ -282,15 +356,15 @@ export const projectScheduledBuildingUpgradesReadiness = ({
 
     const { upgrade } = nextItem;
     const startsAt = lane.availableAt;
-    const { nextState, snapshot: projectedResourcesAtStart } =
-      advanceResourcesTo(
-        resourceState,
-        startsAt,
-        hourlyProduction,
-        warehouseCapacity,
-        granaryCapacity,
-      );
-    resourceState = nextState;
+    // An upgrade is cancelled if it cannot be paid for when its slot opens, so
+    // later deliveries do not help.
+    const timelyDeliveries = pendingDeliveries.filter(
+      ({ arrivesAt }) => arrivesAt < startsAt,
+    );
+    const projectedResourcesAtStart = projectWithDeliveries(
+      timelyDeliveries,
+      startsAt,
+    );
 
     if (cancelledFieldIds.has(upgrade.buildingFieldId)) {
       readinessById.set(upgrade.id, {
@@ -303,22 +377,21 @@ export const projectScheduledBuildingUpgradesReadiness = ({
       continue;
     }
 
-    const [woodCost, clayCost, ironCost, wheatCost] =
-      calculateBuildingCostForLevel(upgrade.buildingId, upgrade.level);
+    const cost = isFreeBuildingConstructionEnabled
+      ? [0, 0, 0, 0]
+      : calculateBuildingCostForLevel(upgrade.buildingId, upgrade.level);
+    const missingResources = getMissingResources(
+      cost,
+      projectedResourcesAtStart,
+    );
 
-    const missingResources: [number, number, number, number] =
-      isFreeBuildingConstructionEnabled
-        ? [0, 0, 0, 0]
-        : [
-            Math.max(0, woodCost - projectedResourcesAtStart.wood),
-            Math.max(0, clayCost - projectedResourcesAtStart.clay),
-            Math.max(0, ironCost - projectedResourcesAtStart.iron),
-            Math.max(0, wheatCost - projectedResourcesAtStart.wheat),
-          ];
+    if (hasAny(missingResources)) {
+      const lateDelivery = getLateDelivery(
+        pendingDeliveries,
+        missingResources,
+        startsAt,
+      );
 
-    const hasMissingResources = missingResources.some((amount) => amount > 0);
-
-    if (hasMissingResources) {
       cancelledFieldIds.add(upgrade.buildingFieldId);
       readinessById.set(upgrade.id, {
         id: upgrade.id,
@@ -326,29 +399,32 @@ export const projectScheduledBuildingUpgradesReadiness = ({
         startsAt,
         projectedResourcesAtStart,
         missingResources,
+        ...(lateDelivery && { lateDelivery }),
       });
       continue;
     }
 
+    const requiredDeliveryCount = timelyDeliveries.findIndex(
+      (_, count) =>
+        !hasAny(
+          getMissingResources(
+            cost,
+            projectWithDeliveries(timelyDeliveries.slice(0, count), startsAt),
+          ),
+        ),
+    );
+    // No shorter list of deliveries is enough, so the last one is needed too.
+    const lastRequiredDelivery =
+      requiredDeliveryCount === -1
+        ? timelyDeliveries.at(-1)
+        : timelyDeliveries[requiredDeliveryCount - 1];
+
     if (!isFreeBuildingConstructionEnabled) {
-      resourceState = {
-        wood: {
-          amount: Math.max(0, projectedResourcesAtStart.wood - woodCost),
-          lastUpdatedAt: startsAt,
-        },
-        clay: {
-          amount: Math.max(0, projectedResourcesAtStart.clay - clayCost),
-          lastUpdatedAt: startsAt,
-        },
-        iron: {
-          amount: Math.max(0, projectedResourcesAtStart.iron - ironCost),
-          lastUpdatedAt: startsAt,
-        },
-        wheat: {
-          amount: Math.max(0, projectedResourcesAtStart.wheat - wheatCost),
-          lastUpdatedAt: startsAt,
-        },
-      };
+      const [wood, clay, iron, wheat] = cost;
+      upgradeCosts.push({
+        timestamp: startsAt,
+        resources: { wood: -wood, clay: -clay, iron: -iron, wheat: -wheat },
+      });
     }
 
     const duration = isInstantBuildingConstructionEnabled
@@ -364,6 +440,9 @@ export const projectScheduledBuildingUpgradesReadiness = ({
       startsAt,
       projectedResourcesAtStart,
       missingResources: [0, 0, 0, 0],
+      ...(lastRequiredDelivery && {
+        reliesOnDeliveryAt: lastRequiredDelivery.arrivesAt,
+      }),
     });
   }
 
@@ -389,6 +468,12 @@ export const useScheduledBuildingUpgradeReadiness = (
   const { total: buildingDurationModifier } =
     useComputedEffect('buildingDuration');
   const { developerSettings } = useDeveloperSettings();
+  const deliveries = useIncomingDeliveries();
+  // Tooltips count down in minutes, so the queue does not re-render each second.
+  // Rounded up here so that rounding the time left does not add a minute.
+  const currentMinute = useSyncExternalStore(subscribeToTimer, () =>
+    Math.ceil(getCurrentTime() / MINUTE_MS),
+  );
 
   const activeUpgrades = useMemo<ActiveBuildingUpgradeSlot[]>(() => {
     const active: ActiveBuildingUpgradeSlot[] = [];
@@ -442,6 +527,7 @@ export const useScheduledBuildingUpgradeReadiness = (
         warehouseCapacity,
         granaryCapacity,
         buildingDurationModifier,
+        deliveries,
         now: getCurrentTime(),
         isFreeBuildingConstructionEnabled,
         isInstantBuildingConstructionEnabled,
@@ -462,6 +548,7 @@ export const useScheduledBuildingUpgradeReadiness = (
       warehouseCapacity,
       granaryCapacity,
       buildingDurationModifier,
+      deliveries,
       isFreeBuildingConstructionEnabled,
       isInstantBuildingConstructionEnabled,
     ],
@@ -481,8 +568,60 @@ export const useScheduledBuildingUpgradeReadiness = (
 
   const getReadinessTooltip = useCallback(
     (readiness?: ScheduledBuildingUpgradeReadiness): string | undefined => {
-      if (!readiness || readiness.status === 'ready') {
+      const formatMinutes = (milliseconds: number) =>
+        formatDuration(
+          Math.max(1, Math.ceil(milliseconds / MINUTE_MS)) * MINUTE_MS,
+          intl,
+          { omitZeroSeconds: true },
+        );
+
+      const formatResources = ([
+        woodAmount,
+        clayAmount,
+        ironAmount,
+        wheatAmount,
+      ]: [number, number, number, number]) => {
+        const parts: string[] = [];
+
+        if (woodAmount > 0) {
+          parts.push(
+            t('{{amount}} wood', { amount: formatNumber(woodAmount) }),
+          );
+        }
+
+        if (clayAmount > 0) {
+          parts.push(
+            t('{{amount}} clay', { amount: formatNumber(clayAmount) }),
+          );
+        }
+
+        if (ironAmount > 0) {
+          parts.push(
+            t('{{amount}} iron', { amount: formatNumber(ironAmount) }),
+          );
+        }
+
+        if (wheatAmount > 0) {
+          parts.push(
+            t('{{amount}} wheat', { amount: formatNumber(wheatAmount) }),
+          );
+        }
+
+        return intl.list.format(parts);
+      };
+
+      if (!readiness) {
         return undefined;
+      }
+
+      if (readiness.status === 'ready') {
+        return readiness.reliesOnDeliveryAt === undefined
+          ? undefined
+          : t('Relies on a delivery arriving in {{time}}.', {
+              time: formatMinutes(
+                readiness.reliesOnDeliveryAt - currentMinute * MINUTE_MS,
+              ),
+            });
       }
 
       if (readiness.status === 'cancelled-by-earlier-upgrade') {
@@ -491,42 +630,23 @@ export const useScheduledBuildingUpgradeReadiness = (
         );
       }
 
-      const [woodDiff, clayDiff, ironDiff, wheatDiff] =
-        readiness.missingResources;
-      const missingParts: string[] = [];
-
-      if (woodDiff > 0) {
-        missingParts.push(
-          t('{{amount}} wood', { amount: formatNumber(woodDiff) }),
-        );
-      }
-
-      if (clayDiff > 0) {
-        missingParts.push(
-          t('{{amount}} clay', { amount: formatNumber(clayDiff) }),
-        );
-      }
-
-      if (ironDiff > 0) {
-        missingParts.push(
-          t('{{amount}} iron', { amount: formatNumber(ironDiff) }),
-        );
-      }
-
-      if (wheatDiff > 0) {
-        missingParts.push(
-          t('{{amount}} wheat', { amount: formatNumber(wheatDiff) }),
-        );
-      }
-
-      return t(
+      const shortfall = t(
         'Not enough resources when this starts. Projected shortfall: {{resources}}.',
-        {
-          resources: intl.list.format(missingParts),
-        },
+        { resources: formatResources(readiness.missingResources) },
       );
+
+      if (!readiness.lateDelivery) {
+        return shortfall;
+      }
+
+      const { resources, lateBy } = readiness.lateDelivery;
+
+      return `${shortfall} ${t(
+        'A delivery of {{resources}} arrives {{time}} too late.',
+        { resources: formatResources(resources), time: formatMinutes(lateBy) },
+      )}`;
     },
-    [intl, t],
+    [currentMinute, intl, t],
   );
 
   return {

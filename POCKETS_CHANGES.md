@@ -205,3 +205,4 @@
 - Clear a cancelled new building from the construction queue straight away
 - Refuse new buildings the village cannot afford and clear stuck ones that froze the world
 - Show incoming, outgoing and returning merchants in the movement strip
+- Count incoming merchants, loot and gathering trips in construction queue shortfall warnings
