@@ -67,7 +67,7 @@ const ResourceFilterCheckbox = ({
         className="min-w-0 flex-1 cursor-pointer justify-between gap-3"
         htmlFor={id}
       >
-        <span className="truncate">{label}</span>
+        <span className="truncate leading-5">{label}</span>
         <span className="text-muted-foreground grayscale">{children}</span>
       </Label>
     </div>
