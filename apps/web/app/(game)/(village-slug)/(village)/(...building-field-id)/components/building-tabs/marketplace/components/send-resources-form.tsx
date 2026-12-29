@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from 'app/components/icon';
+import type { Resources } from '@pillage-first/types/models/resource';
 import { Text } from 'app/components/text';
 import { Button } from 'app/components/ui/button';
 import { Dialog, DialogContent, DialogFooter } from 'app/components/ui/dialog';
@@ -15,10 +15,16 @@ import { Slider } from 'app/components/ui/slider';
 import { useIntl } from 'app/hooks/use-intl';
 import { formatTime } from 'app/utils/time';
 import { useSendResourcesForm } from '../hooks/use-send-resources-form';
-import { getTotalResources, resourceTypes } from '../utils/resources';
-import { getOverflow } from '../utils/target-room';
+import {
+  getLowerResources,
+  getTotalResources,
+  resourceTypes,
+} from '../utils/resources';
+import { getFillAllocation, getOverflow } from '../utils/target-room';
 import type { VillageOption } from '../utils/villages';
 import { ResourceTransferConfirmationContent } from './confirmation-modal';
+import { QueueImpactWarning } from './queue-impact-warning';
+import { ResourceAmounts } from './resource-amounts';
 import { ResourceSelector } from './resource-selector';
 import { TargetVillageSelector } from './target-village-selector';
 
@@ -48,6 +54,7 @@ export const SendResourcesFormContent = ({
   const { formatNumber } = useIntl();
   const { t } = useTranslation();
   const {
+    affectedUpgrades,
     availableMerchantAmount,
     availableResources,
     canSubmit,
@@ -58,6 +65,7 @@ export const SendResourcesFormContent = ({
     merchantAmount,
     onFormSubmit,
     repeatCount,
+    safeResources,
     selectedResources,
     targetRoom,
     targetVillage,
@@ -73,6 +81,36 @@ export const SendResourcesFormContent = ({
   const hasOverflow = overflow !== null && getTotalResources(overflow) > 0;
   const hasReservedRoom =
     targetRoom !== null && getTotalResources(targetRoom.reserved) > 0;
+
+  const reducedResources = safeResources
+    ? getLowerResources(selectedResources, safeResources)
+    : selectedResources;
+
+  // Refills the space the reduction freed, never more than was selected.
+  const rebalancedResources =
+    safeResources && targetRoom
+      ? getFillAllocation({
+          availableResources: getLowerResources(
+            availableResources,
+            safeResources,
+          ),
+          minimumResources: reducedResources,
+          targetRoom,
+          totalCapacity: totalSelectedResources,
+        })
+      : null;
+  const canRebalance =
+    rebalancedResources !== null &&
+    getTotalResources(rebalancedResources) >
+      getTotalResources(reducedResources);
+
+  const applyResources = (resources: Resources) => {
+    for (const resource of resourceTypes) {
+      form.setValue(`resources.${resource}`, resources[resource], {
+        shouldValidate: true,
+      });
+    }
+  };
 
   const disabledReason = (() => {
     if (canSubmit) {
@@ -115,6 +153,7 @@ export const SendResourcesFormContent = ({
           <ResourceSelector
             availableResources={availableResources}
             merchantCapacity={merchant.merchantCapacity}
+            safeResources={safeResources}
             selectedResources={selectedResources}
             targetRoom={targetRoom}
             totalCapacity={totalCapacity}
@@ -145,6 +184,15 @@ export const SendResourcesFormContent = ({
             )}
           </div>
 
+          {affectedUpgrades.length > 0 && (
+            <QueueImpactWarning
+              affectedUpgrades={affectedUpgrades}
+              onApply={applyResources}
+              reducedResources={reducedResources}
+              rebalancedResources={canRebalance ? rebalancedResources : null}
+            />
+          )}
+
           {hasOverflow && (
             <div
               role="status"
@@ -155,21 +203,7 @@ export const SendResourcesFormContent = ({
                   villageName: targetVillage?.name,
                 })}
               </span>
-              {resourceTypes
-                .filter((resource) => overflow[resource] > 0)
-                .map((resource) => (
-                  <span
-                    key={resource}
-                    className="flex items-center gap-1 font-medium"
-                  >
-                    <Icon
-                      type={resource}
-                      className="size-4"
-                    />
-                    <span className="sr-only">{t(`ICONS.${resource}`)}</span>
-                    {formatNumber(overflow[resource])}
-                  </span>
-                ))}
+              <ResourceAmounts resources={overflow} />
             </div>
           )}
 

@@ -117,6 +117,24 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
   - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/components/send-resources-form.tsx`
   - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/utils/__tests__/target-room.test.ts`
 
+### Build Queue Protection When Sending Resources
+
+- **What changed:** The send resources form warns when a shipment would leave the sending village short for queued upgrades, and by how much. **Reduce to protect queue** and **Reduce and rebalance** fix it in one click, and **Fill to capacity** and **Split evenly** keep back what the queue needs.
+- **Why it helps:** A queued upgrade that can't be paid for when its slot opens is cancelled, along with later queued levels on the same field.
+- **How it works:**
+  - Runs the construction queue projection with and without the shipment. Upgrades that already fall short are not blamed on it.
+  - **Reduce to protect queue** lowers each resource to the most that can leave without cancelling any queued upgrade. **Reduce and rebalance** also refills the freed space with other resources, within what the queue, stock and target can take.
+  - When a fill keeps resources back, a note says how much, with a **Fill anyway** button. Typed amounts are never capped.
+  - Every **Repeat** trip is counted. Later troop training, trade routes and upgrades that are not queued are not.
+- **Key files:**
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/utils/queue-impact.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/hooks/use-queue-impact.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/components/queue-impact-warning.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/components/resource-selector.tsx`
+  - `apps/web/app/(game)/(village-slug)/hooks/use-scheduled-building-upgrade-readiness.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/utils/__tests__/queue-impact.test.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/(...building-field-id)/components/building-tabs/marketplace/components/__tests__/resource-selector.test.tsx`
+
 ### Projected Resource Readiness Warnings on Scheduled Upgrades
 
 - **What changed:** Added projected resource readiness warnings to scheduled building upgrades in both the Construction Queue HUD card and the Village Overview construction table.

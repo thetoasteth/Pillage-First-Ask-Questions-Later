@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type {
@@ -13,17 +13,27 @@ import { Input } from 'app/components/ui/input';
 import { useIntl } from 'app/hooks/use-intl';
 import {
   clampResourceAmount,
+  emptyResources,
+  getEvenSplit,
+  getLowerResources,
   getResourceInputMax,
   getTotalResources,
   resourceTypes,
 } from '../utils/resources';
 import type { MarketplaceSendResourcesFormValues } from '../utils/schema';
-import { getFillAllocation, type TargetRoom } from '../utils/target-room';
+import {
+  getFillAllocation,
+  getOverflow,
+  type TargetRoom,
+} from '../utils/target-room';
+import { ResourceAmounts } from './resource-amounts';
 
 type ResourceSelectorProps = {
   availableLabel?: string;
   availableResources: ResourcesType;
   merchantCapacity: number;
+  // The most that can leave without cancelling a queued upgrade.
+  safeResources?: ResourcesType | null;
   selectedResources: ResourcesType;
   // Leave undefined to hide the room figures; null means not known yet.
   targetRoom?: TargetRoom | null;
@@ -34,6 +44,7 @@ export const ResourceSelector = ({
   availableLabel,
   availableResources,
   merchantCapacity,
+  safeResources,
   selectedResources,
   targetRoom,
   totalCapacity,
@@ -42,6 +53,10 @@ export const ResourceSelector = ({
   const { t } = useTranslation();
   const idPrefix = useId();
   const form = useFormContext<MarketplaceSendResourcesFormValues>();
+  const [lastFill, setLastFill] = useState<{
+    allocation: ResourcesType;
+    full: ResourcesType;
+  } | null>(null);
   const resolvedAvailableLabel = availableLabel ?? t('Available');
 
   const setResourceAmount = (resource: Resource, value: number) => {
@@ -65,80 +80,62 @@ export const ResourceSelector = ({
   const totalAvailable = getTotalResources(availableResources);
   const totalSelected = getTotalResources(selectedResources);
 
-  const splitEvenly = () => {
-    const allocation: ResourcesType = { wood: 0, clay: 0, iron: 0, wheat: 0 };
-    let remainingCapacity = totalCapacity;
-    let activeResources = resourceTypes.filter(
-      (resource) => availableResources[resource] > 0,
-    );
-
-    while (remainingCapacity > 0 && activeResources.length > 0) {
-      const share = Math.floor(remainingCapacity / activeResources.length);
-
-      if (share === 0) {
-        for (const resource of activeResources) {
-          if (remainingCapacity <= 0) {
-            break;
-          }
-          const add = Math.min(
-            1,
-            availableResources[resource] - allocation[resource],
-          );
-          if (add > 0) {
-            allocation[resource] += add;
-            remainingCapacity -= add;
-          }
-        }
-        break;
-      }
-
-      let madeProgress = false;
-      const nextActive: Resource[] = [];
-
-      for (const resource of activeResources) {
-        const room = availableResources[resource] - allocation[resource];
-        const add = Math.min(share, room);
-        if (add > 0) {
-          allocation[resource] += add;
-          remainingCapacity -= add;
-          madeProgress = true;
-        }
-        if (availableResources[resource] - allocation[resource] > 0) {
-          nextActive.push(resource);
-        }
-      }
-
-      if (!madeProgress) {
-        break;
-      }
-
-      activeResources = nextActive;
-    }
-
+  const applyAllocation = (allocation: ResourcesType) => {
     for (const resource of resourceTypes) {
       setResourceAmount(resource, allocation[resource]);
     }
   };
 
-  const fillAllocation = targetRoom
+  // One-click fills leave the build queue enough to go ahead. `full` is the
+  // same fill without that limit, for the "Fill anyway" button.
+  const fillWithin = (
+    getAllocation: (limits: ResourcesType) => ResourcesType,
+  ) => {
+    const full = getAllocation(availableResources);
+    const allocation = safeResources
+      ? getAllocation(getLowerResources(availableResources, safeResources))
+      : full;
+
+    applyAllocation(allocation);
+    setLastFill({ allocation, full });
+  };
+
+  const splitEvenly = () => {
+    fillWithin((limits) => getEvenSplit(limits, totalCapacity));
+  };
+
+  const fullFillAllocation = targetRoom
     ? getFillAllocation({ availableResources, targetRoom, totalCapacity })
     : null;
 
   const fillToCapacity = () => {
-    if (!fillAllocation) {
+    if (!targetRoom) {
       return;
     }
 
-    for (const resource of resourceTypes) {
-      setResourceAmount(resource, fillAllocation[resource]);
-    }
+    fillWithin((limits) =>
+      getFillAllocation({
+        availableResources: limits,
+        targetRoom,
+        totalCapacity,
+      }),
+    );
   };
 
   const clearAll = () => {
-    for (const resource of resourceTypes) {
-      setResourceAmount(resource, 0);
-    }
+    applyAllocation(emptyResources);
+    setLastFill(null);
   };
+
+  // Hidden again as soon as an amount is edited.
+  const keptBack =
+    lastFill &&
+    resourceTypes.every(
+      (resource) =>
+        selectedResources[resource] === lastFill.allocation[resource],
+    )
+      ? getOverflow(lastFill.full, lastFill.allocation)
+      : emptyResources;
 
   return (
     <div className="flex flex-col gap-3">
@@ -149,7 +146,7 @@ export const ResourceSelector = ({
             variant="outline"
             size="sm"
             disabled={
-              !fillAllocation || getTotalResources(fillAllocation) === 0
+              !fullFillAllocation || getTotalResources(fullFillAllocation) === 0
             }
             onClick={fillToCapacity}
           >
@@ -281,6 +278,26 @@ export const ResourceSelector = ({
           );
         })}
       </div>
+      {lastFill && getTotalResources(keptBack) > 0 && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums"
+        >
+          <span>{t('Kept back for your build queue:')}</span>
+          <ResourceAmounts resources={keptBack} />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              applyAllocation(lastFill.full);
+              setLastFill(null);
+            }}
+          >
+            {t('Fill anyway')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

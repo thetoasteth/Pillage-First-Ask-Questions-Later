@@ -111,6 +111,8 @@ export const getOverflow = (
 
 type GetFillAllocationArgs = {
   availableResources: Resources;
+  // Amounts already chosen, which are kept and only added to.
+  minimumResources?: Resources;
   targetRoom: Pick<TargetRoom, 'capacity' | 'fillRoom'>;
   totalCapacity: number;
 };
@@ -119,6 +121,7 @@ type GetFillAllocationArgs = {
 // lowest at the target, relative to its storage, are topped up first.
 export const getFillAllocation = ({
   availableResources,
+  minimumResources = emptyResources,
   targetRoom: { capacity, fillRoom },
   totalCapacity,
 }: GetFillAllocationArgs): Resources => {
@@ -126,7 +129,7 @@ export const getFillAllocation = ({
 
   for (const resource of resourceTypes) {
     limits[resource] = Math.max(
-      0,
+      minimumResources[resource],
       Math.floor(Math.min(availableResources[resource], fillRoom[resource])),
     );
   }
@@ -143,7 +146,10 @@ export const getFillAllocation = ({
 
       allocation[resource] = Math.min(
         limits[resource],
-        Math.max(0, Math.floor(level * capacity[resource] - stored)),
+        Math.max(
+          minimumResources[resource],
+          Math.floor(level * capacity[resource] - stored),
+        ),
       );
     }
 

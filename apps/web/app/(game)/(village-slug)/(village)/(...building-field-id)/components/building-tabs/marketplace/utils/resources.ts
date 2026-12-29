@@ -46,6 +46,52 @@ export const getResourceInputMax = ({
   return Math.min(availableResources[resource], remainingCapacity);
 };
 
+export const getEvenSplit = (
+  availableResources: ResourcesType,
+  totalCapacity: number,
+): ResourcesType => {
+  const allocation = { ...emptyResources };
+  let remainingCapacity = totalCapacity;
+  let activeResources: Resource[] = resourceTypes.filter(
+    (resource) => availableResources[resource] > 0,
+  );
+
+  while (remainingCapacity > 0 && activeResources.length > 0) {
+    // At the end, the last few units go out one at a time.
+    const share = Math.max(
+      1,
+      Math.floor(remainingCapacity / activeResources.length),
+    );
+
+    for (const resource of activeResources) {
+      const add = Math.min(
+        share,
+        remainingCapacity,
+        availableResources[resource] - allocation[resource],
+      );
+
+      allocation[resource] += add;
+      remainingCapacity -= add;
+    }
+
+    activeResources = activeResources.filter(
+      (resource) => allocation[resource] < availableResources[resource],
+    );
+  }
+
+  return allocation;
+};
+
+export const getLowerResources = (
+  a: ResourcesType,
+  b: ResourcesType,
+): ResourcesType => ({
+  wood: Math.min(a.wood, b.wood),
+  clay: Math.min(a.clay, b.clay),
+  iron: Math.min(a.iron, b.iron),
+  wheat: Math.min(a.wheat, b.wheat),
+});
+
 export const clampResourceAmount = (value: string, maxAmount: number) => {
   if (value === '') {
     return 0;

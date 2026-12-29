@@ -23,6 +23,7 @@ import {
 import type { MarketplaceSendResourcesFormValues } from '../utils/schema';
 import type { VillageOption } from '../utils/villages';
 import { useMarketplaceMerchants } from './use-marketplace-merchants';
+import { useQueueImpact } from './use-queue-impact';
 import { useTargetVillageRoom } from './use-target-village-room';
 
 type UseSendResourcesFormOptions = {
@@ -130,6 +131,12 @@ export const useSendResourcesForm = ({
     targetVillageId: targetVillage?.id,
   });
 
+  const { affectedUpgrades, safeResources } = useQueueImpact({
+    duration,
+    repeatCount,
+    selectedResources,
+  });
+
   const hasEnoughResources = resourceTypes.every(
     (resource) => selectedResources[resource] <= availableResources[resource],
   );
@@ -194,6 +201,7 @@ export const useSendResourcesForm = ({
   };
 
   return {
+    affectedUpgrades,
     availableResources,
     availableMerchantAmount,
     canSubmit,
@@ -209,6 +217,7 @@ export const useSendResourcesForm = ({
     onConfirm: transferResources,
     onFormSubmit,
     repeatCount,
+    safeResources,
     selectedResources,
     targetRoom,
     targetVillage,

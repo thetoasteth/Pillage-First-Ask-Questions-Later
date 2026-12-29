@@ -58,9 +58,18 @@ export type ProjectScheduledBuildingUpgradesReadinessArgs = {
   buildingDurationModifier: number;
   // Sorted by arrival.
   deliveries?: IncomingDelivery[];
+  // Resources that would leave the village, sorted by departure.
+  departures?: ResourceDeparture[];
   now: number;
   isFreeBuildingConstructionEnabled?: boolean;
   isInstantBuildingConstructionEnabled?: boolean;
+};
+
+export type ResourceDeparture = {
+  leavesAt: number;
+  resources: Resources;
+  // Repeat trips stop at the first one the village cannot pay for.
+  isSkippedWhenUnaffordable?: boolean;
 };
 
 type ResourceChange = {
@@ -290,6 +299,7 @@ export const projectScheduledBuildingUpgradesReadiness = ({
   granaryCapacity,
   buildingDurationModifier,
   deliveries = [],
+  departures = [],
   now,
   isFreeBuildingConstructionEnabled = false,
   isInstantBuildingConstructionEnabled = false,
@@ -320,7 +330,9 @@ export const projectScheduledBuildingUpgradesReadiness = ({
   const pendingDeliveries = deliveries.filter(
     ({ arrivesAt }) => arrivesAt > baseTimestamp,
   );
-  const upgradeCosts: ResourceChange[] = [];
+  // Upgrade costs and departures.
+  const spending: ResourceChange[] = [];
+  const pendingDepartures = [...departures];
 
   const projectWithDeliveries = (
     includedDeliveries: IncomingDelivery[],
@@ -329,7 +341,7 @@ export const projectScheduledBuildingUpgradesReadiness = ({
     projectResourcesAt(
       storage,
       [
-        ...upgradeCosts,
+        ...spending,
         ...includedDeliveries.map(({ arrivesAt, resources }) => ({
           timestamp: arrivesAt,
           resources,
@@ -337,6 +349,34 @@ export const projectScheduledBuildingUpgradesReadiness = ({
       ].toSorted((a, b) => a.timestamp - b.timestamp),
       timestamp,
     );
+
+  const sendDeparturesUntil = (timestamp: number) => {
+    while (
+      pendingDepartures.length > 0 &&
+      pendingDepartures[0].leavesAt <= timestamp
+    ) {
+      const { leavesAt, resources, isSkippedWhenUnaffordable } =
+        pendingDepartures.shift()!;
+      const { wood, clay, iron, wheat } = resources;
+
+      if (isSkippedWhenUnaffordable) {
+        const available = projectWithDeliveries(
+          pendingDeliveries.filter(({ arrivesAt }) => arrivesAt < leavesAt),
+          leavesAt,
+        );
+
+        if (hasAny(getMissingResources([wood, clay, iron, wheat], available))) {
+          pendingDepartures.length = 0;
+          return;
+        }
+      }
+
+      spending.push({
+        timestamp: leavesAt,
+        resources: { wood: -wood, clay: -clay, iron: -iron, wheat: -wheat },
+      });
+    }
+  };
 
   while (true) {
     const lane = getNextLane(lanes);
@@ -353,6 +393,10 @@ export const projectScheduledBuildingUpgradesReadiness = ({
 
     const { upgrade } = nextItem;
     const startsAt = lane.availableAt;
+
+    // Lanes are taken in order of start time, so nothing leaves out of turn.
+    sendDeparturesUntil(startsAt);
+
     // An upgrade is cancelled if it cannot be paid for when its slot opens, so
     // later deliveries do not help.
     const timelyDeliveries = pendingDeliveries.filter(
@@ -418,7 +462,7 @@ export const projectScheduledBuildingUpgradesReadiness = ({
 
     if (!isFreeBuildingConstructionEnabled) {
       const [wood, clay, iron, wheat] = cost;
-      upgradeCosts.push({
+      spending.push({
         timestamp: startsAt,
         resources: { wood: -wood, clay: -clay, iron: -iron, wheat: -wheat },
       });
@@ -446,12 +490,13 @@ export const projectScheduledBuildingUpgradesReadiness = ({
   return readinessById;
 };
 
-export const useScheduledBuildingUpgradeReadiness = (
+// Everything the projection needs about the current village's queue and storage.
+export const useBuildingQueueProjectionInput = (
   scheduledUpgradesOverride?: ScheduledBuildingUpgrade[],
-) => {
-  const { t } = useTranslation();
-  const intl = useIntl();
-  const { formatNumber } = intl;
+): Omit<
+  ProjectScheduledBuildingUpgradesReadinessArgs,
+  'departures' | 'now'
+> => {
   const { currentVillage } = useCurrentVillage();
   const tribe = useTribe();
   const { buildingUpgradeEvents } = use(CurrentVillageBuildingQueueContext);
@@ -467,11 +512,6 @@ export const useScheduledBuildingUpgradeReadiness = (
     useComputedEffect('buildingDuration');
   const { developerSettings } = useDeveloperSettings();
   const deliveries = useIncomingDeliveries();
-  // Tooltips count down in minutes, so the queue does not re-render each second.
-  // Rounded up here so that rounding the time left does not add a minute.
-  const currentMinute = useSyncExternalStore(subscribeToTimer, () =>
-    Math.ceil(getCurrentTime() / MINUTE_MS),
-  );
 
   const activeUpgrades = useMemo<ActiveBuildingUpgradeSlot[]>(() => {
     const active: ActiveBuildingUpgradeSlot[] = [];
@@ -508,28 +548,26 @@ export const useScheduledBuildingUpgradeReadiness = (
     isInstantBuildingConstructionEnabled,
   } = developerSettings;
 
-  const readinessById = useMemo(
-    () =>
-      projectScheduledBuildingUpgradesReadiness({
-        activeUpgrades,
-        scheduledUpgrades,
-        tribe,
-        baseResources: { wood, clay, iron, wheat },
-        baseTimestamp: lastUpdatedAt,
-        hourlyProduction: {
-          wood: hourlyWoodProduction,
-          clay: hourlyClayProduction,
-          iron: hourlyIronProduction,
-          wheat: hourlyWheatProduction,
-        },
-        warehouseCapacity,
-        granaryCapacity,
-        buildingDurationModifier,
-        deliveries,
-        now: getCurrentTime(),
-        isFreeBuildingConstructionEnabled,
-        isInstantBuildingConstructionEnabled,
-      }),
+  return useMemo(
+    () => ({
+      activeUpgrades,
+      scheduledUpgrades,
+      tribe,
+      baseResources: { wood, clay, iron, wheat },
+      baseTimestamp: lastUpdatedAt,
+      hourlyProduction: {
+        wood: hourlyWoodProduction,
+        clay: hourlyClayProduction,
+        iron: hourlyIronProduction,
+        wheat: hourlyWheatProduction,
+      },
+      warehouseCapacity,
+      granaryCapacity,
+      buildingDurationModifier,
+      deliveries,
+      isFreeBuildingConstructionEnabled,
+      isInstantBuildingConstructionEnabled,
+    }),
     [
       activeUpgrades,
       scheduledUpgrades,
@@ -550,6 +588,31 @@ export const useScheduledBuildingUpgradeReadiness = (
       isFreeBuildingConstructionEnabled,
       isInstantBuildingConstructionEnabled,
     ],
+  );
+};
+
+export const useScheduledBuildingUpgradeReadiness = (
+  scheduledUpgradesOverride?: ScheduledBuildingUpgrade[],
+) => {
+  const { t } = useTranslation();
+  const intl = useIntl();
+  const { formatNumber } = intl;
+  const projectionInput = useBuildingQueueProjectionInput(
+    scheduledUpgradesOverride,
+  );
+  // Tooltips count down in minutes, so the queue does not re-render each second.
+  // Rounded up here so that rounding the time left does not add a minute.
+  const currentMinute = useSyncExternalStore(subscribeToTimer, () =>
+    Math.ceil(getCurrentTime() / MINUTE_MS),
+  );
+
+  const readinessById = useMemo(
+    () =>
+      projectScheduledBuildingUpgradesReadiness({
+        ...projectionInput,
+        now: getCurrentTime(),
+      }),
+    [projectionInput],
   );
 
   const atRiskCount = useMemo(() => {
