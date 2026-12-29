@@ -116,6 +116,11 @@ export const POCKET_LOCAL_SYNC_INTERVAL_MS = 2 * 60 * 1000;
 /** Quick debounced sync delay after player actions (3 seconds). */
 export const POCKET_ACTION_SYNC_DEBOUNCE_MS = 3 * 1000;
 
+/** Backoff between reconnect attempts while the Pocket server is unreachable. */
+export const POCKET_OFFLINE_RETRY_DELAYS_MS = [
+  5_000, 10_000, 20_000, 40_000, 60_000,
+] as const;
+
 /** Grace period after hiding a clean tab before auto-releasing its lease (15 seconds). */
 export const POCKET_HIDDEN_YIELD_DELAY_MS = 15 * 1000;
 

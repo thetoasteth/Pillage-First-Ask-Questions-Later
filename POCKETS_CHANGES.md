@@ -209,3 +209,4 @@
 - Add reputation badges, adventure survival warnings, and hero, combat simulator and training time fixes from upstream 0.4.93
 - Show the target village's room on arrival, warn about overflow and add Fill to capacity when sending resources
 - Warn when sending resources would cancel queued upgrades, with one-click fixes and fills that protect the queue
+- Reconnect and finish saving by itself after going offline, without waiting for the next action

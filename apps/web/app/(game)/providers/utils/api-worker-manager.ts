@@ -35,6 +35,7 @@ import {
   POCKET_ACTION_SYNC_DEBOUNCE_MS,
   POCKET_HIDDEN_YIELD_DELAY_MS,
   POCKET_LOCAL_SYNC_INTERVAL_MS,
+  POCKET_OFFLINE_RETRY_DELAYS_MS,
   resolveEffectivePlayMode,
   setLocalWorldSyncMeta,
   setPendingSyncToast,
@@ -71,6 +72,47 @@ const isWrite = (method: string) => !['GET', 'HEAD', 'QUERY'].includes(method);
 
 const failureStatus = (error: unknown) =>
   isPocketNetworkError(error) ? ('offline' as const) : ('error' as const);
+
+/**
+ * Retries with backoff while the Pocket server is unreachable. The browser's
+ * `online` event only covers the device's own connection, not a restarting
+ * server or a single dropped request.
+ */
+const createOfflineRetry = (retry: () => void) => {
+  let timer: number | null = null;
+  let attempt = 0;
+
+  const cancel = () => {
+    if (timer !== null) {
+      window.clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  return {
+    /** Drop the pending attempt but keep the current backoff. */
+    cancel,
+    /** Drop the pending attempt and start the backoff over. */
+    reset: () => {
+      cancel();
+      attempt = 0;
+    },
+    schedule: () => {
+      if (timer !== null) {
+        return;
+      }
+      const delay =
+        POCKET_OFFLINE_RETRY_DELAYS_MS[
+          Math.min(attempt, POCKET_OFFLINE_RETRY_DELAYS_MS.length - 1)
+        ];
+      attempt += 1;
+      timer = window.setTimeout(() => {
+        timer = null;
+        retry();
+      }, delay);
+    },
+  };
+};
 
 export type ApiWorkerHandle = {
   finishSession?: (restore?: RestoreRequest) => Promise<void>;
@@ -329,6 +371,36 @@ const createServerApiHandle = async (
     }
   };
 
+  const offlineRetry = createOfflineRetry(() => {
+    // A hidden tab reconnects from its visibility handler instead.
+    if (
+      isClosed ||
+      isClosing ||
+      hasConflict ||
+      document.visibilityState === 'hidden'
+    ) {
+      return;
+    }
+    if (finishing) {
+      offlineRetry.schedule();
+    } else if (yieldedWhileHidden || !leaseId) {
+      void resumeSession({ notifyIfChanged: true });
+    } else {
+      void verifyServerLease();
+    }
+  });
+
+  const reportFailure = (error: unknown, fallbackMessage: string) => {
+    const status = failureStatus(error);
+    updatePocketSyncState(serverSlug, {
+      lastError: error instanceof Error ? error.message : fallbackMessage,
+      status,
+    });
+    if (status === 'offline' && !isClosing) {
+      offlineRetry.schedule();
+    }
+  };
+
   updatePocketSyncState(serverSlug, {
     conflictDeviceName: undefined,
     conflictLease: undefined,
@@ -364,6 +436,7 @@ const createServerApiHandle = async (
       return;
     }
     clearHiddenYieldTimer();
+    offlineRetry.reset();
     yieldedWhileHidden = false;
     hasConflict = true;
     if (eventSource) {
@@ -481,6 +554,7 @@ const createServerApiHandle = async (
         yieldedWhileHidden = false;
         checkedIn = false;
         lastHeartbeatAt = Date.now();
+        offlineRetry.reset();
 
         startServerLeaseWatcher();
         if (listeners.size > 0) {
@@ -515,13 +589,7 @@ const createServerApiHandle = async (
         return true;
       } catch (error) {
         if (!hasConflict && !isClosed && !finishing) {
-          updatePocketSyncState(serverSlug, {
-            lastError:
-              error instanceof Error
-                ? error.message
-                : 'Unable to reconnect to Pocket server.',
-            status: failureStatus(error),
-          });
+          reportFailure(error, 'Unable to reconnect to Pocket server.');
         }
         return false;
       }
@@ -574,6 +642,7 @@ const createServerApiHandle = async (
       if (hasConflict || isClosed || isClosing || finishing) {
         return false;
       }
+      offlineRetry.reset();
       const ended = Date.now();
       const previousVersion = version;
       version = hb.version;
@@ -608,13 +677,7 @@ const createServerApiHandle = async (
         return false;
       }
       if (!hasConflict && !isClosed && !finishing) {
-        updatePocketSyncState(serverSlug, {
-          status: failureStatus(error),
-          lastError:
-            error instanceof Error
-              ? error.message
-              : 'Lease verification failed.',
-        });
+        reportFailure(error, 'Lease verification failed.');
       }
       return false;
     }
@@ -692,6 +755,7 @@ const createServerApiHandle = async (
   };
 
   const handleOnline = () => {
+    offlineRetry.reset();
     if (hasConflict) {
       void tryAutoResumeIfFree();
     } else if (yieldedWhileHidden) {
@@ -777,6 +841,7 @@ const createServerApiHandle = async (
     isClosing = true;
     isClosed = true;
     clearHiddenYieldTimer();
+    offlineRetry.reset();
     window.clearInterval(heartbeatTimer);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     window.removeEventListener('focus', handleFocus);
@@ -837,11 +902,7 @@ const createServerApiHandle = async (
           });
         }
         if (!hasConflict && !isClosed) {
-          updatePocketSyncState(serverSlug, {
-            lastError:
-              error instanceof Error ? error.message : 'Server request failed.',
-            status: failureStatus(error),
-          });
+          reportFailure(error, 'Server request failed.');
         }
         throw error;
       }
@@ -1297,6 +1358,25 @@ const createBorrowedWorldHandle = async (
       }
     };
 
+    const offlineRetry = createOfflineRetry(() => {
+      if (isClosed || isClosing || hasConflict) {
+        return;
+      }
+      // A hidden tab with nothing to save reconnects when it is shown again.
+      if (
+        document.visibilityState === 'hidden' &&
+        !isDirty &&
+        !hasPassiveChanges
+      ) {
+        return;
+      }
+      if (finishing || yielding || inFlightSync) {
+        offlineRetry.schedule();
+        return;
+      }
+      void runSync();
+    });
+
     const persistMeta = () => {
       return setLocalWorldSyncMeta({
         worldId,
@@ -1334,6 +1414,7 @@ const createBorrowedWorldHandle = async (
       yieldedWhileHidden = false;
       clearQuickSyncTimer();
       clearHiddenYieldTimer();
+      offlineRetry.reset();
       if (closeLeaseWatcher) {
         closeLeaseWatcher();
         closeLeaseWatcher = null;
@@ -1534,6 +1615,7 @@ const createBorrowedWorldHandle = async (
       const stale = () => isClosed || generation !== leaseGeneration;
       lastSyncAttemptAt = Date.now();
       clearQuickSyncTimer();
+      offlineRetry.cancel();
       let recovered = false;
 
       // A force action takes a fresh lease, then uses a normal versioned PUT.
@@ -1662,6 +1744,7 @@ const createBorrowedWorldHandle = async (
             hasPassiveChanges = false;
           }
           hasConflict = false;
+          offlineRetry.reset();
           startLeaseWatcher();
           if (!persistMeta()) {
             throw new Error(
@@ -1712,14 +1795,18 @@ const createBorrowedWorldHandle = async (
               serverVersion: error.version,
             });
           } else {
+            const status = hasConflict ? 'conflict' : failureStatus(error);
             updatePocketSyncState(serverSlug, {
               hasUnsyncedLocalChanges: isDirty,
               lastError:
                 error instanceof Error
                   ? error.message
                   : 'Unable to save the world.',
-              status: hasConflict ? 'conflict' : failureStatus(error),
+              status,
             });
+            if (status === 'offline' && !isClosing) {
+              offlineRetry.schedule();
+            }
           }
           return false;
         }
@@ -1850,6 +1937,7 @@ const createBorrowedWorldHandle = async (
     };
 
     const handleOnline = () => {
+      offlineRetry.reset();
       if (hasConflict && !isDirty) {
         void tryAutoResumeLocalIfFree();
       } else if (!hasConflict && !yielding) {
@@ -1916,7 +2004,9 @@ const createBorrowedWorldHandle = async (
       toast.info?.(pendingToast);
     }
 
-    if (forceImmediateUpload && !startedOffline) {
+    if (startedOffline) {
+      offlineRetry.schedule();
+    } else if (forceImmediateUpload) {
       void runSync({ checkHash: true });
     }
 
@@ -1929,6 +2019,7 @@ const createBorrowedWorldHandle = async (
         isClosing = true;
         clearQuickSyncTimer();
         clearHiddenYieldTimer();
+        offlineRetry.reset();
         window.clearInterval(syncTimer);
         document.removeEventListener(
           'visibilitychange',

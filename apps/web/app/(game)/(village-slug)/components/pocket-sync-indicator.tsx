@@ -453,7 +453,7 @@ const PocketSyncSettingsSectionInner = () => {
         >
           {syncState.lastError}{' '}
           {syncState.status === 'offline' && syncState.mode === 'local'
-            ? 'Local play can continue. Sync retries on reconnect.'
+            ? 'Local play can continue. Sync retries automatically.'
             : 'Check the save before switching devices.'}
         </div>
       )}

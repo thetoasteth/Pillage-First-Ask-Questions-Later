@@ -399,6 +399,89 @@ test('offline and storage errors block switching, then retry succeeds', async (t
   assert.equal(f.count(), 1);
 });
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
+const fireTimer = async (f, ms) => {
+  const run = f.timers.get(ms);
+  assert.equal(typeof run, 'function', `expected a ${ms} ms timer`);
+  f.timers.delete(ms);
+  run();
+  await settle();
+};
+const pendingRetries = (f) =>
+  sync.POCKET_OFFLINE_RETRY_DELAYS_MS.filter((ms) => f.timers.has(ms));
+const disconnect = () => {
+  throw new TypeError('network disconnected');
+};
+
+test('an offline save retries with backoff until it lands, without another edit', async (t) => {
+  const f = await fixture(t);
+  const a = await f.open();
+  await edit(a);
+  f.before = disconnect;
+  await fireTimer(f, sync.POCKET_ACTION_SYNC_DEBOUNCE_MS);
+  assert.equal(f.state().status, 'offline');
+  assert.deepEqual(pendingRetries(f), [5_000]);
+
+  for (const [delay, next] of [
+    [5_000, 10_000],
+    [10_000, 20_000],
+    [20_000, 40_000],
+    [40_000, 60_000],
+    [60_000, 60_000],
+  ]) {
+    await fireTimer(f, delay);
+    assert.equal(f.state().status, 'offline');
+    assert.deepEqual(pendingRetries(f), [next]);
+  }
+
+  f.before = () => {};
+  await fireTimer(f, 60_000);
+  assert.equal(f.state().status, 'synced');
+  assert.equal(f.meta().dirty, false);
+  assert.equal(f.count(), 1);
+  assert.deepEqual(pendingRetries(f), []);
+
+  // The next outage starts from the shortest delay again.
+  f.before = disconnect;
+  assert.equal(await a.syncNow(), false);
+  assert.deepEqual(pendingRetries(f), [5_000]);
+  await a.closeApiWorker({ skipFinalSync: true });
+  assert.deepEqual(pendingRetries(f), []);
+});
+
+test('a world opened offline reconnects by itself', async (t) => {
+  const f = await fixture(t);
+  await (await f.open()).closeApiWorker();
+  f.before = disconnect;
+  await f.open();
+  assert.equal(f.state().status, 'offline');
+  f.before = () => {};
+  await fireTimer(f, 5_000);
+  assert.equal(f.state().status, 'synced');
+  assert.deepEqual(pendingRetries(f), []);
+});
+
+test('server mode clears the offline status by itself after a dropped request', async (t) => {
+  const f = await fixture(t);
+  sync.setPocketPlayModePreference('server');
+  // The fixture has no engine worker, so only lend the session its lease.
+  f.before = async (req) =>
+    new URL(req.url).pathname.endsWith('/open')
+      ? Response.json(await f.checkout(phone))
+      : undefined;
+  const a = await f.open();
+  assert.equal(a.playMode, 'server');
+  f.before = disconnect;
+  await assert.rejects(edit(a));
+  assert.equal(f.state().status, 'offline');
+  await fireTimer(f, 5_000);
+  assert.equal(f.state().status, 'offline');
+  f.before = () => {};
+  await fireTimer(f, 10_000);
+  assert.equal(f.state().status, 'server');
+  assert.deepEqual(pendingRetries(f), []);
+});
+
 test('late upload response cannot dismiss takeover or hide unsynced edits', async (t) => {
   const f = await fixture(t);
   const a = await f.open();
