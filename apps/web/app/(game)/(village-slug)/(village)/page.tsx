@@ -587,7 +587,7 @@ const VillagePage = (props: Route.ComponentProps) => {
       />
       <main
         className={clsx(
-          'relative mx-auto flex w-full flex-col lg:flex-1 lg:items-center lg:justify-center lg:px-4 lg:pt-19 lg:pb-2 lg:mt-0 lg:mb-0 lg:h-auto lg:max-h-none',
+          'relative isolate z-0 mx-auto flex w-full flex-col lg:flex-1 lg:items-center lg:justify-center lg:px-4 lg:pt-19 lg:pb-2 lg:mt-0 lg:mb-0 lg:h-auto lg:max-h-none',
           isZoomedMobileView
             ? 'h-[calc(100dvh-10.25rem)] standalone:h-[calc(100dvh-12rem)] overflow-hidden'
             : 'items-center justify-center px-safe h-[calc(100dvh-10.25rem)] standalone:h-[calc(100dvh-12rem)] overflow-hidden',
@@ -779,7 +779,7 @@ const VillagePage = (props: Route.ComponentProps) => {
                 </div>
               )}
               {/* Pinned top-right mobile view controls (arrange + zoom toggle + level badges) */}
-              <div className="pointer-events-none absolute top-2.5 right-2.5 z-49 flex items-center gap-1.5">
+              <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
                 {isVillagePageOpen && (
                   <button
                     type="button"
@@ -848,7 +848,7 @@ const VillagePage = (props: Route.ComponentProps) => {
 
               {/* Directional edge pan arrows when zoomed in */}
               {isZoomedMobileView && (
-                <div className="pointer-events-none absolute inset-0 z-40">
+                <div className="pointer-events-none absolute inset-0 z-10">
                   {canPan.left && (
                     <button
                       type="button"
@@ -894,7 +894,7 @@ const VillagePage = (props: Route.ComponentProps) => {
                       aria-label={t('Pan down')}
                       onClick={() => panByDirection(0, 1)}
                       className={clsx(
-                        'absolute bottom-2.5 left-1/2 -translate-x-1/2',
+                        'absolute bottom-12 left-1/2 -translate-x-1/2',
                         panArrowButtonClassName,
                       )}
                     >

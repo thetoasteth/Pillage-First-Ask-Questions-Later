@@ -288,6 +288,50 @@ const getNextLane = (lanes: QueueLane[]): QueueLane | null => {
   return selectedLane;
 };
 
+export type ProjectConstructionQueueEndTimeArgs = Pick<
+  ProjectScheduledBuildingUpgradesReadinessArgs,
+  | 'activeUpgrades'
+  | 'scheduledUpgrades'
+  | 'tribe'
+  | 'buildingDurationModifier'
+  | 'now'
+  | 'isInstantBuildingConstructionEnabled'
+>;
+
+export const projectConstructionQueueEndTime = ({
+  activeUpgrades,
+  scheduledUpgrades,
+  tribe,
+  buildingDurationModifier,
+  now,
+  isInstantBuildingConstructionEnabled = false,
+}: ProjectConstructionQueueEndTimeArgs): number | null => {
+  if (activeUpgrades.length === 0 && scheduledUpgrades.length === 0) {
+    return null;
+  }
+
+  const lanes = buildQueueLanes(activeUpgrades, scheduledUpgrades, tribe, now);
+  let latestEnd = now;
+
+  for (const lane of lanes) {
+    let laneEnd = lane.availableAt;
+
+    for (const { upgrade } of lane.items) {
+      const duration = isInstantBuildingConstructionEnabled
+        ? 0
+        : calculateBuildingDurationForLevel(upgrade.buildingId, upgrade.level) *
+          buildingDurationModifier;
+      laneEnd += duration;
+    }
+
+    if (laneEnd > latestEnd) {
+      latestEnd = laneEnd;
+    }
+  }
+
+  return latestEnd;
+};
+
 export const projectScheduledBuildingUpgradesReadiness = ({
   activeUpgrades,
   scheduledUpgrades,
@@ -615,6 +659,15 @@ export const useScheduledBuildingUpgradeReadiness = (
     [projectionInput],
   );
 
+  const queueEndsAt = useMemo(
+    () =>
+      projectConstructionQueueEndTime({
+        ...projectionInput,
+        now: getCurrentTime(),
+      }),
+    [projectionInput],
+  );
+
   const atRiskCount = useMemo(() => {
     let count = 0;
 
@@ -714,5 +767,6 @@ export const useScheduledBuildingUpgradeReadiness = (
     readinessById,
     atRiskCount,
     getReadinessTooltip,
+    queueEndsAt,
   };
 };

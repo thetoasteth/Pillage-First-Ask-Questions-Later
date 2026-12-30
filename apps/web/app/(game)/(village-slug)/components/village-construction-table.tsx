@@ -6,6 +6,7 @@ import { IoIosArrowRoundForward } from 'react-icons/io';
 import { LuCircleAlert, LuConstruction, LuPackage } from 'react-icons/lu';
 import { OverflowContainer } from 'app/(game)/(village-slug)/components/building-layout';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
+import { ScheduledUpgradeReadinessPopover } from 'app/(game)/(village-slug)/components/scheduled-upgrade-readiness-popover';
 import { useCancelConstruction } from 'app/(game)/(village-slug)/hooks/use-cancel-construction';
 import { useScheduledBuildingUpgradeReadiness } from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrade-readiness';
 import { useScheduledBuildingUpgrades } from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrades';
@@ -119,41 +120,44 @@ export const VillageConstructionTable = () => {
                         endsAt={slot.event.startsAt + slot.event.duration}
                       />
                     ) : readiness?.status === 'missing-resources' ? (
-                      <span
+                      <ScheduledUpgradeReadinessPopover
+                        align="end"
                         className="inline-flex items-center gap-1.5 text-destructive"
-                        data-tooltip-content={readinessTooltip}
-                        data-tooltip-id="general-tooltip"
+                        message={readinessTooltip}
+                        readiness={readiness}
                       >
                         <LuCircleAlert
                           aria-hidden="true"
                           className="size-4 shrink-0"
                         />
                         <span>{t('Insufficient resources at start')}</span>
-                      </span>
+                      </ScheduledUpgradeReadinessPopover>
                     ) : readiness?.status === 'cancelled-by-earlier-upgrade' ? (
-                      <span
+                      <ScheduledUpgradeReadinessPopover
+                        align="end"
                         className="inline-flex items-center gap-1.5 text-warning"
-                        data-tooltip-content={readinessTooltip}
-                        data-tooltip-id="general-tooltip"
+                        message={readinessTooltip}
+                        readiness={readiness}
                       >
                         <LuCircleAlert
                           aria-hidden="true"
                           className="size-4 shrink-0"
                         />
                         <span>{t('Blocked by earlier upgrade')}</span>
-                      </span>
+                      </ScheduledUpgradeReadinessPopover>
                     ) : readiness?.reliesOnDeliveryAt !== undefined ? (
-                      <span
+                      <ScheduledUpgradeReadinessPopover
+                        align="end"
                         className="inline-flex items-center gap-1.5 text-muted-foreground"
-                        data-tooltip-content={readinessTooltip}
-                        data-tooltip-id="general-tooltip"
+                        message={readinessTooltip}
+                        readiness={readiness}
                       >
                         <LuPackage
                           aria-hidden="true"
                           className="size-4 shrink-0"
                         />
                         <span>{t('Awaiting delivery')}</span>
-                      </span>
+                      </ScheduledUpgradeReadinessPopover>
                     ) : (
                       <span className="text-muted-foreground">
                         {t('In queue')}

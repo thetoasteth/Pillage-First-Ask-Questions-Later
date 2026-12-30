@@ -5,6 +5,7 @@ import {
 } from '@pillage-first/game-assets/utils/buildings';
 import {
   type ProjectScheduledBuildingUpgradesReadinessArgs,
+  projectConstructionQueueEndTime,
   projectScheduledBuildingUpgradesReadiness,
 } from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrade-readiness';
 import type { ScheduledBuildingUpgrade } from 'app/(game)/(village-slug)/hooks/use-scheduled-building-upgrades';
@@ -499,5 +500,107 @@ describe('incoming deliveries', () => {
     }).get(1);
 
     expect(readiness?.status).toBe('missing-resources');
+  });
+});
+
+describe(projectConstructionQueueEndTime, () => {
+  test('returns null when there are no active or scheduled upgrades', () => {
+    expect(
+      projectConstructionQueueEndTime({
+        activeUpgrades: [],
+        scheduledUpgrades: [],
+        tribe: 'teutons',
+        buildingDurationModifier: 1,
+        now: 1000,
+      }),
+    ).toBeNull();
+  });
+
+  test('sums active end time and all scheduled durations along a single lane', () => {
+    const lv2Duration = calculateBuildingDurationForLevel('IRON_MINE', 2) * 0.8;
+    const lv3Duration = calculateBuildingDurationForLevel('IRON_MINE', 3) * 0.8;
+
+    const endsAt = projectConstructionQueueEndTime({
+      activeUpgrades: [{ buildingFieldId: 10, endsAt: 10_000 }],
+      scheduledUpgrades: [
+        scheduledUpgrade({
+          buildingFieldId: 10,
+          buildingId: 'IRON_MINE',
+          id: 1,
+          level: 2,
+          previousLevel: 1,
+        }),
+        scheduledUpgrade({
+          buildingFieldId: 10,
+          buildingId: 'IRON_MINE',
+          id: 2,
+          level: 3,
+          previousLevel: 2,
+        }),
+      ],
+      tribe: 'teutons',
+      buildingDurationModifier: 0.8,
+      now: 1000,
+    });
+
+    expect(endsAt).toBe(10_000 + lv2Duration + lv3Duration);
+  });
+
+  test('uses the later parallel lane for Romans', () => {
+    const resourceDuration = calculateBuildingDurationForLevel('WOODCUTTER', 2);
+    const villageDuration = calculateBuildingDurationForLevel(
+      'MAIN_BUILDING',
+      5,
+    );
+
+    const endsAt = projectConstructionQueueEndTime({
+      activeUpgrades: [
+        { buildingFieldId: 1, endsAt: 50_000 },
+        { buildingFieldId: 38, endsAt: 20_000 },
+      ],
+      scheduledUpgrades: [
+        scheduledUpgrade({
+          buildingFieldId: 2,
+          buildingId: 'WOODCUTTER',
+          id: 1,
+          level: 2,
+          previousLevel: 1,
+        }),
+        scheduledUpgrade({
+          buildingFieldId: 38,
+          buildingId: 'MAIN_BUILDING',
+          id: 2,
+          level: 5,
+          previousLevel: 4,
+        }),
+      ],
+      tribe: 'romans',
+      buildingDurationModifier: 1,
+      now: 0,
+    });
+
+    expect(endsAt).toBe(
+      Math.max(50_000 + resourceDuration, 20_000 + villageDuration),
+    );
+  });
+
+  test('treats scheduled durations as zero when instant construction is enabled', () => {
+    const endsAt = projectConstructionQueueEndTime({
+      activeUpgrades: [{ buildingFieldId: 1, endsAt: 15_000 }],
+      scheduledUpgrades: [
+        scheduledUpgrade({
+          buildingFieldId: 2,
+          id: 1,
+          level: 4,
+          previousLevel: 3,
+        }),
+      ],
+      tribe: 'gauls',
+      buildingDurationModifier: 1,
+      now: 1000,
+      isInstantBuildingConstructionEnabled: true,
+    });
+
+    expect(endsAt).toBe(15_000);
   });
 });

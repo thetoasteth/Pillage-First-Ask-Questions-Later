@@ -1,6 +1,6 @@
 import { useClickOutside } from '@mantine/hooks';
 import { clsx } from 'clsx';
-import { Suspense, use, useCallback, useMemo, useState } from 'react';
+import { Suspense, use, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ImHammer } from 'react-icons/im';
 import { IoIosArrowRoundForward } from 'react-icons/io';
@@ -25,6 +25,7 @@ import {
 import type { Resources as ResourceTotals } from '@pillage-first/types/models/resource';
 import { Countdown } from 'app/(game)/(village-slug)/components/countdown';
 import { Resources } from 'app/(game)/(village-slug)/components/resources';
+import { ScheduledUpgradeReadinessPopover } from 'app/(game)/(village-slug)/components/scheduled-upgrade-readiness-popover';
 import { useMediaQuery } from 'app/(game)/(village-slug)/hooks/dom/use-media-query';
 import { useCancelConstruction } from 'app/(game)/(village-slug)/hooks/use-cancel-construction';
 import { useComputedEffect } from 'app/(game)/(village-slug)/hooks/use-computed-effect';
@@ -47,8 +48,16 @@ import {
   CurrentVillageBuildingQueueContext,
   getBuildingUpgradeQueueEntryKey,
 } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
+import { getCurrentTime } from 'app/(game)/utils/timer';
 import { Icon } from 'app/components/icon';
-import { formatTime } from 'app/utils/time';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  VERTICAL_ONLY_COLLISION_AVOIDANCE,
+} from 'app/components/ui/popover';
+import { useIntl } from 'app/hooks/use-intl';
+import { formatFutureTimestamp, formatTime } from 'app/utils/time';
 
 const CONSTRUCTION_QUEUE_LOCK_STORAGE_KEY =
   'pillage-first:construction-queue-locked';
@@ -115,6 +124,8 @@ type ConstructionQueueBuildingProps = {
   dropTargetStatus?: DropTargetStatus;
   readiness?: ScheduledBuildingUpgradeReadiness;
   readinessTooltip?: string;
+  isReadinessPopoverOpen?: boolean;
+  onReadinessPopoverOpenChange?: (open: boolean) => void;
   // Rendered inside the padded queue panel (fully rounded) rather than flush to the screen edge.
   isNested?: boolean;
   onCancel: (buildingEvent: BuildingUpgradeQueueEntry) => void;
@@ -128,6 +139,8 @@ const ConstructionQueueBuilding = ({
   dropTargetStatus,
   readiness,
   readinessTooltip,
+  isReadinessPopoverOpen,
+  onReadinessPopoverOpenChange,
   onCancel,
 }: ConstructionQueueBuildingProps) => {
   const { t } = useTranslation();
@@ -142,6 +155,75 @@ const ConstructionQueueBuilding = ({
     readiness?.status === 'cancelled-by-earlier-upgrade';
   const isAtRisk = isMissingResources || isCancelledByEarlierUpgrade;
   const reliesOnDelivery = readiness?.reliesOnDeliveryAt !== undefined;
+  const hasInteractiveReadiness = isScheduledEvent && Boolean(readinessTooltip);
+
+  const infoContent = (
+    <>
+      <span className="flex items-center gap-2">
+        <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap">
+          {isScheduledEvent &&
+            (isAtRisk ? (
+              <LuCircleAlert
+                aria-hidden="true"
+                className={clsx(
+                  'shrink-0 text-sm',
+                  isMissingResources ? 'text-destructive' : 'text-warning',
+                )}
+              />
+            ) : reliesOnDelivery ? (
+              <LuPackage
+                aria-hidden="true"
+                className="shrink-0 text-sm text-muted-foreground"
+              />
+            ) : (
+              <LuClock
+                aria-label={t('Scheduled construction')}
+                className="shrink-0 text-sm text-muted-foreground"
+              />
+            ))}
+          <b className="truncate">
+            {t(`BUILDINGS.${buildingEvent.buildingId}.NAME`)}
+          </b>
+          <span className="inline-flex shrink-0 items-center text-sm">
+            ({buildingEvent.level - 1} <IoIosArrowRoundForward />{' '}
+            {buildingEvent.level})
+          </span>
+        </span>
+        {isScheduledEvent && (
+          <span
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground"
+            title={t('Upgrade duration')}
+          >
+            <Icon
+              type="buildingDuration"
+              className="size-4"
+            />
+            {formatTime(
+              calculateBuildingDurationForLevel(
+                buildingEvent.buildingId,
+                buildingEvent.level,
+              ) * buildingDurationModifier,
+            )}
+          </span>
+        )}
+      </span>
+      {!isScheduledEvent && (
+        <span className="text-sm">
+          <Countdown endsAt={buildingEvent.startsAt + buildingEvent.duration} />
+        </span>
+      )}
+      {scheduledEventCost && (
+        <ConstructionQueueCost
+          availableResources={
+            isMissingResources
+              ? readiness?.projectedResourcesAtStart
+              : undefined
+          }
+          resources={scheduledEventCost}
+        />
+      )}
+    </>
+  );
 
   return (
     <div
@@ -181,77 +263,21 @@ const ConstructionQueueBuilding = ({
         />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col border-x border-border px-2 transition-colors">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap">
-            {isScheduledEvent &&
-              (isAtRisk ? (
-                <LuCircleAlert
-                  aria-label={readinessTooltip}
-                  className={clsx(
-                    'shrink-0 text-sm',
-                    isMissingResources ? 'text-destructive' : 'text-warning',
-                  )}
-                  data-tooltip-content={readinessTooltip}
-                  data-tooltip-id="general-tooltip"
-                />
-              ) : reliesOnDelivery ? (
-                <LuPackage
-                  aria-label={readinessTooltip}
-                  className="shrink-0 text-sm text-muted-foreground"
-                  data-tooltip-content={readinessTooltip}
-                  data-tooltip-id="general-tooltip"
-                />
-              ) : (
-                <LuClock
-                  aria-label={t('Scheduled construction')}
-                  className="shrink-0 text-sm text-muted-foreground"
-                />
-              ))}
-            <b className="truncate">
-              {t(`BUILDINGS.${buildingEvent.buildingId}.NAME`)}
-            </b>
-            <span className="inline-flex shrink-0 items-center text-sm">
-              ({buildingEvent.level - 1} <IoIosArrowRoundForward />{' '}
-              {buildingEvent.level})
-            </span>
-          </span>
-          {isScheduledEvent && (
-            <span
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground"
-              title={t('Upgrade duration')}
-            >
-              <Icon
-                type="buildingDuration"
-                className="size-4"
-              />
-              {formatTime(
-                calculateBuildingDurationForLevel(
-                  buildingEvent.buildingId,
-                  buildingEvent.level,
-                ) * buildingDurationModifier,
-              )}
-            </span>
-          )}
+      {hasInteractiveReadiness ? (
+        <ScheduledUpgradeReadinessPopover
+          className="flex min-w-0 flex-1 flex-col border-x border-border px-2 transition-colors"
+          message={readinessTooltip}
+          onOpenChange={onReadinessPopoverOpenChange}
+          open={isReadinessPopoverOpen}
+          readiness={readiness}
+        >
+          {infoContent}
+        </ScheduledUpgradeReadinessPopover>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col border-x border-border px-2 transition-colors">
+          {infoContent}
         </div>
-        {!isScheduledEvent && (
-          <span className="text-sm">
-            <Countdown
-              endsAt={buildingEvent.startsAt + buildingEvent.duration}
-            />
-          </span>
-        )}
-        {scheduledEventCost && (
-          <ConstructionQueueCost
-            availableResources={
-              isMissingResources
-                ? readiness?.projectedResourcesAtStart
-                : undefined
-            }
-            resources={scheduledEventCost}
-          />
-        )}
-      </div>
+      )}
 
       <button
         aria-label={t('Cancel building construction')}
@@ -373,6 +399,8 @@ type ConstructionQueueEventSlotProps = {
   validDropTargetIds: Set<number>;
   readiness?: ScheduledBuildingUpgradeReadiness;
   readinessTooltip?: string;
+  isReadinessPopoverOpen?: boolean;
+  onReadinessPopoverOpenChange?: (open: boolean) => void;
   onCancel: (buildingEvent: BuildingUpgradeQueueEntry) => void;
   onSelect: (event: BuildingUpgradeQueueEntry) => void;
 };
@@ -387,6 +415,8 @@ const ConstructionQueueEventSlot = ({
   validDropTargetIds,
   readiness,
   readinessTooltip,
+  isReadinessPopoverOpen,
+  onReadinessPopoverOpenChange,
   onCancel,
   onSelect,
 }: ConstructionQueueEventSlotProps) => {
@@ -412,7 +442,9 @@ const ConstructionQueueEventSlot = ({
           dragHandlers={dragHandlers}
           isDragging={isDragging}
           isNested
+          isReadinessPopoverOpen={isReadinessPopoverOpen}
           onCancel={onCancel}
+          onReadinessPopoverOpenChange={onReadinessPopoverOpenChange}
           readiness={readiness}
           readinessTooltip={readinessTooltip}
         />
@@ -450,12 +482,43 @@ const ConstructionQueueContent = ({
   onOpenTavern,
 }: ConstructionQueueContentProps) => {
   const { t } = useTranslation();
+  const intl = useIntl();
   const { mutate: cancelConstruction } = useCancelConstruction();
   const { cancelScheduledBuildingUpgrade, reorderScheduledBuildingUpgrades } =
     useScheduledBuildingUpgrades();
   const { buildingUpgradeEvents } = use(CurrentVillageBuildingQueueContext);
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
   const [selectedEventKey, setSelectedEventKey] = useState<string | null>(null);
+  const [openPopoverKey, setOpenPopoverKey] = useState<string | null>(null);
+  const openPopoverKeyRef = useRef<string | null>(null);
+  const suppressNextOutsideCloseRef = useRef(false);
+
+  const closePopover = useCallback(() => {
+    openPopoverKeyRef.current = null;
+    suppressNextOutsideCloseRef.current = false;
+    setOpenPopoverKey(null);
+  }, []);
+
+  const handlePopoverOpenChange = useCallback(
+    (popoverKey: string, nextOpen: boolean) => {
+      if (nextOpen) {
+        openPopoverKeyRef.current = popoverKey;
+        suppressNextOutsideCloseRef.current = false;
+        setOpenPopoverKey(popoverKey);
+        return;
+      }
+
+      if (openPopoverKeyRef.current === popoverKey) {
+        openPopoverKeyRef.current = null;
+        suppressNextOutsideCloseRef.current = true;
+        setOpenPopoverKey(null);
+        window.setTimeout(() => {
+          suppressNextOutsideCloseRef.current = false;
+        }, 0);
+      }
+    },
+    [],
+  );
 
   const activeEvents = useMemo(
     () =>
@@ -484,7 +547,7 @@ const ConstructionQueueContent = ({
     reorderScheduledBuildingUpgrades,
   );
 
-  const { readinessById, atRiskCount, getReadinessTooltip } =
+  const { readinessById, atRiskCount, getReadinessTooltip, queueEndsAt } =
     useScheduledBuildingUpgradeReadiness(orderedScheduledEvents);
 
   const atRiskTooltip =
@@ -521,6 +584,13 @@ const ConstructionQueueContent = ({
   const dropSourceId = draggedId;
 
   const containerRef = useClickOutside<HTMLElement>(() => {
+    if (
+      openPopoverKeyRef.current !== null ||
+      suppressNextOutsideCloseRef.current
+    ) {
+      return;
+    }
+
     if (!isLocked) {
       onClose();
     }
@@ -583,9 +653,17 @@ const ConstructionQueueContent = ({
       );
     }
 
-    const readiness =
+    const scheduledUpgradeId =
       slot.event.type === 'scheduledBuildingUpgrade'
-        ? readinessById.get(slot.event.id)
+        ? slot.event.id
+        : undefined;
+    const readinessPopoverKey =
+      scheduledUpgradeId !== undefined
+        ? `readiness-${scheduledUpgradeId}`
+        : undefined;
+    const readiness =
+      scheduledUpgradeId !== undefined
+        ? readinessById.get(scheduledUpgradeId)
         : undefined;
 
     return (
@@ -594,8 +672,18 @@ const ConstructionQueueContent = ({
         dropSourceId={dropSourceId}
         draggedId={draggedId}
         event={slot.event}
+        isReadinessPopoverOpen={
+          readinessPopoverKey !== undefined &&
+          openPopoverKey === readinessPopoverKey
+        }
         key={getBuildingUpgradeQueueEntryKey(slot.event)}
         onCancel={cancelBuildingUpgradeQueueEntry}
+        onReadinessPopoverOpenChange={
+          readinessPopoverKey !== undefined
+            ? (nextOpen) =>
+                handlePopoverOpenChange(readinessPopoverKey, nextOpen)
+            : undefined
+        }
         onSelect={(event) => {
           const key = getBuildingUpgradeQueueEntryKey(event);
           setSelectedEventKey((current) => (current === key ? null : key));
@@ -613,10 +701,40 @@ const ConstructionQueueContent = ({
     );
   };
 
-  const selectedEventReadiness =
+  const selectedScheduledUpgradeId =
     selectedEvent?.type === 'scheduledBuildingUpgrade'
-      ? readinessById.get(selectedEvent.id)
+      ? selectedEvent.id
       : undefined;
+  const selectedReadinessPopoverKey =
+    selectedScheduledUpgradeId !== undefined
+      ? `readiness-${selectedScheduledUpgradeId}`
+      : undefined;
+  const selectedEventReadiness =
+    selectedScheduledUpgradeId !== undefined
+      ? readinessById.get(selectedScheduledUpgradeId)
+      : undefined;
+
+  const shouldShowQueueTotalTime =
+    orderedEvents.length > 1 && queueEndsAt != null;
+  const queueFinishTooltip = useMemo(() => {
+    if (!shouldShowQueueTotalTime || queueEndsAt == null) {
+      return undefined;
+    }
+
+    const { isToday, formattedDate } = formatFutureTimestamp(
+      queueEndsAt,
+      getCurrentTime(),
+      intl,
+    );
+
+    return t(
+      isToday
+        ? 'Queue finishes at {{formattedDate}}'
+        : 'Queue finishes on {{formattedDate}}',
+      { formattedDate },
+    );
+  }, [intl, queueEndsAt, shouldShowQueueTotalTime, t]);
+  const isQueueTimePopoverOpen = openPopoverKey === 'queue-total-time';
 
   const isDismissibleOpen =
     (isExtended && !isLocked) || (!isExtended && Boolean(selectedEvent));
@@ -634,7 +752,17 @@ const ConstructionQueueContent = ({
         <ConstructionQueueBuilding
           buildingEvent={selectedEvent}
           isDragging={false}
+          isReadinessPopoverOpen={
+            selectedReadinessPopoverKey !== undefined &&
+            openPopoverKey === selectedReadinessPopoverKey
+          }
           onCancel={cancelBuildingUpgradeQueueEntry}
+          onReadinessPopoverOpenChange={
+            selectedReadinessPopoverKey !== undefined
+              ? (nextOpen) =>
+                  handlePopoverOpenChange(selectedReadinessPopoverKey, nextOpen)
+              : undefined
+          }
           readiness={selectedEventReadiness}
           readinessTooltip={getReadinessTooltip(selectedEventReadiness)}
         />
@@ -650,9 +778,69 @@ const ConstructionQueueContent = ({
               )}
             >
               {orderedEvents.length > 0 && (
-                <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t('Construction queue')}
-                </span>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {t('Construction queue')}
+                  </span>
+                  {shouldShowQueueTotalTime &&
+                    queueEndsAt != null &&
+                    queueFinishTooltip && (
+                      <Popover
+                        open={isQueueTimePopoverOpen}
+                        onOpenChange={(nextOpen) =>
+                          handlePopoverOpenChange('queue-total-time', nextOpen)
+                        }
+                      >
+                        <PopoverTrigger
+                          render={
+                            <button
+                              aria-label={queueFinishTooltip}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xs text-2xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                              data-tooltip-content={
+                                !isQueueTimePopoverOpen
+                                  ? queueFinishTooltip
+                                  : undefined
+                              }
+                              data-tooltip-id={
+                                !isQueueTimePopoverOpen
+                                  ? 'general-tooltip'
+                                  : undefined
+                              }
+                              type="button"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="text-muted-foreground/60"
+                              >
+                                ·
+                              </span>
+                              <Icon
+                                className="size-3"
+                                shouldShowTooltip={false}
+                                type="buildingDuration"
+                              />
+                              <Countdown endsAt={queueEndsAt} />
+                            </button>
+                          }
+                        />
+                        <PopoverContent
+                          align="start"
+                          className="w-max max-w-[min(18rem,calc(100vw-2rem))] px-3 py-2 text-left text-xs leading-snug"
+                          collisionAvoidance={VERTICAL_ONLY_COLLISION_AVOIDANCE}
+                          side="top"
+                          sideOffset={6}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <LuClock
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0 text-muted-foreground"
+                            />
+                            <span>{queueFinishTooltip}</span>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                </div>
               )}
               <button
                 aria-label={
@@ -734,6 +922,7 @@ const ConstructionQueueContent = ({
               data-tooltip-content={atRiskTooltip}
               data-tooltip-id={atRiskTooltip ? 'general-tooltip' : undefined}
               onClick={() => {
+                closePopover();
                 setSelectedEventKey(null);
                 onToggle();
               }}

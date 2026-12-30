@@ -142,7 +142,8 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 - **How it works:**
   - Projects resources forward from the village's base snapshot using hourly production (including negative wheat), Warehouse/Granary capacity caps, active build end times, `buildingDuration` modifiers, and chronological Roman dual-queue lanes.
   - Deducts each affordable scheduled upgrade sequentially, highlights only the specific resources projected to be short at start time, and flags chained higher-level upgrades on the same field that would be auto-cancelled with it.
-  - Surfaces warning icons with exact projected-shortfall tooltips on expanded cards, compact slots, the collapsed queue toggle, and Overview table rows—updating live as you drag to reorder the queue.
+  - Surfaces warning icons with exact projected-shortfall tooltips on expanded cards, compact slots, the collapsed queue toggle, and Overview table rows—updating live as you drag to reorder the queue. Tapping any flagged queue row or Overview status label opens the same shortfall, chained-cancellation, or delivery timing details in a compact popover on mobile and desktop.
+  - Displays a live total queue completion countdown right beside the **Construction queue** header (accounting for active builds, scheduled durations, and Roman parallel lanes) with a hover/tap finish clock time (`Queue finishes at/on …`).
   - Counts merchants, troop loot and gathering trips already on their way, if they arrive before the slot opens and fit in storage. Trade routes and raids that have not produced a return trip yet are not counted.
   - Upgrades that depend on a delivery show a package icon and when it arrives. If a delivery is too late, the warning stays and its tooltip says by how much.
 - **Key files:**
