@@ -14,7 +14,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 - **Why it helps:** Players see the artwork, tribes and features this edition actually has, and can pick up a world or start a new one with fewer steps.
 - **How it works:**
   - The landing page previews each tribe's village; **Play as the …** opens world creation with that tribe already chosen (`/game-worlds/create?tribe=<tribe>`).
-  - The world picker draws the selected world's real village as last saved (buildings, scaffolding, wall and custom arrangement, read through the read-only `GET /api/worlds/:slug/village`) with its details, active device, **Enter world** and the share, export, duplicate and delete actions. Sorting and filters appear once there is more than one world.
+  - The world picker draws the selected world's real village as last saved (buildings, scaffolding and wall, read through the read-only `GET /api/worlds/:slug/village`) with its details, active device, **Enter world** and the share, export, duplicate and delete actions. Sorting and filters appear once there is more than one world.
   - World creation uses illustrated tribe cards and one-tap speed and map size choices, all keyboard accessible.
 - **Key files:**
   - `apps/web/app/(public)/(index)/page.tsx`
@@ -187,20 +187,18 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ## Resources & Village Views
 
-### On-Map Village Arrange Mode (Free Drag, Horizontal Flip & Cross-Device Sync)
+### Fixed Concentric Courtyard Circles, Drag-and-Snap Swap, Foreground Wall Occlusion & Balanced Scale Hierarchy
 
-- **What changed:** Added an **Arrange village** toggle next to the top-right level-badge eye button on the Village screen so you can freely drag buildings and empty `+` plots inside the courtyard, flip any building horizontally (`↔`), or reset back to defaults, and removed the redundant **Main Building → Village management → Rearrange buildings** tab.
-- **Why it helps:** Lets you customize how your village looks and orient entrances toward the central plaza or roads without leaving the illustrated map or breaking upstream slot mechanics.
-- **How it works:**
-  - Dragging clamps automatically inside a wall-safe courtyard ellipse clear of the perimeter walls, all four gatehouses, and the central Main Building (`#38`), updating 2.5D depth sorting (`z-index`) live as you drag.
-  - Changes persist immediately to `localStorage` and sync across devices via `GET/PUT /api/village-layout` (`DATA_DIR/village-layouts.json`) with ETag/If-Match per-village timestamp merging, flushing automatically on tab hide and device handoff.
+- **What changed:** Arranged the Village screen into two fixed, evenly spaced concentric courtyard building circles (13 equally spaced outer slots + 7 equally spaced inner slots around the central Main Building) with symmetric `2.5:1` (`±21.8°`) empty-plot pads and courtyard roads redrawn to weave cleanly between buildings across all six tribe backdrops, replaced free-drag positioning with **on-map drag-and-snap** (with live **swap-snap** when dropping onto another building, movable Rally Point support, plus a **Move buildings** toggle for touch drag, tap-to-swap, and 1-tap **horizontal building flipping** synced across devices and shown in World Picker previews), added per-tribe foreground wall & gatehouse occlusion overlays so southern outer buildings tuck naturally behind the perimeter wall and gatehouses when built, regenerated all 33 Roman-buildable buildings & scaffolding in a flippable `2.5:1` Shallow Symmetric Dimetric (`23.6° · 45°`, equal `±21.8°` ground edges) style with top-centered daylighting and a symmetrical twin-wing Main Building, and balanced architectural building sizes so landmarks stand out without making workshops look miniature.
+- **Why it helps:** Keeps every building aligned to clean circular spacing and symmetrical ground axes so buildings on the left and right halves of the village can flip horizontally to face inward toward the central plaza without breaking grid or lighting consistency — with moves persisted atomically in SQLite (`PATCH /villages/:villageId/building-fields`) and horizontal flip states carried cleanly across swaps, Rally Point relocations, World Picker previews, and cross-device sync.
 - **Key files:**
-  - `pocket/village-layout.ts`
-  - `pocket/handler.ts`
-  - `apps/web/app/(game)/(village-slug)/(village)/utils/village-courtyard-geometry.ts`
-  - `apps/web/app/(game)/(village-slug)/(village)/utils/village-layout-storage.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/hooks/use-rearrange-building-fields.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/village-building-visual-spec.ts`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/occupied-building-field.tsx`
+  - `apps/web/app/(game)/(village-slug)/(village)/components/empty-building-field.tsx`
   - `apps/web/app/(game)/(village-slug)/(village)/components/building-field.tsx`
   - `apps/web/app/(game)/(village-slug)/(village)/page.tsx`
+  - `apps/web/app/(public)/components/village-scene.tsx`
 
 ### Compact Corner-Anchored Level Badges & Clean-View Toggle
 
@@ -228,7 +226,7 @@ A living record of meaningful UX and gameplay improvements added to **Pillage Fi
 
 ### Complete Building Artwork, All 6 Tribe Packs & On-Demand Tribe Asset Loading
 
-- **What changed:** Added unique illustrated artwork for all 13 previously reused building types, dedicated walled & unwalled valley/courtyard backdrops for all 6 tribes (**Egyptians**, **Romans**, **Teutons**, **Gauls**, **Huns**, and **Spartans**) matching each tribe's in-game wall type (Stone Wall, City Wall, Earth Wall, Palisade, Makeshift Wall, Cyclopean Defensive Wall), bold high-readability building packs for all 6 tribes (**Teutons/default** 21 refreshed, **Egyptians** 33, **Romans** 21, **Gauls** 19, **Huns** 19, and **Spartans** 8 Greek landmarks + Roman classical utility fallback), bold cartoon Wheat Field, warm-ochre Clay Pit, and grass-free Iron Mine resource sprites, and tribe-scoped lazy preloading with content-hashed illustration cache invalidation.
+- **What changed:** Unified all 150 village building sprites across all 6 tribes (**Teutons/default** 38, **Egyptians** 33, **Romans** 33 in flippable `2.5:1` Shallow Symmetric Dimetric covering all Roman-buildable buildings & scaffolding, **Gauls** 19, **Huns** 19, and **Spartans** 8 Greek landmarks + Roman classical utility fallback) on bold-outlined architectural styles matching each tribe's wall ink weight and palette with accentuated hero features for instant glance readability, paired with dedicated walled & unwalled valley/courtyard backdrops for all 6 tribes (Stone Wall, City Wall, Earth Wall, Palisade, Makeshift Wall, Cyclopean Defensive Wall), bold cartoon Wheat Field, warm-ochre Clay Pit, and grass-free Iron Mine resource sprites, and tribe-scoped lazy preloading with content-hashed illustration cache invalidation.
 - **Why it helps:** Gives every building type and every playable tribe its own distinct visual identity without bloating downloads for players of other tribes or duplicating shared files on disk.
 - **How it works:**
   - `getBuildingIllustrationSrc` and `getBackdropIllustrationSrc` resolve tribe overrides along `getTribeIllustrationPackChain(tribe)` via `TRIBE_ILLUSTRATION_OVERRIDES` and fall back seamlessly to the default European set with zero 404 requests.

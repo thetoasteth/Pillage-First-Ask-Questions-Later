@@ -211,3 +211,6 @@
 - Warn when sending resources would cancel queued upgrades, with one-click fixes and fills that protect the queue
 - Reconnect and finish saving by itself after going offline, without waiting for the next action
 - Show total construction queue completion time in the queue header and make shortfall warnings tappable on mobile
+- Redraw village buildings across all six tribes with unified bold outlines, distinct hero features, balanced sizes, and foreground wall occlusion
+- Redraw all 33 Roman-buildable buildings and scaffolding in a flippable 2.5:1 Shallow Symmetric Dimetric angle with a symmetrical twin-wing Main Building
+- Arrange village plots into two concentric circles (7 inner, 13 outer) with weaving courtyard roads and on-map drag-and-snap / swap-snap moving (including Rally Point) and horizontal flipping
