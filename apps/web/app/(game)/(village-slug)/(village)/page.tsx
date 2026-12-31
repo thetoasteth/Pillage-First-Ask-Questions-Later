@@ -19,7 +19,6 @@ import {
   LuEye,
   LuEyeOff,
   LuMove,
-  LuRotateCcw,
   LuZoomIn,
   LuZoomOut,
 } from 'react-icons/lu';
@@ -32,13 +31,24 @@ import {
   isWallBuilding,
   ResourcesBackdrop,
   VillageBackdrop,
+  VillageWallForeground,
 } from 'app/(game)/(village-slug)/(village)/components/village-backdrop';
-import { VillageMapContext } from 'app/(game)/(village-slug)/(village)/providers/village-map-context';
 import {
-  flushPendingVillageLayoutSync,
-  hasCustomVillageLayout,
-  resetVillageLayout,
-  setVillageSlotPosition,
+  findNearestSwappableSlot,
+  getEffectiveSlotPosition,
+  getRallyPointVisualSlotId,
+  isDraggableCircleFieldId,
+  planCircleSlotSwap,
+  useRearrangeBuildingFields,
+} from 'app/(game)/(village-slug)/(village)/hooks/use-rearrange-building-fields';
+import {
+  type ActiveBuildingDrag,
+  VillageMapContext,
+} from 'app/(game)/(village-slug)/(village)/providers/village-map-context';
+import { DEFAULT_VILLAGE_SLOT_POSITIONS } from 'app/(game)/(village-slug)/(village)/utils/village-courtyard-geometry';
+import {
+  setRallyPointVisualSlot,
+  swapVillageSlotFlips,
   toggleVillageSlotFlip,
   useVillageLayout,
 } from 'app/(game)/(village-slug)/(village)/utils/village-layout-storage';
@@ -65,6 +75,7 @@ const SHOW_LEVEL_BADGES_STORAGE_KEYS = {
 } as const;
 const MOBILE_MAP_ZOOM_STORAGE_KEY = 'pillage-first:mobile-map-zoomed';
 const PAN_EDGE_THRESHOLD_PX = 8;
+const DRAG_ACTIVATION_THRESHOLD_PX = 8;
 
 const VillageCenterTooltip = () => {
   const { formatNumber } = useIntl();
@@ -173,19 +184,40 @@ const VillagePage = (props: Route.ComponentProps) => {
 
   const { t } = useTranslation();
   const isWiderThanLg = useMediaQuery('(min-width: 1024px)');
-  const { serverSlug } = useServer();
   const { currentVillage } = useCurrentVillage();
+  const { serverSlug } = useServer();
   const { bookmarks } = useBookmarks();
+  const { rearrangeBuildingFields } = useRearrangeBuildingFields();
+  const villageLayoutKey = `${serverSlug}:${currentVillage.id}`;
+  const villageLayout = useVillageLayout(villageLayoutKey);
+  const rallyPointVisualSlotId = useMemo(
+    () => getRallyPointVisualSlotId(villageLayout),
+    [villageLayout],
+  );
   const [showLevelBadgesByScreen, setShowLevelBadgesByScreen] = useState({
     resources: true,
     village: true,
   });
-  const [isArranging, setIsArranging] = useState(false);
   const [isMobileZoomed, setIsMobileZoomed] = useState(true);
+  const [isRearrangingMode, setIsRearrangingMode] = useState(false);
+  const [selectedSwapFieldId, setSelectedSwapFieldId] = useState<number | null>(
+    null,
+  );
+  const [activeDrag, setActiveDrag] = useState<ActiveBuildingDrag | null>(null);
+  const suppressNextClickRef = useRef(false);
+  const dragSessionRef = useRef<{
+    active: boolean;
+    didDrag: boolean;
+    pointerId: number;
+    sourceFieldId: number;
+    startClientX: number;
+    startClientY: number;
+    offsetLeftPct: number;
+    offsetTopPct: number;
+    snapTargetFieldId: number | null;
+  } | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const sceneContainerRef = useRef<HTMLDivElement>(null);
-  const villageLayoutKey = `${serverSlug}:${currentVillage.id}`;
-  const villageLayout = useVillageLayout(villageLayoutKey);
   const mouseDragRef = useRef<{
     active: boolean;
     didDrag: boolean;
@@ -283,6 +315,264 @@ const VillagePage = (props: Route.ComponentProps) => {
     [currentVillage.buildingFields],
   );
 
+  // Reset move mode when leaving the Village screen or changing villages.
+  useEffect(() => {
+    if (!isVillagePageOpen) {
+      setIsRearrangingMode(false);
+      setSelectedSwapFieldId(null);
+      setActiveDrag(null);
+      dragSessionRef.current = null;
+    }
+  }, [isVillagePageOpen]);
+
+  const previousVillageIdRef = useRef(currentVillage.id);
+
+  useEffect(() => {
+    if (previousVillageIdRef.current === currentVillage.id) {
+      return;
+    }
+    previousVillageIdRef.current = currentVillage.id;
+    setSelectedSwapFieldId(null);
+    setActiveDrag(null);
+    dragSessionRef.current = null;
+  }, [currentVillage.id]);
+
+  const toggleBuildingFlip = useCallback(
+    (fieldId: number) => {
+      if (!isDraggableCircleFieldId(fieldId)) {
+        return;
+      }
+      toggleVillageSlotFlip(villageLayoutKey, fieldId);
+    },
+    [villageLayoutKey],
+  );
+
+  const commitSlotSwap = useCallback(
+    (sourceFieldId: number, targetFieldId: number) => {
+      const plan = planCircleSlotSwap(
+        sourceFieldId,
+        targetFieldId,
+        buildingFieldById,
+        rallyPointVisualSlotId,
+      );
+      if (plan.sqlUpdates.length > 0) {
+        rearrangeBuildingFields(plan.sqlUpdates);
+        if (plan.sqlUpdates.length === 2) {
+          swapVillageSlotFlips(
+            villageLayoutKey,
+            plan.sqlUpdates[0]!.buildingFieldId,
+            plan.sqlUpdates[1]!.buildingFieldId,
+          );
+        }
+      }
+      if (plan.nextRallyPointVisualSlotId !== null) {
+        const targetPos =
+          DEFAULT_VILLAGE_SLOT_POSITIONS[plan.nextRallyPointVisualSlotId] ??
+          null;
+        setRallyPointVisualSlot(
+          villageLayoutKey,
+          plan.nextRallyPointVisualSlotId,
+          targetPos,
+        );
+      }
+    },
+    [
+      buildingFieldById,
+      rallyPointVisualSlotId,
+      rearrangeBuildingFields,
+      villageLayoutKey,
+    ],
+  );
+
+  const handleRearrangeSlotTap = useCallback(
+    (fieldId: number) => {
+      if (!isRearrangingMode || !isDraggableCircleFieldId(fieldId)) {
+        return;
+      }
+      if (selectedSwapFieldId === null) {
+        if (buildingFieldById.has(fieldId)) {
+          setSelectedSwapFieldId(fieldId);
+        }
+        return;
+      }
+      if (selectedSwapFieldId === fieldId) {
+        setSelectedSwapFieldId(null);
+        return;
+      }
+      commitSlotSwap(selectedSwapFieldId, fieldId);
+      setSelectedSwapFieldId(null);
+    },
+    [buildingFieldById, commitSlotSwap, isRearrangingMode, selectedSwapFieldId],
+  );
+
+  const toggleRearrangingMode = useCallback(() => {
+    setIsRearrangingMode((prev) => {
+      const next = !prev;
+      if (!next) {
+        setSelectedSwapFieldId(null);
+        setActiveDrag(null);
+        dragSessionRef.current = null;
+      }
+      return next;
+    });
+  }, []);
+
+  const startBuildingDrag = useCallback(
+    (fieldId: number, event: ReactPointerEvent<HTMLElement>) => {
+      if (!isVillagePageOpen || !isDraggableCircleFieldId(fieldId)) {
+        return;
+      }
+      if (event.pointerType === 'mouse' && event.button !== 0) {
+        return;
+      }
+      // On touch devices, only drag buildings when Move mode is active so
+      // normal finger drags keep panning the zoomed scene.
+      if (event.pointerType !== 'mouse' && !isRearrangingMode) {
+        return;
+      }
+      // Never hijack clicks on upgrade level badges.
+      if ((event.target as HTMLElement | null)?.closest('button')) {
+        return;
+      }
+      const scene = sceneContainerRef.current;
+      const originPos = getEffectiveSlotPosition(
+        fieldId,
+        rallyPointVisualSlotId,
+      );
+      if (!scene || !originPos) {
+        return;
+      }
+      const rect = scene.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        return;
+      }
+      const pointerLeftPct = ((event.clientX - rect.left) / rect.width) * 100;
+      const pointerTopPct = ((event.clientY - rect.top) / rect.height) * 100;
+
+      // Prevent desktop mouse-panning in narrow viewports from fighting building drag.
+      mouseDragRef.current.active = false;
+      suppressNextClickRef.current = false;
+
+      dragSessionRef.current = {
+        active: true,
+        didDrag: false,
+        pointerId: event.pointerId,
+        sourceFieldId: fieldId,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        offsetLeftPct: originPos.left - pointerLeftPct,
+        offsetTopPct: originPos.top - pointerTopPct,
+        snapTargetFieldId: null,
+      };
+    },
+    [isRearrangingMode, isVillagePageOpen, rallyPointVisualSlotId],
+  );
+
+  useEffect(() => {
+    const handlePointerMove = (event: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session?.active || event.pointerId !== session.pointerId) {
+        return;
+      }
+      const scene = sceneContainerRef.current;
+      if (!scene) {
+        return;
+      }
+      const dx = event.clientX - session.startClientX;
+      const dy = event.clientY - session.startClientY;
+      if (!session.didDrag) {
+        if (Math.hypot(dx, dy) < DRAG_ACTIVATION_THRESHOLD_PX) {
+          return;
+        }
+        session.didDrag = true;
+        setSelectedSwapFieldId(null);
+      }
+
+      event.preventDefault();
+      const rect = scene.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        return;
+      }
+      const rawLeftPct =
+        ((event.clientX - rect.left) / rect.width) * 100 +
+        session.offsetLeftPct;
+      const rawTopPct =
+        ((event.clientY - rect.top) / rect.height) * 100 + session.offsetTopPct;
+      const leftPct = Math.min(92, Math.max(8, rawLeftPct));
+      const topPct = Math.min(86, Math.max(12, rawTopPct));
+      const snapTargetFieldId = findNearestSwappableSlot(
+        leftPct,
+        topPct,
+        session.sourceFieldId,
+        undefined,
+        rallyPointVisualSlotId,
+      );
+      session.snapTargetFieldId = snapTargetFieldId;
+
+      setActiveDrag({
+        sourceFieldId: session.sourceFieldId,
+        leftPct,
+        topPct,
+        snapTargetFieldId,
+      });
+    };
+
+    const finishDrag = (event: PointerEvent, commit: boolean) => {
+      const session = dragSessionRef.current;
+      if (!session?.active || event.pointerId !== session.pointerId) {
+        return;
+      }
+      dragSessionRef.current = null;
+      setActiveDrag(null);
+
+      if (session.didDrag) {
+        suppressNextClickRef.current = true;
+        window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 0);
+        if (
+          commit &&
+          session.snapTargetFieldId !== null &&
+          session.snapTargetFieldId !== session.sourceFieldId
+        ) {
+          commitSlotSwap(session.sourceFieldId, session.snapTargetFieldId);
+        }
+      }
+    };
+
+    const handlePointerUp = (event: PointerEvent) => finishDrag(event, true);
+    const handlePointerCancel = (event: PointerEvent) =>
+      finishDrag(event, false);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      if (dragSessionRef.current?.active) {
+        dragSessionRef.current = null;
+        setActiveDrag(null);
+        return;
+      }
+      if (isRearrangingMode) {
+        setIsRearrangingMode(false);
+        setSelectedSwapFieldId(null);
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, {
+      passive: false,
+    });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [commitSlotSwap, isRearrangingMode, rallyPointVisualSlotId]);
+
   const renderTooltip = useCallback(
     ({
       activeAnchor,
@@ -342,77 +632,35 @@ const VillagePage = (props: Route.ComponentProps) => {
     return wallField?.level ?? 0;
   }, [currentVillage.buildingFields]);
 
-  const isArrangingVillage = isArranging && isVillagePageOpen;
-  const hasCustomLayout = hasCustomVillageLayout(villageLayout);
-
-  useEffect(() => {
-    if (!isVillagePageOpen && isArranging) {
-      setIsArranging(false);
-    }
-  }, [isArranging, isVillagePageOpen]);
-
-  useEffect(() => {
-    if (!isArrangingVillage) {
-      return;
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsArranging(false);
-        void flushPendingVillageLayoutSync();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isArrangingVillage]);
-
-  const toggleArrangingVillage = useCallback(() => {
-    setIsArranging((prev) => {
-      const next = !prev;
-      if (!next) {
-        void flushPendingVillageLayoutSync();
-      }
-      return next;
-    });
-  }, []);
-
-  const handleMoveBuildingField = useCallback(
-    (fieldId: number, top: number, left: number) => {
-      setVillageSlotPosition(villageLayoutKey, fieldId, top, left);
-    },
-    [villageLayoutKey],
-  );
-
-  const handleToggleFlipBuildingField = useCallback(
-    (fieldId: number) => {
-      toggleVillageSlotFlip(villageLayoutKey, fieldId);
-    },
-    [villageLayoutKey],
-  );
-
-  const handleResetVillageLayout = useCallback(() => {
-    resetVillageLayout(villageLayoutKey);
-  }, [villageLayoutKey]);
-
   const villageMapContextValue = useMemo(
     () => ({
+      activeDrag,
       bookmarks,
       currentVillage,
-      isArrangingVillage,
+      handleRearrangeSlotTap,
+      isRearrangingMode,
       isWiderThanLg,
-      onMoveBuildingField: handleMoveBuildingField,
-      onToggleFlipBuildingField: handleToggleFlipBuildingField,
+      rallyPointVisualSlotId,
       sceneContainerRef,
+      selectedSwapFieldId,
       showLevelBadges,
+      startBuildingDrag,
+      suppressNextClickRef,
+      toggleBuildingFlip,
       villageLayout,
     }),
     [
+      activeDrag,
       bookmarks,
       currentVillage,
-      handleMoveBuildingField,
-      handleToggleFlipBuildingField,
-      isArrangingVillage,
+      handleRearrangeSlotTap,
+      isRearrangingMode,
       isWiderThanLg,
+      rallyPointVisualSlotId,
+      selectedSwapFieldId,
       showLevelBadges,
+      startBuildingDrag,
+      toggleBuildingFlip,
       villageLayout,
     ],
   );
@@ -513,7 +761,11 @@ const VillagePage = (props: Route.ComponentProps) => {
   // (touch devices already use native inertial touch-pan-x / touch-pan-y).
   const handleMousePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (!isZoomedMobileView || event.pointerType !== 'mouse') {
+      if (
+        !isZoomedMobileView ||
+        event.pointerType !== 'mouse' ||
+        dragSessionRef.current?.active
+      ) {
         return;
       }
       const container = scrollContainerRef.current;
@@ -564,6 +816,12 @@ const VillagePage = (props: Route.ComponentProps) => {
       mouseDragRef.current.didDrag = false;
       event.preventDefault();
       event.stopPropagation();
+      return;
+    }
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
     }
   }, []);
 
@@ -582,7 +840,7 @@ const VillagePage = (props: Route.ComponentProps) => {
         closeEvents={{
           mouseleave: true,
         }}
-        hidden={!isWiderThanLg || isArrangingVillage}
+        hidden={!isWiderThanLg || activeDrag !== null}
         render={renderTooltip}
       />
       <main
@@ -627,26 +885,6 @@ const VillagePage = (props: Route.ComponentProps) => {
                   fullBleed={isZoomedMobileView}
                 />
               )}
-              {isArrangingVillage && (
-                <svg
-                  viewBox="0 0 100 100"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-1 size-full"
-                >
-                  <ellipse
-                    cx="49.5"
-                    cy="45"
-                    rx="30.2"
-                    ry="23.2"
-                    fill="none"
-                    stroke="#fef3c7"
-                    strokeWidth="0.35"
-                    strokeDasharray="1.4 1.1"
-                    opacity="0.5"
-                  />
-                </svg>
-              )}
               {buildingFieldIds.map((buildingFieldId) => (
                 <BuildingField
                   buildingField={buildingFieldById.get(buildingFieldId) ?? null}
@@ -654,6 +892,12 @@ const VillagePage = (props: Route.ComponentProps) => {
                   key={buildingFieldId}
                 />
               ))}
+              {isVillagePageOpen && (
+                <VillageWallForeground
+                  wallLevel={wallLevel}
+                  fullBleed={isZoomedMobileView}
+                />
+              )}
               {isResourcesPageOpen && (
                 <Link
                   to="../village"
@@ -662,57 +906,49 @@ const VillagePage = (props: Route.ComponentProps) => {
                   aria-label={t('Enter village')}
                 />
               )}
-              {isWiderThanLg && isArrangingVillage && (
-                <div className="pointer-events-auto absolute top-3 left-1/2 z-49 -translate-x-1/2 flex items-center gap-2 rounded-full border border-amber-200/35 bg-stone-950/75 px-3 py-1.5 text-xs text-amber-50 shadow-lg backdrop-blur-sm">
-                  <span className="whitespace-nowrap text-amber-100/90">
-                    {t('Drag buildings or plots · Click ↔ to flip')}
+              {isVillagePageOpen && isRearrangingMode && (
+                <div className="pointer-events-auto absolute top-3 left-1/2 z-80 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-200/40 bg-stone-950/75 px-3 py-1 text-xs text-amber-50 shadow-md backdrop-blur-sm">
+                  <span>
+                    {selectedSwapFieldId !== null
+                      ? t('Tap a plot or building to swap')
+                      : t('Drag or tap buildings to swap or flip')}
                   </span>
-                  {hasCustomLayout && (
-                    <button
-                      type="button"
-                      onClick={handleResetVillageLayout}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-amber-50 transition-colors hover:bg-white/20 cursor-pointer"
-                    >
-                      <LuRotateCcw className="size-3" />
-                      <span>{t('Reset')}</span>
-                    </button>
-                  )}
                   <button
                     type="button"
-                    onClick={toggleArrangingVillage}
-                    className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-semibold text-stone-950 transition-colors hover:bg-amber-300 cursor-pointer"
+                    onClick={toggleRearrangingMode}
+                    className="inline-flex items-center gap-1 rounded-full bg-amber-400/90 px-2 py-0.5 text-[11px] font-semibold text-stone-950 transition-colors hover:bg-amber-300 cursor-pointer"
                   >
                     <LuCheck className="size-3" />
-                    <span>{t('Done')}</span>
+                    {t('Done')}
                   </button>
                 </div>
               )}
               {isWiderThanLg && (
-                <div className="absolute top-3 right-3 z-49 flex items-center gap-1.5">
+                <div className="absolute top-3 right-3 z-80 flex items-center gap-1.5">
                   {isVillagePageOpen && (
                     <button
                       type="button"
-                      onClick={toggleArrangingVillage}
+                      onClick={toggleRearrangingMode}
                       aria-label={
-                        isArrangingVillage
-                          ? t('Done arranging village')
-                          : t('Arrange village')
+                        isRearrangingMode
+                          ? t('Done moving buildings')
+                          : t('Move buildings')
                       }
-                      aria-pressed={isArrangingVillage}
+                      aria-pressed={isRearrangingMode}
                       data-tooltip-id="general-tooltip"
                       data-tooltip-content={
-                        isArrangingVillage
-                          ? t('Done arranging village')
-                          : t('Arrange village')
+                        isRearrangingMode
+                          ? t('Done arranging buildings')
+                          : t('Move or flip buildings (or drag any building)')
                       }
                       className={clsx(
                         floatingOverlayControlClassName,
-                        isArrangingVillage
-                          ? 'border-amber-300/80! bg-amber-500/85! text-stone-950! opacity-100 hover:bg-amber-400!'
+                        isRearrangingMode
+                          ? 'border-amber-300/80! bg-amber-500/85! text-stone-950! opacity-100'
                           : 'opacity-55',
                       )}
                     >
-                      {isArrangingVillage ? (
+                      {isRearrangingMode ? (
                         <LuCheck className="size-3.5" />
                       ) : (
                         <LuMove className="size-3.5" />
@@ -752,53 +988,27 @@ const VillagePage = (props: Route.ComponentProps) => {
 
           {!isWiderThanLg && (
             <>
-              {isArrangingVillage && (
-                <div className="pointer-events-auto absolute top-2.5 left-2.5 z-49 flex items-center gap-1.5 rounded-full border border-amber-200/35 bg-stone-950/80 px-2.5 py-1 text-[11px] text-amber-50 shadow-lg backdrop-blur-sm">
-                  <span className="whitespace-nowrap text-amber-100/90">
-                    {t('Drag · Flip ↔')}
-                  </span>
-                  {hasCustomLayout && (
-                    <button
-                      type="button"
-                      onClick={handleResetVillageLayout}
-                      aria-label={t('Reset layout')}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-50 active:scale-95 cursor-pointer"
-                    >
-                      <LuRotateCcw className="size-3" />
-                      <span>{t('Reset')}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={toggleArrangingVillage}
-                    className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-stone-950 active:scale-95 cursor-pointer"
-                  >
-                    <LuCheck className="size-3" />
-                    <span>{t('Done')}</span>
-                  </button>
-                </div>
-              )}
-              {/* Pinned top-right mobile view controls (arrange + zoom toggle + level badges) */}
+              {/* Pinned top-right mobile view controls (move buildings + zoom toggle + level badges) */}
               <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
                 {isVillagePageOpen && (
                   <button
                     type="button"
-                    onClick={toggleArrangingVillage}
+                    onClick={toggleRearrangingMode}
                     aria-label={
-                      isArrangingVillage
-                        ? t('Done arranging village')
-                        : t('Arrange village')
+                      isRearrangingMode
+                        ? t('Done moving buildings')
+                        : t('Move buildings')
                     }
-                    aria-pressed={isArrangingVillage}
+                    aria-pressed={isRearrangingMode}
                     className={clsx(
                       'pointer-events-auto',
                       floatingOverlayControlClassName,
-                      isArrangingVillage
-                        ? 'border-amber-300/80! bg-amber-500/90! text-stone-950! opacity-100'
+                      isRearrangingMode
+                        ? 'border-amber-300/80! bg-amber-500/85! text-stone-950! opacity-100'
                         : 'opacity-85',
                     )}
                   >
-                    {isArrangingVillage ? (
+                    {isRearrangingMode ? (
                       <LuCheck className="size-3.5" />
                     ) : (
                       <LuMove className="size-3.5" />

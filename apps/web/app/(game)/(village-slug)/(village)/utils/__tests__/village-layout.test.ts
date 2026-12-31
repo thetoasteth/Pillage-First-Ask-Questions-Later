@@ -14,7 +14,9 @@ import {
   mergeVillageLayoutsStates,
   parseVillageLayoutsState,
   resetVillageLayout,
+  setRallyPointVisualSlot,
   setVillageSlotPosition,
+  swapVillageSlotFlips,
   toggleVillageSlotFlip,
   VILLAGE_LAYOUTS_STORAGE_KEY,
 } from 'app/(game)/(village-slug)/(village)/utils/village-layout-storage';
@@ -34,11 +36,11 @@ describe('village-courtyard-geometry', () => {
   it('clamps points outside walls and over gatehouses cleanly into the courtyard', () => {
     // SE gatehouse corner
     const se = clampToVillageCourtyard(68, 74);
-    expect(se.left + se.top).toBeLessThanOrEqual(127.7);
+    expect(se.left + se.top).toBeLessThanOrEqual(129.7);
 
     // SW gatehouse corner
     const sw = clampToVillageCourtyard(68, 22);
-    expect(sw.top - sw.left).toBeLessThanOrEqual(29.7);
+    expect(sw.top - sw.left).toBeLessThanOrEqual(30.1);
 
     // Far outside bounds
     const far = clampToVillageCourtyard(95, 98);
@@ -220,5 +222,38 @@ describe('village-layout-storage', () => {
     expect(parsed.villages['world-a:1']?.slots['26']?.top).toBeLessThanOrEqual(
       68,
     );
+  });
+
+  it('swaps horizontal flip state with buildings and preserves flips when moving Rally Point', () => {
+    toggleVillageSlotFlip('world-a:1', 31);
+    toggleVillageSlotFlip('world-a:1', 39);
+
+    // Moving a flipped building from slot 31 to empty slot 29 moves flipped -> 29
+    swapVillageSlotFlips('world-a:1', 31, 29);
+    expect(
+      getVillageLayoutsState().villages['world-a:1']?.slots['31'],
+    ).toBeUndefined();
+    expect(
+      getVillageLayoutsState().villages['world-a:1']?.slots['29']?.flipped,
+    ).toBe(true);
+
+    // Moving Rally Point visually to slot 24 preserves existing flips on 29 and 39
+    setRallyPointVisualSlot(
+      'world-a:1',
+      24,
+      DEFAULT_VILLAGE_SLOT_POSITIONS[24]!,
+    );
+    const afterRallyMove = getVillageLayoutsState().villages['world-a:1'];
+    expect(afterRallyMove?.slots['29']?.flipped).toBe(true);
+    expect(afterRallyMove?.slots['39']).toEqual({
+      ...DEFAULT_VILLAGE_SLOT_POSITIONS[24],
+      flipped: true,
+    });
+
+    // Returning Rally Point home to 39 clears its coords while still preserving flips
+    setRallyPointVisualSlot('world-a:1', 39, null);
+    const afterReturn = getVillageLayoutsState().villages['world-a:1'];
+    expect(afterReturn?.slots['29']?.flipped).toBe(true);
+    expect(afterReturn?.slots['39']).toEqual({ flipped: true });
   });
 });

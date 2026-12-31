@@ -434,6 +434,82 @@ export const resetVillageLayout = (villageKey: string): void => {
   updateVillageLayout(villageKey, () => ({}));
 };
 
+export const swapVillageSlotFlips = (
+  villageKey: string,
+  fieldIdA: number,
+  fieldIdB: number,
+): void => {
+  if (
+    fieldIdA === fieldIdB ||
+    !isMovableVillageFieldId(fieldIdA) ||
+    !isMovableVillageFieldId(fieldIdB)
+  ) {
+    return;
+  }
+  const keyA = String(fieldIdA);
+  const keyB = String(fieldIdB);
+  const currentSlots = getVillageLayoutsState().villages[villageKey]?.slots;
+  const flippedA = Boolean(currentSlots?.[keyA]?.flipped);
+  const flippedB = Boolean(currentSlots?.[keyB]?.flipped);
+  if (flippedA === flippedB) {
+    return;
+  }
+
+  updateVillageLayout(villageKey, (slots) => {
+    const next = { ...slots };
+    const applyFlip = (key: string, nextFlipped: boolean) => {
+      const prev = next[key] ?? {};
+      const updated: VillageSlotLayout = {
+        ...(prev.top !== undefined && prev.left !== undefined
+          ? { top: prev.top, left: prev.left }
+          : {}),
+        ...(nextFlipped ? { flipped: true } : {}),
+      };
+      if (
+        updated.top === undefined &&
+        updated.left === undefined &&
+        updated.flipped !== true
+      ) {
+        delete next[key];
+      } else {
+        next[key] = updated;
+      }
+    };
+    applyFlip(keyA, flippedB);
+    applyFlip(keyB, flippedA);
+    return next;
+  });
+};
+
+export const setRallyPointVisualSlot = (
+  villageKey: string,
+  targetCircleSlotId: number,
+  position: { top: number; left: number } | null,
+): void => {
+  updateVillageLayout(villageKey, (prevSlots) => {
+    // Preserve horizontal flip states across all slots while updating only
+    // Rally Point's visual circle coordinates (and stripping legacy coords).
+    const next: Record<string, VillageSlotLayout> = {};
+    for (const [slotKey, slot] of Object.entries(prevSlots)) {
+      if (slot.flipped === true) {
+        next[slotKey] = { flipped: true };
+      }
+    }
+    if (targetCircleSlotId !== 39 && position) {
+      const { top, left } = clampToVillageCourtyard(
+        position.top,
+        position.left,
+      );
+      next['39'] = {
+        ...(next['39']?.flipped ? { flipped: true } : {}),
+        top,
+        left,
+      };
+    }
+    return next;
+  });
+};
+
 export const useVillageLayout = (
   villageKey: string,
 ): VillageCustomLayout | null => {

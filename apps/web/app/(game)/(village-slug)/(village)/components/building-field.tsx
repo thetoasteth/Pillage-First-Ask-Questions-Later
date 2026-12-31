@@ -1,27 +1,14 @@
 import { clsx } from 'clsx';
-import {
-  type CSSProperties,
-  memo,
-  type PointerEvent as ReactPointerEvent,
-  use,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type CSSProperties, memo, use } from 'react';
 import type { BuildingField as BuildingFieldType } from '@pillage-first/types/models/building-field';
 import { EmptyBuildingField } from 'app/(game)/(village-slug)/(village)/components/empty-building-field';
 import { OccupiedBuildingField } from 'app/(game)/(village-slug)/(village)/components/occupied-building-field';
-import { VillageMapContext } from 'app/(game)/(village-slug)/(village)/providers/village-map-context';
 import {
-  clampToVillageCourtyard,
-  DEFAULT_VILLAGE_SLOT_POSITIONS,
-  findNonOverlappingPosition,
-  hasVillageSlotOverlap,
-  isMovableVillageFieldId,
-  type VillagePlotFootprint,
-  type VillageSlotPosition,
-} from 'app/(game)/(village-slug)/(village)/utils/village-courtyard-geometry';
+  getEffectiveCircleSlotId,
+  getEffectiveSlotPosition,
+  isDraggableCircleFieldId,
+} from 'app/(game)/(village-slug)/(village)/hooks/use-rearrange-building-fields';
+import { VillageMapContext } from 'app/(game)/(village-slug)/(village)/providers/village-map-context';
 import buildingFieldStyles from './building-field.module.scss';
 
 type BuildingFieldProps = {
@@ -29,243 +16,184 @@ type BuildingFieldProps = {
   buildingFieldId: BuildingFieldType['id'];
 };
 
+// Gently pulls the dragged building toward the snapped slot once its center
+// enters the snap zone so snapping feels deliberate without jumping early.
+const MAGNETIC_PULL = 0.25;
+
 export const BuildingField = memo(
   ({ buildingField, buildingFieldId }: BuildingFieldProps) => {
     const {
-      isArrangingVillage,
-      onMoveBuildingField,
-      onToggleFlipBuildingField,
-      sceneContainerRef,
+      activeDrag,
+      isRearrangingMode,
+      rallyPointVisualSlotId,
+      selectedSwapFieldId,
+      startBuildingDrag,
+      handleRearrangeSlotTap,
+      toggleBuildingFlip,
       villageLayout,
     } = use(VillageMapContext);
 
+    const effectiveSlotId = getEffectiveCircleSlotId(
+      buildingFieldId,
+      rallyPointVisualSlotId,
+    );
     const positioningStyles =
-      buildingFieldStyles[`building-field--${buildingFieldId}`];
-    const isMovable = isMovableVillageFieldId(buildingFieldId);
-    const slotLayout = isMovable
-      ? villageLayout?.slots[String(buildingFieldId)]
-      : undefined;
+      buildingFieldStyles[`building-field--${effectiveSlotId}`];
+    const isSwappable = isDraggableCircleFieldId(buildingFieldId);
+    const isDraggingThis = activeDrag?.sourceFieldId === buildingFieldId;
+    const isSnapTarget =
+      isSwappable &&
+      activeDrag !== null &&
+      activeDrag.snapTargetFieldId === buildingFieldId;
+    const isSwapPreview = isSnapTarget && buildingField !== null;
+    const isSelectedForSwap =
+      isRearrangingMode && selectedSwapFieldId === buildingFieldId;
+    const isDropTargetHint =
+      isSwappable &&
+      ((activeDrag !== null && !isDraggingThis) ||
+        (isRearrangingMode &&
+          selectedSwapFieldId !== null &&
+          selectedSwapFieldId !== buildingFieldId));
 
-    const otherPlots = useMemo<VillagePlotFootprint[]>(() => {
-      if (!isArrangingVillage || !isMovable) {
-        return [];
-      }
-      const plots: VillagePlotFootprint[] = [];
-      for (let id = 19; id <= 39; id++) {
-        if (id === buildingFieldId || !isMovableVillageFieldId(id)) {
-          continue;
-        }
-        const custom = villageLayout?.slots[String(id)];
-        const fallback = DEFAULT_VILLAGE_SLOT_POSITIONS[id];
-        if (!fallback) {
-          continue;
-        }
-        plots.push({
-          fieldId: id,
-          top:
-            custom?.top !== undefined && custom?.left !== undefined
-              ? custom.top
-              : fallback.top,
-          left:
-            custom?.top !== undefined && custom?.left !== undefined
-              ? custom.left
-              : fallback.left,
-        });
-      }
-      return plots;
-    }, [buildingFieldId, isArrangingVillage, isMovable, villageLayout]);
+    const sourceOriginPos =
+      activeDrag !== null
+        ? getEffectiveSlotPosition(
+            activeDrag.sourceFieldId,
+            rallyPointVisualSlotId,
+          )
+        : undefined;
+    const snapTargetPos =
+      activeDrag?.snapTargetFieldId != null
+        ? getEffectiveSlotPosition(
+            activeDrag.snapTargetFieldId,
+            rallyPointVisualSlotId,
+          )
+        : undefined;
 
-    const [dragPosition, setDragPosition] =
-      useState<VillageSlotPosition | null>(null);
-    const dragRef = useRef<{
-      pointerId: number;
-      offsetLeftPct: number;
-      offsetTopPct: number;
-      moved: boolean;
-      latest: VillageSlotPosition;
-    } | null>(null);
+    let positionOverrideStyle: CSSProperties | undefined;
 
-    const effectivePosition: VillageSlotPosition | null =
-      dragPosition ??
-      (slotLayout?.top !== undefined && slotLayout?.left !== undefined
-        ? { top: slotLayout.top, left: slotLayout.left }
-        : null);
+    if (isDraggingThis && activeDrag) {
+      const displayLeft = snapTargetPos
+        ? activeDrag.leftPct +
+          (snapTargetPos.left - activeDrag.leftPct) * MAGNETIC_PULL
+        : activeDrag.leftPct;
+      const displayTop = snapTargetPos
+        ? activeDrag.topPct +
+          (snapTargetPos.top - activeDrag.topPct) * MAGNETIC_PULL
+        : activeDrag.topPct;
 
-    const isDragging = dragPosition !== null;
-    const isInvalidDrop =
-      isDragging && hasVillageSlotOverlap(dragPosition, otherPlots);
-
-    const handlePointerDown = useCallback(
-      (event: ReactPointerEvent<HTMLDivElement>) => {
-        if (!isArrangingVillage || !isMovable) {
-          return;
-        }
-        if (event.pointerType === 'mouse' && event.button !== 0) {
-          return;
-        }
-        const container = sceneContainerRef.current;
-        if (!container) {
-          return;
-        }
-        const rect = container.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) {
-          return;
-        }
-
-        event.stopPropagation();
-        event.currentTarget.setPointerCapture(event.pointerId);
-
-        const basePos =
-          slotLayout?.top !== undefined && slotLayout?.left !== undefined
-            ? { top: slotLayout.top, left: slotLayout.left }
-            : (DEFAULT_VILLAGE_SLOT_POSITIONS[buildingFieldId] ?? {
-                top: 45,
-                left: 50,
-              });
-
-        const pointerLeftPct = ((event.clientX - rect.left) / rect.width) * 100;
-        const pointerTopPct = ((event.clientY - rect.top) / rect.height) * 100;
-
-        dragRef.current = {
-          pointerId: event.pointerId,
-          offsetLeftPct: basePos.left - pointerLeftPct,
-          offsetTopPct: basePos.top - pointerTopPct,
-          moved: false,
-          latest: basePos,
-        };
-        setDragPosition(basePos);
-      },
-      [
-        buildingFieldId,
-        isArrangingVillage,
-        isMovable,
-        sceneContainerRef,
-        slotLayout?.left,
-        slotLayout?.top,
-      ],
-    );
-
-    const handlePointerMove = useCallback(
-      (event: ReactPointerEvent<HTMLDivElement>) => {
-        const drag = dragRef.current;
-        if (!drag || drag.pointerId !== event.pointerId) {
-          return;
-        }
-        const container = sceneContainerRef.current;
-        if (!container) {
-          return;
-        }
-        const rect = container.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) {
-          return;
-        }
-
-        const pointerLeftPct = ((event.clientX - rect.left) / rect.width) * 100;
-        const pointerTopPct = ((event.clientY - rect.top) / rect.height) * 100;
-        const clamped = clampToVillageCourtyard(
-          pointerTopPct + drag.offsetTopPct,
-          pointerLeftPct + drag.offsetLeftPct,
-        );
-        if (
-          clamped.top !== drag.latest.top ||
-          clamped.left !== drag.latest.left
-        ) {
-          drag.moved = true;
-          drag.latest = clamped;
-          setDragPosition(clamped);
-        }
-      },
-      [sceneContainerRef],
-    );
-
-    const finishDrag = useCallback(
-      (event: ReactPointerEvent<HTMLDivElement>, commit: boolean) => {
-        const drag = dragRef.current;
-        if (!drag || drag.pointerId !== event.pointerId) {
-          return;
-        }
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-        dragRef.current = null;
-        setDragPosition(null);
-        if (commit && drag.moved) {
-          const resolved = findNonOverlappingPosition(drag.latest, otherPlots);
-          if (resolved) {
-            onMoveBuildingField(buildingFieldId, resolved.top, resolved.left);
-          }
-        }
-      },
-      [buildingFieldId, onMoveBuildingField, otherPlots],
-    );
-
-    const handlePointerUp = useCallback(
-      (event: ReactPointerEvent<HTMLDivElement>) => finishDrag(event, true),
-      [finishDrag],
-    );
-
-    const handlePointerCancel = useCallback(
-      (event: ReactPointerEvent<HTMLDivElement>) => finishDrag(event, false),
-      [finishDrag],
-    );
-
-    const handleToggleFlip = useCallback(() => {
-      onToggleFlipBuildingField(buildingFieldId);
-    }, [buildingFieldId, onToggleFlipBuildingField]);
-
-    const inlinePositionStyle: CSSProperties | undefined = effectivePosition
-      ? {
-          top: `${effectivePosition.top}%`,
-          left: `${effectivePosition.left}%`,
-          zIndex:
-            buildingField === null && !isDragging
-              ? 1
-              : Math.round(effectivePosition.top),
-        }
-      : undefined;
+      positionOverrideStyle = {
+        left: `${displayLeft}%`,
+        top: `${displayTop}%`,
+        zIndex: 120,
+      };
+    } else if (isSwapPreview && sourceOriginPos) {
+      // Live swap-snap preview: glide the displaced building smoothly into the
+      // dragged building's vacated circle slot before pointer release.
+      positionOverrideStyle = {
+        left: `${sourceOriginPos.left}%`,
+        top: `${sourceOriginPos.top}%`,
+        zIndex: Math.round(sourceOriginPos.top) + 2,
+      };
+    }
 
     return (
-      <div
-        onPointerDown={
-          isArrangingVillage && isMovable ? handlePointerDown : undefined
-        }
-        onPointerMove={
-          isArrangingVillage && isMovable ? handlePointerMove : undefined
-        }
-        onPointerUp={
-          isArrangingVillage && isMovable ? handlePointerUp : undefined
-        }
-        onPointerCancel={
-          isArrangingVillage && isMovable ? handlePointerCancel : undefined
-        }
-        style={inlinePositionStyle}
-        className={clsx(
-          positioningStyles,
-          'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center',
-          !isArrangingVillage && 'hover:z-100 focus-within:z-100',
-          buildingField === null && !isDragging && 'z-1!',
+      <>
+        {/* Vacated origin plot marker while dragging a building away */}
+        {isDraggingThis && (
+          <div
+            aria-hidden="true"
+            className={clsx(
+              positioningStyles,
+              'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center z-1!',
+            )}
+          >
+            <div className="size-[7.2cqw] flex items-center justify-center">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 100 100"
+                className="size-full"
+              >
+                <polygon
+                  points="50,39.5 90,55.5 50,71.5 10,55.5"
+                  fill="#f59e0b"
+                  opacity="0.22"
+                />
+                <polygon
+                  points="50,42.5 85.5,55.5 50,68.5 14.5,55.5"
+                  fill="none"
+                  stroke="#fef3c7"
+                  strokeWidth="2.6"
+                  strokeDasharray="6 4"
+                  strokeLinejoin="round"
+                  opacity="0.9"
+                />
+              </svg>
+            </div>
+          </div>
         )}
-      >
-        {buildingField === null ? (
-          <EmptyBuildingField
-            buildingFieldId={buildingFieldId}
-            isArranging={isArrangingVillage}
-            isDragging={isDragging}
-            isInvalidDrop={isInvalidDrop}
-            isMovable={isMovable}
-          />
-        ) : (
-          <OccupiedBuildingField
-            buildingField={buildingField}
-            flipped={Boolean(slotLayout?.flipped)}
-            isArranging={isArrangingVillage}
-            isDragging={isDragging}
-            isInvalidDrop={isInvalidDrop}
-            isMovable={isMovable}
-            onToggleFlip={isMovable ? handleToggleFlip : undefined}
-          />
-        )}
-      </div>
+
+        <div
+          style={positionOverrideStyle}
+          className={clsx(
+            positioningStyles,
+            'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center',
+            !isDraggingThis &&
+              (buildingFieldId === 40
+                ? 'hover:z-100 focus-within:z-100'
+                : 'hover:z-69 focus-within:z-69'),
+            activeDrag !== null &&
+              !isDraggingThis &&
+              isSwappable &&
+              'transition-[left,top] duration-200 ease-out',
+            buildingField === null && !isSnapTarget && 'z-1!',
+            isSnapTarget && buildingField === null && 'z-30!',
+          )}
+        >
+          {buildingField === null ? (
+            <EmptyBuildingField
+              buildingFieldId={buildingFieldId}
+              isSnapTarget={isSnapTarget}
+              isDropTargetHint={isDropTargetHint}
+              isRearrangingMode={isRearrangingMode}
+              onRearrangeTap={
+                isSwappable
+                  ? () => handleRearrangeSlotTap(buildingFieldId)
+                  : undefined
+              }
+            />
+          ) : (
+            <OccupiedBuildingField
+              buildingField={buildingField}
+              canDrag={isSwappable}
+              flipped={Boolean(
+                isSwappable &&
+                  villageLayout?.slots[String(buildingFieldId)]?.flipped,
+              )}
+              isDragging={isDraggingThis}
+              isSwapPreview={isSwapPreview}
+              isSelectedForSwap={isSelectedForSwap}
+              isDropTargetHint={isDropTargetHint}
+              isRearrangingMode={isRearrangingMode}
+              onDragPointerDown={
+                isSwappable
+                  ? (event) => startBuildingDrag(buildingFieldId, event)
+                  : undefined
+              }
+              onRearrangeTap={
+                isSwappable
+                  ? () => handleRearrangeSlotTap(buildingFieldId)
+                  : undefined
+              }
+              onToggleFlip={
+                isSwappable
+                  ? () => toggleBuildingFlip(buildingFieldId)
+                  : undefined
+              }
+            />
+          )}
+        </div>
+      </>
     );
   },
 );

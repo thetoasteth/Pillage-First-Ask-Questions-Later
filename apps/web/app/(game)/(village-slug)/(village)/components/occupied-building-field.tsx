@@ -3,6 +3,8 @@ import {
   type AnchorHTMLAttributes,
   type CSSProperties,
   type HTMLAttributes,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   use,
   useMemo,
   useState,
@@ -45,7 +47,18 @@ const getLinkHitboxClassName = (
   buildingFieldId: number,
   buildingId: BuildingFieldType['buildingId'],
   villageVisualSpec: VillageBuildingVisualSpec | null,
+  canDrag: boolean,
+  isDragging: boolean,
+  isRearrangingMode: boolean,
 ): string => {
+  const dragCursor = isDragging
+    ? 'cursor-grabbing'
+    : isRearrangingMode && canDrag
+      ? 'cursor-grab touch-none'
+      : canDrag
+        ? 'cursor-pointer lg:active:cursor-grabbing'
+        : 'cursor-pointer';
+
   if (buildingFieldId === 40) {
     return 'absolute inset-0 rounded-full pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
   }
@@ -58,9 +71,15 @@ const getLinkHitboxClassName = (
   }
   if (villageVisualSpec?.hasTallSpire) {
     // Keep clickable hitbox on the building facade so tall flagpoles/statues don't steal clicks from plots behind
-    return 'absolute inset-x-[10%] top-[20%] bottom-[4%] rounded-2xl pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
+    return clsx(
+      'absolute inset-x-[10%] top-[20%] bottom-[4%] rounded-2xl pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring',
+      dragCursor,
+    );
   }
-  return 'absolute inset-x-[8%] top-[10%] bottom-[4%] rounded-2xl pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
+  return clsx(
+    'absolute inset-x-[8%] top-[10%] bottom-[4%] rounded-2xl pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring',
+    dragCursor,
+  );
 };
 
 const getBadgePositionClassName = (buildingFieldId: number): string => {
@@ -74,50 +93,57 @@ const getBadgePositionClassName = (buildingFieldId: number): string => {
 
 const noop = () => {};
 
-type OccupiedBuildingFieldProps = {
-  buildingField: BuildingFieldType;
+type DragVisualProps = {
+  canDrag?: boolean;
   flipped?: boolean;
-  isArranging?: boolean;
   isDragging?: boolean;
-  isInvalidDrop?: boolean;
-  isMovable?: boolean;
+  isSwapPreview?: boolean;
+  isSelectedForSwap?: boolean;
+  isDropTargetHint?: boolean;
+  isRearrangingMode?: boolean;
+  onDragPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onRearrangeTap?: () => void;
   onToggleFlip?: () => void;
 };
 
+type OccupiedBuildingFieldProps = {
+  buildingField: BuildingFieldType;
+} & DragVisualProps;
+
 type OccupiedBuildingFieldContentProps = {
   buildingField: BuildingFieldType;
-  flipped?: boolean;
-  isArranging?: boolean;
-  isDragging?: boolean;
-  isInvalidDrop?: boolean;
-  isMovable?: boolean;
-  onToggleFlip?: () => void;
   virtualLevel: number;
   currentBuildingFieldBuildingEvent: BuildingEvent | undefined;
   tab: string;
   isHovered?: boolean;
   onUpgrade?: () => void;
   linkProps?: AnchorHTMLAttributes<HTMLAnchorElement>;
-} & HTMLAttributes<HTMLDivElement>;
+} & DragVisualProps &
+  HTMLAttributes<HTMLDivElement>;
 
 const OccupiedBuildingFieldContent = ({
   buildingField,
-  flipped = false,
-  isArranging = false,
-  isDragging = false,
-  isInvalidDrop = false,
-  isMovable = false,
-  onToggleFlip,
   virtualLevel,
   currentBuildingFieldBuildingEvent,
   tab,
   isHovered = false,
   onUpgrade = noop,
   linkProps,
+  canDrag = false,
+  flipped = false,
+  isDragging = false,
+  isSwapPreview = false,
+  isSelectedForSwap = false,
+  isDropTargetHint = false,
+  isRearrangingMode = false,
+  onDragPointerDown,
+  onRearrangeTap,
+  onToggleFlip,
   style,
   ...props
 }: OccupiedBuildingFieldContentProps) => {
   const { t } = useTranslation();
+  const { suppressNextClickRef } = use(VillageMapContext);
 
   const { id: buildingFieldId, buildingId, level } = buildingField;
   const buildingName = t(`BUILDINGS.${buildingId}.NAME`);
@@ -145,14 +171,42 @@ const OccupiedBuildingFieldContent = ({
     buildingFieldId,
     buildingId,
     villageVisualSpec,
+    canDrag,
+    isDragging,
+    isRearrangingMode,
   );
+
+  const handleLinkClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (isRearrangingMode) {
+      event.preventDefault();
+      if (canDrag) {
+        onRearrangeTap?.();
+      }
+      return;
+    }
+    linkProps?.onClick?.(event);
+  };
+
+  const handleLinkPointerDown = (
+    event: ReactPointerEvent<HTMLAnchorElement>,
+  ) => {
+    if (canDrag && onDragPointerDown) {
+      onDragPointerDown(event);
+    }
+    if (!isRearrangingMode) {
+      linkProps?.onPointerDown?.(event);
+    }
+  };
 
   return (
     <div
-      className={clsx(
-        getOccupiedFieldSizeClassName(buildingFieldId, buildingId),
-        isArranging && !isMovable && 'opacity-75',
-      )}
+      className={getOccupiedFieldSizeClassName(buildingFieldId, buildingId)}
       style={containerStyle}
       {...props}
     >
@@ -163,48 +217,42 @@ const OccupiedBuildingFieldContent = ({
           fieldId={buildingFieldId}
           flipped={flipped}
           className={clsx(
-            'pointer-events-none size-full transition-[filter] duration-150',
-            buildingFieldId <= 18
-              ? 'group-hover:brightness-[1.08]'
-              : isDragging
-                ? isInvalidDrop
-                  ? 'brightness-[0.95] drop-shadow-[0_0_12px_rgba(239,68,68,0.9)]'
-                  : 'brightness-[1.08] drop-shadow-[0_0_12px_rgba(251,191,36,0.75)]'
-                : isArranging && isMovable
-                  ? 'group-hover:brightness-[1.07] group-hover:drop-shadow-[0_0_9px_rgba(251,191,36,0.55)]'
-                  : 'group-hover:brightness-[1.06] group-hover:drop-shadow-[0_0_8px_rgba(254,243,199,0.4)]',
+            'pointer-events-none relative size-full transition-[filter,transform] duration-150',
+            isDragging
+              ? 'scale-108 -translate-y-1 brightness-[1.08] drop-shadow-[0_10px_14px_rgba(20,14,8,0.5)]'
+              : isSelectedForSwap
+                ? 'scale-106 -translate-y-0.5 brightness-[1.08] drop-shadow-[0_0_12px_rgba(251,191,36,0.85)]'
+                : isSwapPreview
+                  ? 'brightness-[1.06] drop-shadow-[0_0_10px_rgba(251,191,36,0.75)]'
+                  : buildingFieldId <= 18
+                    ? 'group-hover:brightness-[1.08]'
+                    : 'group-hover:brightness-[1.06] group-hover:drop-shadow-[0_0_8px_rgba(254,243,199,0.4)]',
           )}
         />
       )}
-      {isArranging ? (
-        isMovable ? (
-          <button
-            type="button"
-            aria-label={t('Drag {{building}}', { building: buildingName })}
-            className={clsx(
-              hitboxClassName,
-              'touch-none cursor-grab active:cursor-grabbing',
-            )}
-          />
-        ) : null
-      ) : (
-        <Link
-          prefetch="intent"
-          to={{
-            pathname: `${buildingFieldId}`,
-            search: `tab=${tab}`,
-          }}
-          data-building-field-id={buildingFieldId}
-          aria-label={t('View {{building}} details', {
-            building: buildingName,
-          })}
-          className={hitboxClassName}
-          {...linkProps}
-        />
-      )}
+      <Link
+        prefetch="intent"
+        draggable={false}
+        to={{
+          pathname: `${buildingFieldId}`,
+          search: `tab=${tab}`,
+        }}
+        data-building-field-id={buildingFieldId}
+        aria-label={
+          isRearrangingMode && canDrag
+            ? t('Move or swap {{building}}', { building: buildingName })
+            : t('View {{building}} details', {
+                building: buildingName,
+              })
+        }
+        className={hitboxClassName}
+        {...linkProps}
+        onPointerDown={handleLinkPointerDown}
+        onClick={handleLinkClick}
+      />
       {/* Building/resource name labels are intentionally omitted on illustrated map views; names appear in hover tooltips. */}
-      {isArranging ? (
-        isMovable && onToggleFlip ? (
+      {!isDragging &&
+        (isRearrangingMode && canDrag && onToggleFlip ? (
           <div
             className={getBadgePositionClassName(buildingFieldId)}
             style={badgeStyle}
@@ -231,49 +279,37 @@ const OccupiedBuildingFieldContent = ({
               <LuFlipHorizontal2 className="size-3.5" />
             </button>
           </div>
-        ) : null
-      ) : (
-        <div
-          className={getBadgePositionClassName(buildingFieldId)}
-          style={badgeStyle}
-        >
-          <BuildingUpgradeIndicator
-            isHovered={isHovered}
-            buildingField={buildingField}
-            nextLevel={virtualLevel + 1}
-            buildingEvent={currentBuildingFieldBuildingEvent}
-            onUpgrade={onUpgrade}
-          />
-        </div>
-      )}
+        ) : (
+          <div
+            className={getBadgePositionClassName(buildingFieldId)}
+            style={badgeStyle}
+          >
+            <BuildingUpgradeIndicator
+              isHovered={isHovered && !isRearrangingMode}
+              buildingField={buildingField}
+              nextLevel={virtualLevel + 1}
+              buildingEvent={currentBuildingFieldBuildingEvent}
+              onUpgrade={onUpgrade}
+            />
+          </div>
+        ))}
     </div>
   );
 };
 
 type OccupiedBuildingFieldActiveProps = {
   buildingField: BuildingFieldType;
-  flipped?: boolean;
-  isArranging?: boolean;
-  isDragging?: boolean;
-  isInvalidDrop?: boolean;
-  isMovable?: boolean;
-  onToggleFlip?: () => void;
   virtualLevel: number;
   currentBuildingFieldBuildingEvent: BuildingEvent | undefined;
   tab: string;
-};
+} & DragVisualProps;
 
 const OccupiedBuildingFieldActive = ({
   buildingField,
-  flipped,
-  isArranging,
-  isDragging,
-  isInvalidDrop,
-  isMovable,
-  onToggleFlip,
   virtualLevel,
   currentBuildingFieldBuildingEvent,
   tab,
+  ...dragProps
 }: OccupiedBuildingFieldActiveProps) => {
   const { isWiderThanLg } = use(VillageMapContext);
   const { id: buildingFieldId, buildingId } = buildingField;
@@ -292,7 +328,7 @@ const OccupiedBuildingFieldActive = ({
   const { upgradeBuilding } = useBuildingActions(buildingId, buildingFieldId);
 
   const onLongPress = () => {
-    if (canUpgrade) {
+    if (canUpgrade && !dragProps.isRearrangingMode) {
       upgradeBuilding();
     }
   };
@@ -305,17 +341,13 @@ const OccupiedBuildingFieldActive = ({
     <BuildingUpgradeStatusContext value={status}>
       <OccupiedBuildingFieldContent
         buildingField={buildingField}
-        flipped={flipped}
-        isArranging={isArranging}
-        isDragging={isDragging}
-        isInvalidDrop={isInvalidDrop}
-        isMovable={isMovable}
-        onToggleFlip={onToggleFlip}
         virtualLevel={virtualLevel}
         currentBuildingFieldBuildingEvent={currentBuildingFieldBuildingEvent}
         tab={tab}
         onUpgrade={upgradeBuilding}
-        linkProps={isWiderThanLg ? undefined : longPress}
+        linkProps={
+          isWiderThanLg || dragProps.isRearrangingMode ? undefined : longPress
+        }
         {...(isWiderThanLg
           ? {
               onMouseEnter: () => setIsHovered(true),
@@ -329,6 +361,7 @@ const OccupiedBuildingFieldActive = ({
             }
           : {})}
         isHovered={isHovered}
+        {...dragProps}
       />
     </BuildingUpgradeStatusContext>
   );
@@ -336,12 +369,7 @@ const OccupiedBuildingFieldActive = ({
 
 export const OccupiedBuildingField = ({
   buildingField,
-  flipped,
-  isArranging,
-  isDragging,
-  isInvalidDrop,
-  isMovable,
-  onToggleFlip,
+  ...dragProps
 }: OccupiedBuildingFieldProps) => {
   const { t } = useTranslation();
   const { bookmarks } = use(VillageMapContext);
@@ -361,15 +389,10 @@ export const OccupiedBuildingField = ({
   const content = (
     <OccupiedBuildingFieldContent
       buildingField={buildingField}
-      flipped={flipped}
-      isArranging={isArranging}
-      isDragging={isDragging}
-      isInvalidDrop={isInvalidDrop}
-      isMovable={isMovable}
-      onToggleFlip={onToggleFlip}
       virtualLevel={virtualLevel}
       currentBuildingFieldBuildingEvent={currentBuildingFieldBuildingEvent}
       tab={tab}
+      {...dragProps}
     />
   );
 
@@ -390,15 +413,10 @@ export const OccupiedBuildingField = ({
   return (
     <OccupiedBuildingFieldActive
       buildingField={buildingField}
-      flipped={flipped}
-      isArranging={isArranging}
-      isDragging={isDragging}
-      isInvalidDrop={isInvalidDrop}
-      isMovable={isMovable}
-      onToggleFlip={onToggleFlip}
       virtualLevel={virtualLevel}
       currentBuildingFieldBuildingEvent={currentBuildingFieldBuildingEvent}
       tab={tab}
+      {...dragProps}
     />
   );
 };
