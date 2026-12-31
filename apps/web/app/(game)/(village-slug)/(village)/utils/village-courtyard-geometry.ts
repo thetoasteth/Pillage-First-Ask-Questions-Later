@@ -11,31 +11,33 @@ export type VillagePlotFootprint = {
 
 /**
  * Default village courtyard coordinates (%) matching `building-field.module.scss`.
+ * Organized as two concentric top-down circles around Main Building's plaza
+ * (13 equally spaced outer slots + 7 equally spaced inner slots).
  */
 export const DEFAULT_VILLAGE_SLOT_POSITIONS: Readonly<
   Record<number, VillageSlotPosition>
 > = {
-  19: { top: 43, left: 33.5 },
-  20: { top: 24, left: 37.5 },
-  21: { top: 22.5, left: 49.5 },
-  22: { top: 24, left: 61.5 },
-  23: { top: 35, left: 73 },
-  24: { top: 43.5, left: 78.5 },
-  25: { top: 53.5, left: 73.5 },
-  26: { top: 63.5, left: 62.5 },
-  27: { top: 67.5, left: 53.5 },
-  28: { top: 67, left: 44 },
-  29: { top: 63, left: 35.5 },
-  30: { top: 56, left: 26.5 },
-  31: { top: 47.5, left: 20 },
-  32: { top: 38, left: 24.5 },
-  33: { top: 32.5, left: 40.5 },
-  34: { top: 52.5, left: 35.5 },
-  35: { top: 58, left: 49.5 },
-  36: { top: 54.5, left: 63 },
-  37: { top: 32.5, left: 59.5 },
-  38: { top: 43, left: 50 },
-  39: { top: 44.5, left: 65.5 },
+  19: { top: 43.1, left: 34.6 },
+  20: { top: 27.2, left: 37.1 },
+  21: { top: 24.8, left: 49.8 },
+  22: { top: 27.2, left: 62.5 },
+  23: { top: 33.9, left: 72.3 },
+  24: { top: 43.3, left: 76.9 },
+  25: { top: 53.2, left: 75.3 },
+  26: { top: 61.5, left: 67.9 },
+  27: { top: 66.2, left: 56.3 },
+  28: { top: 66.2, left: 43.3 },
+  29: { top: 61.5, left: 31.7 },
+  30: { top: 53.2, left: 24.3 },
+  31: { top: 43.3, left: 22.7 },
+  32: { top: 33.9, left: 27.3 },
+  33: { top: 35, left: 43 },
+  34: { top: 53.3, left: 37.6 },
+  35: { top: 57.8, left: 49.8 },
+  36: { top: 53.3, left: 62 },
+  37: { top: 35, left: 56.6 },
+  38: { top: 43.3, left: 49.8 },
+  39: { top: 43.1, left: 65 },
   40: { top: 72, left: 78.5 },
 };
 
@@ -50,12 +52,12 @@ const COURTYARD_RADIUS_TOP = 23.2;
 // Scene aspect ratio is 16:10, so 1% height = 0.625cqw while 1% width = 1cqw.
 const ASPECT_Y_TO_CQW = 0.625;
 
-// Main Building (#38) centerpiece exclusion ellipse in cqw — protects its
-// towers, central dome, and front doorway from being overlapped by neighbors.
-const MAIN_BUILDING_CENTER_LEFT = 50;
-const MAIN_BUILDING_CENTER_TOP = 43.8;
-const MAIN_BUILDING_EXCLUSION_RX_CQW = 12.2;
-const MAIN_BUILDING_EXCLUSION_RY_CQW = 8.8;
+// Main Building (#38) centerpiece exclusion ellipse in cqw — aligned to its
+// cobbled ground plaza so surrounding inner-ring buildings sit evenly around it.
+const MAIN_BUILDING_CENTER_LEFT = 49.8;
+const MAIN_BUILDING_CENTER_TOP = 45.8;
+const MAIN_BUILDING_EXCLUSION_RX_CQW = 11.5;
+const MAIN_BUILDING_EXCLUSION_RY_CQW = 6.4;
 
 // Uniform full-building footprint clearance (in cqw) applied to BOTH occupied
 // buildings and empty (+) plots so constructing any large building on an empty
@@ -97,17 +99,17 @@ export const clampToVillageCourtyard = (
   }
 
   // 3. Enforce four diagonal corner keep-outs for the gatehouses.
-  // SE gatehouse & Egyptian pylon (keeps #26=(63.5, 62.5) and #25=(53.5, 73.5) inside):
-  //   left + top <= 127.6
-  if (top > 50 && left > 60 && left + top > 127.6) {
-    const excess = (left + top - 127.6) / 2;
+  // SE gatehouse & Egyptian pylon:
+  //   left + top <= 129.6
+  if (top > 50 && left > 60 && left + top > 129.6) {
+    const excess = (left + top - 129.6) / 2;
     left -= excess;
     top -= excess;
   }
-  // SW gatehouse (keeps #29=(63, 35.5) and #30=(56, 26.5) inside):
-  //   top - left <= 29.6
-  if (top > 52 && left < 38 && top - left > 29.6) {
-    const excess = (top - left - 29.6) / 2;
+  // SW gatehouse:
+  //   top - left <= 30.0
+  if (top > 52 && left < 38 && top - left > 30.0) {
+    const excess = (top - left - 30.0) / 2;
     top -= excess;
     left += excess;
   }

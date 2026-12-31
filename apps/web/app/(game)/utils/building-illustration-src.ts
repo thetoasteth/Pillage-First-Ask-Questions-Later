@@ -31,6 +31,7 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'valley-backdrop-unwalled.jpg',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
+    'village-backdrop-wall-fg.webp',
     'building-scaffolding.webp',
     'building-main.webp',
     'building-warehouse.webp',
@@ -65,12 +66,18 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'building-embassy.webp',
     'building-town-hall.webp',
   ]),
-  teutons: new Set(['valley-backdrop.jpg', 'village-backdrop.jpg']),
+  teutons: new Set([
+    'valley-backdrop.jpg',
+    'village-backdrop.jpg',
+    'village-backdrop-wall-fg.webp',
+  ]),
   romans: new Set([
     'valley-backdrop.jpg',
     'valley-backdrop-unwalled.jpg',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
+    'village-backdrop-wall-fg.webp',
+    'building-scaffolding.webp',
     'building-main.webp',
     'building-warehouse.webp',
     'building-great-warehouse.webp',
@@ -80,15 +87,25 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'building-great-barracks.webp',
     'building-stable.webp',
     'building-great-stable.webp',
+    'building-horse-drinking-trough.webp',
     'building-marketplace.webp',
     'building-trade-office.webp',
     'building-rally-point.webp',
     'building-tournament-square.webp',
     'building-workshop.webp',
+    'building-stonemason.webp',
     'building-academy.webp',
     'building-smithy.webp',
+    'building-iron-foundry.webp',
+    'building-bakery.webp',
+    'building-brickyard.webp',
     'building-residence.webp',
     'building-heros-mansion.webp',
+    'building-gatherers-hut.webp',
+    'building-sawmill.webp',
+    'building-hunters-lodge.webp',
+    'building-grain-mill.webp',
+    'building-cranny.webp',
     'building-hospital.webp',
     'building-treasury.webp',
     'building-embassy.webp',
@@ -99,6 +116,7 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'valley-backdrop-unwalled.jpg',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
+    'village-backdrop-wall-fg.webp',
     'building-main.webp',
     'building-warehouse.webp',
     'building-great-warehouse.webp',
@@ -124,6 +142,7 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'valley-backdrop-unwalled.jpg',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
+    'village-backdrop-wall-fg.webp',
     'building-main.webp',
     'building-warehouse.webp',
     'building-great-warehouse.webp',
@@ -149,6 +168,7 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
     'valley-backdrop-unwalled.jpg',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
+    'village-backdrop-wall-fg.webp',
     'building-main.webp',
     'building-barracks.webp',
     'building-great-barracks.webp',
@@ -189,6 +209,23 @@ export const getBackdropIllustrationSrc = (
   const filename =
     wallLevel > 0 ? `${kind}-backdrop.jpg` : `${kind}-backdrop-unwalled.jpg`;
   return resolveCachedAssetUrl(resolveIllustrationPath(filename, { tribe }));
+};
+
+/**
+ * Resolves the transparent southern foreground wall & gatehouse cutout overlay
+ * rendered above village buildings (`z-70`) so southern outer-circle structures
+ * tuck naturally behind the wall, towers, and gatehouses when a wall is built.
+ */
+export const getVillageWallForegroundSrc = ({
+  wallLevel,
+  tribe,
+}: GetBackdropIllustrationSrcOptions): string | null => {
+  if (wallLevel <= 0) {
+    return null;
+  }
+  return resolveCachedAssetUrl(
+    resolveIllustrationPath('village-backdrop-wall-fg.webp', { tribe }),
+  );
 };
 
 export const getBuildingIllustrationSrc = (

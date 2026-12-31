@@ -18,7 +18,7 @@ export type VillageBuildingVisualSpec = {
 };
 
 const STANDARD_VILLAGE_SPEC: VillageBuildingVisualSpec = {
-  sizeCqw: 9.6,
+  sizeCqw: 10.4,
   offsetYCqw: -0.6,
   badgeTopPct: 54,
   hasTallSpire: false,
@@ -30,9 +30,9 @@ const STANDARD_VILLAGE_SPEC: VillageBuildingVisualSpec = {
  * - Uniform 320×320 sprite canvas fitting, where tall rooftop features (e.g.
  *   Embassy flagpoles, Hero's Mansion statue, Academy armillary sphere) shrink
  *   the building body if rendered in a one-size-fits-all box.
- * - Architectural scale differences between monumental multi-story halls,
- *   standard utility buildings, compact 1-story huts, and low ground mounds
- *   like the Cranny.
+ * - Balanced architectural scale differences between the central Main Building,
+ *   grand civic monuments, standard utility buildings, workshops, and low
+ *   ground mounds like the Cranny, without making smaller workshops look tiny.
  * - Asymmetric top/bottom sprite padding (notably level-0 scaffolding) so
  *   bases rest cleanly on plots and level badges sit on the structure body.
  */
@@ -52,8 +52,8 @@ export const getVillageBuildingVisualSpec = (
 
   if (buildingId === 'MAIN_BUILDING') {
     return {
-      sizeCqw: 14.8,
-      offsetYCqw: -0.3,
+      sizeCqw: 15.4,
+      offsetYCqw: -0.6,
       badgeTopPct: 52,
       hasTallSpire: true,
     };
@@ -63,7 +63,7 @@ export const getVillageBuildingVisualSpec = (
     // Level-0 scaffolding has generous top padding in the default sprite; anchor
     // its base onto the plot and center the badge on the timber structure.
     return {
-      sizeCqw: 9.0,
+      sizeCqw: 9.6,
       offsetYCqw: -0.7,
       badgeTopPct: 62,
       hasTallSpire: false,
@@ -72,121 +72,133 @@ export const getVillageBuildingVisualSpec = (
 
   switch (buildingId) {
     // Grand multi-story civic halls & tall-spire monuments
-    case 'EMBASSY':
-      return {
-        sizeCqw: 11.4,
-        offsetYCqw: -1.3,
-        badgeTopPct: 58,
-        hasTallSpire: true,
-      };
     case 'HEROS_MANSION':
       return {
         sizeCqw: 11.4,
-        offsetYCqw: -1.2,
+        offsetYCqw: -1.1,
         badgeTopPct: 58,
         hasTallSpire: true,
       };
+    case 'EMBASSY':
     case 'ACADEMY':
       return {
-        sizeCqw: 11.0,
+        sizeCqw: 11.2,
         offsetYCqw: -1.1,
         badgeTopPct: 58,
         hasTallSpire: true,
       };
 
-    // Great buildings & sprawling arenas
+    // Great buildings — visibly grander than their regular counterparts
+    case 'GREAT_GRANARY':
+      return {
+        sizeCqw: 12.2,
+        offsetYCqw: -1.1,
+        badgeTopPct: 54,
+        hasTallSpire: false,
+      };
     case 'GREAT_BARRACKS':
     case 'GREAT_STABLE':
     case 'GREAT_WAREHOUSE':
-    case 'GREAT_GRANARY':
-    case 'TOURNAMENT_SQUARE':
       return {
-        sizeCqw: 11.0,
+        sizeCqw: 11.8,
         offsetYCqw: -1.0,
         badgeTopPct: 54,
         hasTallSpire: false,
       };
-    case 'COMMAND_CENTER':
+    case 'TOURNAMENT_SQUARE':
       return {
-        sizeCqw: 10.8,
+        sizeCqw: 11.2,
         offsetYCqw: -0.9,
         badgeTopPct: 54,
         hasTallSpire: false,
       };
-
-    // Substantial civic villas, plazas & medical complexes
-    case 'RESIDENCE':
-    case 'MARKETPLACE':
-    case 'ASCLEPEION':
-      return {
-        sizeCqw: 10.6,
-        offsetYCqw: -0.7,
-        badgeTopPct: 52,
-        hasTallSpire: false,
-      };
     case 'TOWN_HALL':
-    case 'HOSPITAL':
+    case 'COMMAND_CENTER':
+    case 'RESIDENCE':
       return {
-        sizeCqw: 10.4,
+        sizeCqw: 10.8,
         offsetYCqw: -0.8,
         badgeTopPct: 53,
         hasTallSpire: false,
       };
+
+    // Substantial medical & civic complexes
+    case 'HOSPITAL':
+    case 'ASCLEPEION':
     case 'RALLY_POINT':
-      return {
-        sizeCqw: 10.2,
-        offsetYCqw: -0.6,
-        badgeTopPct: 52,
-        hasTallSpire: false,
-      };
     case 'TREASURY':
     case 'TRADE_OFFICE':
     case 'WATERWORKS':
       return {
-        sizeCqw: 10.0,
+        sizeCqw: 10.6,
         offsetYCqw: -0.7,
+        badgeTopPct: 53,
+        hasTallSpire: false,
+      };
+
+    // Standard military, production & market halls
+    case 'BARRACKS':
+    case 'WORKSHOP':
+    case 'BREWERY':
+    case 'GRAIN_MILL':
+    case 'MARKETPLACE':
+      return STANDARD_VILLAGE_SPEC;
+
+    // Standard storage & stable buildings (visibly more compact than Great tiers)
+    case 'WAREHOUSE':
+    case 'STABLE':
+      return {
+        sizeCqw: 10.0,
+        offsetYCqw: -0.5,
         badgeTopPct: 54,
         hasTallSpire: false,
       };
 
-    // Standard military, storage & production buildings
-    case 'BARRACKS':
+    // Single-silo Granary — kept compact so the 3-silo Great Granary clearly towers over it
     case 'GRANARY':
-    case 'STABLE':
-    case 'WORKSHOP':
-    case 'WAREHOUSE':
-    case 'STONEMASON':
-    case 'IRON_FOUNDRY':
-    case 'BREWERY':
-    case 'GRAIN_MILL':
-      return STANDARD_VILLAGE_SPEC;
-
-    // Mid-sized industrial yards
-    case 'BRICKYARD':
-    case 'SAWMILL':
       return {
-        sizeCqw: 9.4,
-        offsetYCqw: -0.5,
-        badgeTopPct: 55,
+        sizeCqw: 8.8,
+        offsetYCqw: -0.3,
+        badgeTopPct: 54,
         hasTallSpire: false,
       };
 
-    // Compact 1-story workshops & cottages
+    // Tall-chimney craft workshops (height-constrained sprites)
     case 'SMITHY':
-    case 'BAKERY':
-    case 'HORSE_DRINKING_TROUGH':
-    case 'HUNTERS_LODGE':
       return {
-        sizeCqw: 9.0,
+        sizeCqw: 10.0,
+        offsetYCqw: -0.5,
+        badgeTopPct: 54,
+        hasTallSpire: false,
+      };
+    case 'IRON_FOUNDRY':
+    case 'BAKERY':
+      return {
+        sizeCqw: 9.6,
         offsetYCqw: -0.4,
         badgeTopPct: 54,
         hasTallSpire: false,
       };
+
+    // Wide-footprint craft workshops & yards (kept compact so single roofs never rival civic halls)
+    case 'STONEMASON':
+    case 'SAWMILL':
+    case 'BRICKYARD':
+    case 'HORSE_DRINKING_TROUGH':
+    case 'HUNTERS_LODGE':
+      return {
+        sizeCqw: 9.0,
+        offsetYCqw: -0.3,
+        badgeTopPct: 54,
+        hasTallSpire: false,
+      };
+
+    // Smaller woodland lodges
     case 'GATHERERS_HUT':
     case 'TRAPPER':
       return {
-        sizeCqw: 8.6,
-        offsetYCqw: -0.2,
+        sizeCqw: 8.8,
+        offsetYCqw: -0.3,
         badgeTopPct: 53,
         hasTallSpire: false,
       };
@@ -194,8 +206,8 @@ export const getVillageBuildingVisualSpec = (
     // Low underground cellar mound
     case 'CRANNY':
       return {
-        sizeCqw: 7.8,
-        offsetYCqw: 0.2,
+        sizeCqw: 8.4,
+        offsetYCqw: 0.1,
         badgeTopPct: 52,
         hasTallSpire: false,
       };

@@ -1,10 +1,17 @@
+import { clsx } from 'clsx';
 import type { BuildingField } from '@pillage-first/types/models/building-field';
 import type { PlayableTribe } from '@pillage-first/types/models/tribe';
 import { isWallBuilding } from 'app/(game)/(village-slug)/(village)/components/village-backdrop';
 import { getVillageBuildingVisualSpec } from 'app/(game)/(village-slug)/(village)/components/village-building-visual-spec';
-import { DEFAULT_VILLAGE_SLOT_POSITIONS } from 'app/(game)/(village-slug)/(village)/utils/village-courtyard-geometry';
+import {
+  getEffectiveSlotPosition,
+  getRallyPointVisualSlotId,
+} from 'app/(game)/(village-slug)/(village)/hooks/use-rearrange-building-fields';
 import type { VillageCustomLayout } from 'app/(game)/(village-slug)/(village)/utils/village-layout-storage';
-import { getBuildingIllustrationSrc } from 'app/(game)/utils/building-illustration-src';
+import {
+  getBuildingIllustrationSrc,
+  getVillageWallForegroundSrc,
+} from 'app/(game)/utils/building-illustration-src';
 import { createSrcSet } from 'app/(public)/utils/tribe-profiles';
 
 const FIRST_VILLAGE_FIELD_ID = 19;
@@ -30,7 +37,10 @@ export const VillageScene = ({
   const wall = buildingFields.find(({ buildingId }) =>
     isWallBuilding(buildingId),
   );
-  const backdrop = `${wall && wall.level > 0 ? 'walled' : 'unwalled'}-${tribe}`;
+  const wallLevel = wall?.level ?? 0;
+  const backdrop = `${wallLevel > 0 ? 'walled' : 'unwalled'}-${tribe}`;
+  const wallForegroundSrc = getVillageWallForegroundSrc({ tribe, wallLevel });
+  const rallyPointVisualSlotId = getRallyPointVisualSlotId(layout);
 
   return (
     <div className="size-full [container-type:size]">
@@ -49,11 +59,7 @@ export const VillageScene = ({
           className="absolute inset-0 size-full"
         />
         {buildingFields.map(({ id, buildingId, level }) => {
-          const slot = layout?.slots[String(id)];
-          const position =
-            slot?.top !== undefined && slot.left !== undefined
-              ? { top: slot.top, left: slot.left }
-              : DEFAULT_VILLAGE_SLOT_POSITIONS[id];
+          const position = getEffectiveSlotPosition(id, rallyPointVisualSlotId);
           const src =
             id >= FIRST_VILLAGE_FIELD_ID && !isWallBuilding(buildingId)
               ? getBuildingIllustrationSrc(buildingId, {
@@ -68,23 +74,40 @@ export const VillageScene = ({
           }
 
           const spec = getVillageBuildingVisualSpec(id, buildingId, level);
+          const isFlipped = Boolean(
+            id !== 38 && layout?.slots[String(id)]?.flipped,
+          );
 
           return (
-            <img
+            <div
               key={id}
-              src={src}
-              alt=""
-              className="absolute aspect-square -translate-1/2 object-contain"
+              className="absolute aspect-square -translate-1/2"
               style={{
                 left: `${position.left}%`,
-                scale: slot?.flipped ? '-1 1' : undefined,
                 top: `${position.top + spec.offsetYCqw * WIDTH_TO_HEIGHT_PCT}%`,
                 width: `${spec.sizeCqw}%`,
                 zIndex: Math.round(position.top),
               }}
-            />
+            >
+              <img
+                src={src}
+                alt=""
+                className={clsx(
+                  'relative size-full object-contain',
+                  isFlipped && '-scale-x-100',
+                )}
+              />
+            </div>
           );
         })}
+        {wallForegroundSrc && (
+          <img
+            src={wallForegroundSrc}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-70 size-full object-cover"
+          />
+        )}
       </div>
     </div>
   );

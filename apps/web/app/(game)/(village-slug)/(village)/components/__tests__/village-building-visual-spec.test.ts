@@ -33,7 +33,7 @@ describe('getVillageBuildingVisualSpec', () => {
   it('anchors level-0 scaffolding onto its plot and centers badge on the timber structure', () => {
     const scaffolding = getVillageBuildingVisualSpec(20, 'STABLE', 0);
 
-    expect(scaffolding.sizeCqw).toBe(9.0);
+    expect(scaffolding.sizeCqw).toBe(9.6);
     expect(scaffolding.offsetYCqw).toBeLessThan(0);
     expect(scaffolding.badgeTopPct).toBeGreaterThan(55);
   });

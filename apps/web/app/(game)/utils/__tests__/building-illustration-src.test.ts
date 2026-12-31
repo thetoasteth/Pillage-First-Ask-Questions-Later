@@ -8,6 +8,7 @@ import {
 import {
   getBackdropIllustrationSrc,
   getBuildingIllustrationSrc,
+  getVillageWallForegroundSrc,
   TRIBE_ILLUSTRATION_OVERRIDES,
 } from '../building-illustration-src';
 
@@ -59,6 +60,12 @@ describe('building-illustration-src', () => {
       getBuildingIllustrationSrc('BARRACKS', { level: 0, tribe: 'egyptians' }),
     ).toBe('/illustrations/tribes/egyptians/building-scaffolding.webp');
     expect(
+      getBuildingIllustrationSrc('BARRACKS', { level: 0, tribe: 'romans' }),
+    ).toBe('/illustrations/tribes/romans/building-scaffolding.webp');
+    expect(
+      getBuildingIllustrationSrc('BARRACKS', { level: 0, tribe: 'spartans' }),
+    ).toBe('/illustrations/tribes/romans/building-scaffolding.webp');
+    expect(
       getBuildingIllustrationSrc('WHEAT_FIELD', {
         level: 0,
         tribe: 'egyptians',
@@ -105,6 +112,18 @@ describe('building-illustration-src', () => {
       }),
     ).toBe('/illustrations/tribes/romans/building-main.webp');
     expect(
+      getBuildingIllustrationSrc('HORSE_DRINKING_TROUGH', {
+        level: 1,
+        tribe: 'romans',
+      }),
+    ).toBe('/illustrations/tribes/romans/building-horse-drinking-trough.webp');
+    expect(
+      getBuildingIllustrationSrc('BAKERY', {
+        level: 1,
+        tribe: 'romans',
+      }),
+    ).toBe('/illustrations/tribes/romans/building-bakery.webp');
+    expect(
       getBuildingIllustrationSrc('BARRACKS', { level: 1, tribe: 'gauls' }),
     ).toBe('/illustrations/tribes/gauls/building-barracks.webp');
     expect(
@@ -118,6 +137,9 @@ describe('building-illustration-src', () => {
     expect(
       getBuildingIllustrationSrc('WAREHOUSE', { level: 1, tribe: 'spartans' }),
     ).toBe('/illustrations/tribes/romans/building-warehouse.webp');
+    expect(
+      getBuildingIllustrationSrc('GRAIN_MILL', { level: 1, tribe: 'spartans' }),
+    ).toBe('/illustrations/tribes/romans/building-grain-mill.webp');
     expect(
       getBuildingIllustrationSrc('ASCLEPEION', { level: 1, tribe: 'spartans' }),
     ).toBe('/illustrations/building-asclepeion.webp');
@@ -207,7 +229,10 @@ describe('building-illustration-src', () => {
         );
         expect(existsSync(stdFile)).toBe(true);
 
-        if (filename.endsWith('.webp')) {
+        if (
+          filename.endsWith('.webp') &&
+          !filename.startsWith('village-backdrop')
+        ) {
           const fullFile = resolve(
             publicDir,
             'illustrations/tribes',
@@ -219,5 +244,25 @@ describe('building-illustration-src', () => {
         }
       }
     }
+  });
+
+  test('resolves foreground wall occlusion overlays only when wall is built', () => {
+    expect(
+      getVillageWallForegroundSrc({ wallLevel: 0, tribe: 'romans' }),
+    ).toBeNull();
+    expect(getVillageWallForegroundSrc({ wallLevel: 1, tribe: 'romans' })).toBe(
+      '/illustrations/tribes/romans/village-backdrop-wall-fg.webp',
+    );
+    expect(
+      getVillageWallForegroundSrc({ wallLevel: 2, tribe: 'egyptians' }),
+    ).toBe('/illustrations/tribes/egyptians/village-backdrop-wall-fg.webp');
+    expect(getVillageWallForegroundSrc({ wallLevel: 1, tribe: 'nature' })).toBe(
+      '/illustrations/village-backdrop-wall-fg.webp',
+    );
+    expect(
+      existsSync(
+        resolve(publicDir, 'illustrations/village-backdrop-wall-fg.webp'),
+      ),
+    ).toBe(true);
   });
 });
