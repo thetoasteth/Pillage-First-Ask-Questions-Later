@@ -212,5 +212,6 @@
 - Reconnect and finish saving by itself after going offline, without waiting for the next action
 - Show total construction queue completion time in the queue header and make shortfall warnings tappable on mobile
 - Redraw village buildings across all six tribes with unified bold outlines, distinct hero features, balanced sizes, and foreground wall occlusion
-- Redraw all 33 Roman-buildable buildings and scaffolding in a flippable 2.5:1 Shallow Symmetric Dimetric angle with a symmetrical twin-wing Main Building
+- Redraw all 150 village buildings across all six tribes in a calm, wall-matched, flippable 2.5:1 dimetric style with symmetrical Main Buildings and balanced sizing
 - Arrange village plots into two concentric circles (7 inner, 13 outer) with weaving courtyard roads and on-map drag-and-snap / swap-snap moving (including Rally Point) and horizontal flipping
+- Replace repeated resource field sprites on the Resources view with layered hand-painted valley terrain overlays across all 13 village compositions and centered field badges
