@@ -8,6 +8,7 @@ import {
 import {
   getBackdropIllustrationSrc,
   getBuildingIllustrationSrc,
+  getValleyForegroundSrc,
   getVillageWallForegroundSrc,
   TRIBE_ILLUSTRATION_OVERRIDES,
 } from '../building-illustration-src';
@@ -231,7 +232,8 @@ describe('building-illustration-src', () => {
 
         if (
           filename.endsWith('.webp') &&
-          !filename.startsWith('village-backdrop')
+          !filename.startsWith('village-backdrop') &&
+          !filename.startsWith('valley-backdrop')
         ) {
           const fullFile = resolve(
             publicDir,
@@ -262,6 +264,29 @@ describe('building-illustration-src', () => {
     expect(
       existsSync(
         resolve(publicDir, 'illustrations/village-backdrop-wall-fg.webp'),
+      ),
+    ).toBe(true);
+  });
+
+  test('resolves foreground tree overlays for walled and unwalled valleys across tribes', () => {
+    expect(getValleyForegroundSrc({ wallLevel: 1, tribe: 'egyptians' })).toBe(
+      '/illustrations/tribes/egyptians/valley-backdrop-fg.webp',
+    );
+    expect(getValleyForegroundSrc({ wallLevel: 0, tribe: 'egyptians' })).toBe(
+      '/illustrations/tribes/egyptians/valley-backdrop-unwalled-fg.webp',
+    );
+    expect(getValleyForegroundSrc({ wallLevel: 0, tribe: 'teutons' })).toBe(
+      '/illustrations/valley-backdrop-unwalled-fg.webp',
+    );
+    expect(getValleyForegroundSrc({ wallLevel: 1, tribe: 'nature' })).toBe(
+      '/illustrations/valley-backdrop-fg.webp',
+    );
+    expect(
+      existsSync(resolve(publicDir, 'illustrations/valley-backdrop-fg.webp')),
+    ).toBe(true);
+    expect(
+      existsSync(
+        resolve(publicDir, 'illustrations/valley-backdrop-unwalled-fg.webp'),
       ),
     ).toBe(true);
   });

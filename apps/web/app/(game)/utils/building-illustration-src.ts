@@ -28,7 +28,9 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
 > = {
   egyptians: new Set([
     'valley-backdrop.jpg',
+    'valley-backdrop-fg.webp',
     'valley-backdrop-unwalled.jpg',
+    'valley-backdrop-unwalled-fg.webp',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
     'village-backdrop-wall-fg.webp',
@@ -68,12 +70,15 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
   ]),
   teutons: new Set([
     'valley-backdrop.jpg',
+    'valley-backdrop-fg.webp',
     'village-backdrop.jpg',
     'village-backdrop-wall-fg.webp',
   ]),
   romans: new Set([
     'valley-backdrop.jpg',
+    'valley-backdrop-fg.webp',
     'valley-backdrop-unwalled.jpg',
+    'valley-backdrop-unwalled-fg.webp',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
     'village-backdrop-wall-fg.webp',
@@ -113,7 +118,9 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
   ]),
   gauls: new Set([
     'valley-backdrop.jpg',
+    'valley-backdrop-fg.webp',
     'valley-backdrop-unwalled.jpg',
+    'valley-backdrop-unwalled-fg.webp',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
     'village-backdrop-wall-fg.webp',
@@ -139,7 +146,9 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
   ]),
   huns: new Set([
     'valley-backdrop.jpg',
+    'valley-backdrop-fg.webp',
     'valley-backdrop-unwalled.jpg',
+    'valley-backdrop-unwalled-fg.webp',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
     'village-backdrop-wall-fg.webp',
@@ -165,7 +174,9 @@ export const TRIBE_ILLUSTRATION_OVERRIDES: Partial<
   ]),
   spartans: new Set([
     'valley-backdrop.jpg',
+    'valley-backdrop-fg.webp',
     'valley-backdrop-unwalled.jpg',
+    'valley-backdrop-unwalled-fg.webp',
     'village-backdrop.jpg',
     'village-backdrop-unwalled.jpg',
     'village-backdrop-wall-fg.webp',
@@ -208,6 +219,23 @@ export const getBackdropIllustrationSrc = (
 ): string => {
   const filename =
     wallLevel > 0 ? `${kind}-backdrop.jpg` : `${kind}-backdrop-unwalled.jpg`;
+  return resolveCachedAssetUrl(resolveIllustrationPath(filename, { tribe }));
+};
+
+/**
+ * Resolves the transparent foreground tree cutout overlay rendered above
+ * resource-field terrain layers (still beneath clickable level badges) so
+ * foreground palms, pines, cypresses, and shrubs naturally overlap lower-edge
+ * wheat fields without shrinking them.
+ */
+export const getValleyForegroundSrc = ({
+  wallLevel,
+  tribe,
+}: GetBackdropIllustrationSrcOptions): string => {
+  const filename =
+    wallLevel > 0
+      ? 'valley-backdrop-fg.webp'
+      : 'valley-backdrop-unwalled-fg.webp';
   return resolveCachedAssetUrl(resolveIllustrationPath(filename, { tribe }));
 };
 

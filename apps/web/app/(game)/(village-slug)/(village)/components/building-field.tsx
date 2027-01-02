@@ -9,6 +9,7 @@ import {
   isDraggableCircleFieldId,
 } from 'app/(game)/(village-slug)/(village)/hooks/use-rearrange-building-fields';
 import { VillageMapContext } from 'app/(game)/(village-slug)/(village)/providers/village-map-context';
+import { getResourceFieldPosition } from 'app/(game)/(village-slug)/(village)/utils/resource-field-geometry';
 import buildingFieldStyles from './building-field.module.scss';
 
 type BuildingFieldProps = {
@@ -24,6 +25,7 @@ export const BuildingField = memo(
   ({ buildingField, buildingFieldId }: BuildingFieldProps) => {
     const {
       activeDrag,
+      currentVillage,
       isRearrangingMode,
       rallyPointVisualSlotId,
       selectedSwapFieldId,
@@ -39,6 +41,14 @@ export const BuildingField = memo(
     );
     const positioningStyles =
       buildingFieldStyles[`building-field--${effectiveSlotId}`];
+    const resourceSlotPos =
+      buildingFieldId <= 18
+        ? getResourceFieldPosition(
+            buildingFieldId,
+            currentVillage.resourceFieldComposition,
+            buildingField?.buildingId,
+          )
+        : null;
     const isSwappable = isDraggableCircleFieldId(buildingFieldId);
     const isDraggingThis = activeDrag?.sourceFieldId === buildingFieldId;
     const isSnapTarget =
@@ -72,7 +82,13 @@ export const BuildingField = memo(
 
     let positionOverrideStyle: CSSProperties | undefined;
 
-    if (isDraggingThis && activeDrag) {
+    if (resourceSlotPos) {
+      positionOverrideStyle = {
+        left: `${resourceSlotPos.left}%`,
+        top: `${resourceSlotPos.top}%`,
+        zIndex: Math.round(resourceSlotPos.top),
+      };
+    } else if (isDraggingThis && activeDrag) {
       const displayLeft = snapTargetPos
         ? activeDrag.leftPct +
           (snapTargetPos.left - activeDrag.leftPct) * MAGNETIC_PULL

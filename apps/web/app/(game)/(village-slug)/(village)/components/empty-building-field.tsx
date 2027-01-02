@@ -79,7 +79,7 @@ export const EmptyBuildingField = ({
       aria-label={slotLabel}
       onClick={handleClick}
       className={clsx(
-        'pointer-events-auto group relative flex size-[7.2cqw] items-center justify-center rounded-full transition-transform duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
+        'pointer-events-auto group relative flex size-[6.8cqw] items-center justify-center rounded-full transition-transform duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
         isSnapTarget ? 'scale-116' : 'hover:scale-108',
       )}
     >
@@ -95,9 +95,9 @@ export const EmptyBuildingField = ({
               cy="56"
               rx="40"
               ry="20"
-              fill="#d4c08f"
+              fill={isSnapTarget ? '#fbbf24' : '#d4c08f'}
               className="dark:fill-[#4d4332]"
-              opacity="0.45"
+              opacity={isSnapTarget ? 0.7 : 0.45}
             />
             <ellipse
               cx="50"
@@ -105,22 +105,34 @@ export const EmptyBuildingField = ({
               rx="34"
               ry="16"
               fill="none"
-              stroke="#f5ecd2"
-              strokeWidth="2.5"
+              stroke={isSnapTarget ? '#fffbeb' : '#f5ecd2'}
+              strokeWidth={isSnapTarget ? '3' : '2.5'}
               strokeDasharray="7 5"
-              className="opacity-65 group-hover:opacity-100 transition-opacity"
+              className={clsx(
+                'transition-opacity',
+                isSnapTarget
+                  ? 'opacity-100'
+                  : isDropTargetHint
+                    ? 'opacity-90'
+                    : 'opacity-65 group-hover:opacity-100',
+              )}
             />
           </>
         ) : (
           <>
-            {/* Symmetric 2.5:1 Shallow Dimetric (23.6 deg pitch, 45 deg yaw -> equal ±21.8 deg edges) ground plot pad */}
-            <polygon
-              points="50,42 90,58 50,74 10,58"
+            <ellipse
+              cx="50"
+              cy="58"
+              rx="37.5"
+              ry="17.8"
               fill="#2b331d"
-              opacity={isSnapTarget ? 0.3 : 0.18}
+              opacity={isSnapTarget ? 0.28 : 0.16}
             />
-            <polygon
-              points="50,39.5 90,55.5 50,71.5 10,55.5"
+            <ellipse
+              cx="50"
+              cy="55.5"
+              rx="35.5"
+              ry="16.2"
               fill={isSnapTarget ? '#fbbf24' : '#ebe0be'}
               className={clsx(
                 'transition-opacity',
@@ -128,22 +140,24 @@ export const EmptyBuildingField = ({
                   ? 'opacity-72'
                   : isDropTargetHint
                     ? 'dark:fill-[#5e523a] opacity-65 group-hover:opacity-85'
-                    : 'dark:fill-[#4a4232] opacity-42 group-hover:opacity-78',
+                    : 'dark:fill-[#4a4232] opacity-38 group-hover:opacity-75',
               )}
             />
-            <polygon
-              points="50,42.5 85.5,55.5 50,68.5 14.5,55.5"
+            <ellipse
+              cx="50"
+              cy="55.5"
+              rx="32.5"
+              ry="14.2"
               fill="none"
               stroke={isSnapTarget ? '#fffbeb' : '#fff8e0'}
-              strokeWidth={isSnapTarget ? '3.0' : '2.1'}
-              strokeLinejoin="round"
+              strokeWidth={isSnapTarget ? '2.8' : '2'}
               className={clsx(
                 'transition-opacity',
                 isSnapTarget
                   ? 'opacity-100'
                   : isDropTargetHint
                     ? 'opacity-85'
-                    : 'opacity-55 group-hover:opacity-95',
+                    : 'opacity-48 group-hover:opacity-95',
               )}
             />
           </>
@@ -151,7 +165,7 @@ export const EmptyBuildingField = ({
         <g
           className={clsx(
             'transition-opacity',
-            isSnapTarget ? 'opacity-100' : 'opacity-55 group-hover:opacity-100',
+            isSnapTarget ? 'opacity-100' : 'opacity-52 group-hover:opacity-100',
           )}
           stroke="#4d3d24"
           strokeWidth="3.5"
@@ -159,15 +173,15 @@ export const EmptyBuildingField = ({
         >
           <line
             x1="50"
-            y1="48"
+            y1="47.5"
             x2="50"
-            y2="63"
+            y2="63.5"
             className="dark:stroke-[#f2e6c9]"
           />
           <line
-            x1="42.5"
+            x1="42"
             y1="55.5"
-            x2="57.5"
+            x2="58"
             y2="55.5"
             className="dark:stroke-[#f2e6c9]"
           />

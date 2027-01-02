@@ -73,15 +73,10 @@ const renderBuildingArtwork = (
   return <IllustratedSprite href={src} />;
 };
 
-// Explicit horizontal mirroring for resource slots so lighting and hillsides match the valley
-// (notably keeping eastern mines 7, 10, 11 facing the same ridge while varying adjacent woods/clay/wheat)
-const MIRRORED_RESOURCE_FIELD_IDS = new Set([2, 3, 4, 6, 8, 12, 14, 18]);
-
 export const BuildingIllustration = memo(
   ({
     buildingId,
     level,
-    fieldId,
     flipped = false,
     highRes = false,
     tribe: tribeProp,
@@ -90,9 +85,6 @@ export const BuildingIllustration = memo(
     useCachedAssetVersion();
     const activeTribe = useTribe();
     const tribe = tribeProp ?? activeTribe;
-    const shouldMirror =
-      flipped ||
-      (fieldId !== undefined && MIRRORED_RESOURCE_FIELD_IDS.has(fieldId));
 
     return (
       <svg
@@ -101,11 +93,7 @@ export const BuildingIllustration = memo(
         aria-hidden="true"
         className={className}
       >
-        <g
-          transform={
-            shouldMirror ? 'translate(100, 0) scale(-1, 1)' : undefined
-          }
-        >
+        <g transform={flipped ? 'translate(100, 0) scale(-1, 1)' : undefined}>
           {renderBuildingArtwork(buildingId, level, highRes, tribe)}
         </g>
       </svg>

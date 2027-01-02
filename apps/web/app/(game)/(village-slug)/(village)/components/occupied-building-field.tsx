@@ -29,15 +29,10 @@ import { BuildingUpgradeStatusContext } from 'app/(game)/(village-slug)/provider
 import { CurrentVillageBuildingQueueContext } from 'app/(game)/(village-slug)/providers/current-village-building-queue-context';
 import { useLongPress } from 'app/hooks/use-long-press';
 
-const getOccupiedFieldSizeClassName = (
-  buildingFieldId: number,
-  buildingId: BuildingFieldType['buildingId'],
-): string => {
+const getOccupiedFieldSizeClassName = (buildingFieldId: number): string => {
   if (buildingFieldId <= 18) {
-    // Match visual weight between the feathered Woodcutter and crisp Clay/Iron/Wheat sprites
-    return buildingId === 'WOODCUTTER'
-      ? 'group relative pointer-events-none size-[13.2cqw] non-selectable'
-      : 'group relative pointer-events-none size-[11.8cqw] non-selectable';
+    // Elliptical interactive zone centered on each painted terrain resource plot
+    return 'group relative pointer-events-none h-[9cqw] w-[12.8cqw] non-selectable';
   }
   // Village buildings use per-building visual sizing & ground-base anchoring via inline style
   return 'group relative pointer-events-none non-selectable';
@@ -63,7 +58,7 @@ const getLinkHitboxClassName = (
     return 'absolute inset-0 rounded-full pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
   }
   if (buildingFieldId <= 18) {
-    return 'absolute inset-[10%] rounded-full pointer-events-auto focus:outline-hidden focus:ring-2 focus:ring-ring';
+    return 'absolute inset-[6%] rounded-[50%] pointer-events-auto cursor-pointer transition-[background-color,box-shadow] duration-150 hover:bg-amber-100/20 hover:shadow-[0_0_16px_rgba(254,243,199,0.5),inset_0_0_0_1.5px_rgba(254,243,199,0.65)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
   }
   if (buildingId === 'MAIN_BUILDING') {
     // Keep clickable hitbox on the castle silhouette so upper-corner sky never blocks adjacent plots
@@ -84,8 +79,8 @@ const getLinkHitboxClassName = (
 
 const getBadgePositionClassName = (buildingFieldId: number): string => {
   if (buildingFieldId <= 18) {
-    // Anchor on the lower-right edge of each resource patch without spilling into neighbors
-    return 'absolute right-[20%] bottom-[20%] pointer-events-none z-20';
+    // Center compact level badges directly on each painted terrain resource plot
+    return 'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20';
   }
   // Anchor level badges onto the visual body of each village building (vertical % set per building)
   return 'absolute left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20';
@@ -206,11 +201,11 @@ const OccupiedBuildingFieldContent = ({
 
   return (
     <div
-      className={getOccupiedFieldSizeClassName(buildingFieldId, buildingId)}
+      className={getOccupiedFieldSizeClassName(buildingFieldId)}
       style={containerStyle}
       {...props}
     >
-      {buildingFieldId !== 40 && (
+      {buildingFieldId > 18 && buildingFieldId !== 40 && (
         <BuildingIllustration
           buildingId={buildingId}
           level={level}
@@ -224,9 +219,7 @@ const OccupiedBuildingFieldContent = ({
                 ? 'scale-106 -translate-y-0.5 brightness-[1.08] drop-shadow-[0_0_12px_rgba(251,191,36,0.85)]'
                 : isSwapPreview
                   ? 'brightness-[1.06] drop-shadow-[0_0_10px_rgba(251,191,36,0.75)]'
-                  : buildingFieldId <= 18
-                    ? 'group-hover:brightness-[1.08]'
-                    : 'group-hover:brightness-[1.06] group-hover:drop-shadow-[0_0_8px_rgba(254,243,199,0.4)]',
+                  : 'group-hover:brightness-[1.06] group-hover:drop-shadow-[0_0_8px_rgba(254,243,199,0.4)]',
           )}
         />
       )}

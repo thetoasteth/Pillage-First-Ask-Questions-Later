@@ -876,6 +876,10 @@ const VillagePage = (props: Route.ComponentProps) => {
             >
               {isResourcesPageOpen ? (
                 <ResourcesBackdrop
+                  buildingFieldById={buildingFieldById}
+                  resourceFieldComposition={
+                    currentVillage.resourceFieldComposition
+                  }
                   wallLevel={wallLevel}
                   fullBleed={isZoomedMobileView}
                 />

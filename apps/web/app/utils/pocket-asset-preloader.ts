@@ -79,6 +79,9 @@ const getAssetPreloadPriority = (path: string): number => {
     return 0;
   }
   if (path.startsWith('/illustrations/') && !isFullResIllustrationPath(path)) {
+    if (path.startsWith('/illustrations/resources/')) {
+      return 1;
+    }
     const filename = path.slice(path.lastIndexOf('/') + 1);
     return filename.startsWith('biome-') ? 1 : 2;
   }
@@ -234,7 +237,8 @@ const shouldPreDecodeImage = (path: string): boolean => {
   return (
     path.startsWith('/illustrations/') &&
     !path.includes('/full/') &&
-    (filename.startsWith('valley-backdrop') ||
+    (path.startsWith('/illustrations/resources/') ||
+      filename.startsWith('valley-backdrop') ||
       filename.startsWith('village-backdrop') ||
       filename.startsWith('biome-'))
   );
